@@ -1,6 +1,6 @@
 # 11: Filter the revision grid
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03, 04
 Spec: ../spec.md (user stories 33, 34, 35, 36)
 
@@ -10,10 +10,22 @@ I can narrow history by content or by branch, and I can always tell when I'm loo
 
 ## Acceptance criteria
 
-- [ ] Ctrl+I filters by message, author, SHA, path and date range, alone or combined; Ctrl+E focuses the quick filter
-- [ ] Ctrl+Shift+A shows all branches, Ctrl+Shift+U only the current branch, and Ctrl+Shift+T branches matching a filter
-- [ ] Ctrl+Shift+R toggles remote branches and Ctrl+Alt+T toggles tags
-- [ ] An active filter is obvious and can be cleared in one step; Ctrl+Shift+I clears the filter and Ctrl+Shift+H clears only the path
-- [ ] The graph doesn't draw misleading direct parent links where commits are omitted
-- [ ] Going to a ref whose commit is filtered out explains why and offers to clear the filter
-- [ ] Main-window tests cover the behaviour above, following the spec's testing decisions
+- [x] Ctrl+I filters by message, author, SHA, path and date range, alone or combined; Ctrl+E focuses the quick filter
+- [x] Ctrl+Shift+A shows all branches, Ctrl+Shift+U only the current branch, and Ctrl+Shift+T branches matching a filter
+- [x] Ctrl+Shift+R toggles remote branches and Ctrl+Alt+T toggles tags
+- [x] An active filter is obvious and can be cleared in one step; Ctrl+Shift+I clears the filter and Ctrl+Shift+H clears only the path
+- [x] The graph doesn't draw misleading direct parent links where commits are omitted
+- [x] Going to a ref whose commit is filtered out explains why and offers to clear the filter
+- [x] Main-window tests cover the behaviour above, following the spec's testing decisions
+
+## Comments
+
+- The filter field above the grid (Ctrl+E) searches messages. It applies on Enter or when it loses focus. Ctrl+I has the other conditions.
+- Text matches literally, ignoring case, and conditions must all hold. The author condition also searches email addresses. A path is literal too, without wildcards, and renames aren't followed.
+- Dates are the author's, like the grid's Date column. Git's own date options use the committer's, so the app checks dates itself, and the start of a SHA, which Git can't search for.
+- Hiding remote branches or tags hides their labels and the commits only they lead to. That counts as a filter, as does showing fewer branches, so the notice says so and Clear Filter undoes it.
+- Branches Matching takes several parts separated by spaces. A part with a wildcard must match the whole name; for remote branches the remote's name may be left out. Branch names are case-sensitive.
+- The filter is dropped when another repository opens and isn't remembered across restarts.
+- Going to a commit that is left out turns the notice into an explanation, and its Clear Filter button then goes to that commit.
+- Results that can have gaps appear once the search finishes, because of the lanes that missing parents would hold.
+- While a filter is active, the Commit tab lists only the children that are shown.

@@ -166,7 +166,7 @@ Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile
                 return;
             }
             const QList<QByteArray> fields = result.output.split('\t');
-            done(FileDiff{.isTooLarge = true, .addedLines = fields.value(0).toInt(), .removedLines = fields.value(1).toInt()});
+            done(FileDiff{.patch = {}, .lines = {}, .isTooLarge = true, .addedLines = fields.value(0).toInt(), .removedLines = fields.value(1).toInt()});
         });
     };
     m_git.run(
@@ -179,7 +179,7 @@ Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile
             }
             const FileDiff diff = parsePatch(*patch);
             if (sizeLimit > 0 && std::ranges::any_of(diff.lines, [](const DiffLine &line) { return line.size > longestQuickLine; })) {
-                done(FileDiff{.isTooLarge = true, .addedLines = diff.addedLines, .removedLines = diff.removedLines});
+                done(FileDiff{.patch = {}, .lines = {}, .isTooLarge = true, .addedLines = diff.addedLines, .removedLines = diff.removedLines});
             } else {
                 done(diff);
             }

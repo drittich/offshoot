@@ -91,6 +91,15 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 
 In tests, `TextView`'s accessible description gives the kind and numbers of the line the cursor is on.
 
+## Filter the grid
+
+- `HistoryFilter` says which part of the history a `RevisionGrid` shows. To change one condition, copy `grid->filter()`, change it and pass it to `grid->setFilter()`, which reads the history again.
+- `path` takes the bytes Git printed and matches them literally. It doesn't follow renames.
+- Clearing the grid, which happens when another repository opens, also drops the filter.
+- `selectCommit(id)` handles a commit the filter leaves out: it becomes `missingCommit()`, `FilterBar` explains it, and clearing the filter selects it.
+- `childrenOf(id)` finds only children that are shown, so a filter can shorten the list.
+- `RevisionGrid::addBar()` puts a widget above the commits. Use `.panel = grid` for grid commands; they then work in its bars too.
+
 ## Add a test
 
 Create `tests/test_<feature>.cpp`:

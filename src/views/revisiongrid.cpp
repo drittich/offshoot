@@ -10,8 +10,8 @@
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLabel>
-#include <QStackedLayout>
 #include <QTreeView>
+#include <QVBoxLayout>
 
 #include <utility>
 
@@ -19,8 +19,8 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     : QWidget(parent)
     , m_model(new RevisionModel(this))
     , m_view(new QTreeView)
-    , m_emptyMessage(new QLabel(i18n("This repository has no commits yet.\nThe history will appear here after the first commit.")))
-    , m_layout(new QStackedLayout(this))
+    , m_emptyMessage(new QLabel)
+    , m_layout(new QVBoxLayout(this))
 {
     m_view->setObjectName(QStringLiteral("revisionGrid"));
     m_view->setAccessibleName(i18n("Commits"));
@@ -42,12 +42,15 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     header->resizeSection(RevisionModel::ShaColumn, 14 * characterWidth);
     new GraphColumn(m_view);
 
-    m_emptyMessage->setObjectName(QStringLiteral("emptyRepositoryMessage"));
     m_emptyMessage->setAlignment(Qt::AlignCenter);
     m_emptyMessage->setWordWrap(true);
 
-    m_layout->addWidget(m_view);
-    m_layout->addWidget(m_emptyMessage);
+    m_emptyMessage->hide();
+    (new QVBoxLayout(m_view->viewport()))->addWidget(m_emptyMessage);
+
+    m_layout->setContentsMargins({});
+    m_layout->setSpacing(0);
+    m_layout->addWidget(m_view, 1);
     setFocusProxy(m_view);
 
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &RevisionGrid::updateSelectedCommit);
@@ -57,27 +60,100 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     });
 }
 
+void RevisionGrid::addBar(QWidget *bar)
+{
+    m_layout->insertWidget(m_layout->count() - 1, bar);
+}
+
 void RevisionGrid::clear()
 {
     m_history.cancel();
     m_isLoading = false;
+    m_repository.reset();
     m_wanted.clear();
+    m_found.clear();
+    m_refs = {};
     m_model->clear();
     m_model->setRefs({});
     Q_EMIT selectedCommitChanged();
-    m_layout->setCurrentWidget(m_view);
+    showMessage({}, {});
+    setMissingCommit({});
+    m_filter = {};
+    Q_EMIT filterChanged();
+}
+
+const HistoryFilter &RevisionGrid::filter() const
+{
+    return m_filter;
+}
+
+void RevisionGrid::setFilter(const HistoryFilter &filter)
+{
+    if (filter == m_filter) {
+        return;
+    }
+    m_filter = filter;
+    showRefs();
+    if (m_repository) {
+        if (!m_missing.isEmpty()) {
+            m_wanted = m_missing;
+            m_wantedByUser = true;
+        } else if (m_wanted.isEmpty() && m_selected.isValid()) {
+            m_wanted = selectedCommit()->id;
+            m_wantedByUser = false;
+        }
+        setMissingCommit({});
+        // The old rows would seem to be what the new filter found.
+        m_model->clear();
+        Q_EMIT selectedCommitChanged();
+        showMessage(QStringLiteral("searchingMessage"), i18n("Reading the history…"));
+        startLoading();
+    }
+    Q_EMIT filterChanged();
 }
 
 void RevisionGrid::setRefs(const Refs &refs)
 {
-    m_model->setRefs(refs.all);
+    m_refs = refs;
+    showRefs();
+}
+
+void RevisionGrid::showRefs()
+{
+    QList<Ref> shown = m_refs.all;
+    shown.removeIf([this](const Ref &ref) {
+        return (ref.kind == Ref::Kind::RemoteBranch && !m_filter.showsRemoteBranches) || (ref.kind == Ref::Kind::Tag && !m_filter.showsTags);
+    });
+    m_model->setRefs(shown);
+}
+
+void RevisionGrid::showMessage(const QString &name, const QString &text)
+{
+    m_emptyMessage->setObjectName(name);
+    m_emptyMessage->setText(text);
+    m_emptyMessage->setVisible(!text.isEmpty());
+}
+
+const QString &RevisionGrid::missingCommit() const
+{
+    return m_missing;
+}
+
+void RevisionGrid::setMissingCommit(const QString &id)
+{
+    if (m_missing != id) {
+        m_missing = id;
+        Q_EMIT missingCommitChanged();
+    }
 }
 
 void RevisionGrid::selectCommit(const QString &id)
 {
+    setMissingCommit({});
     m_wanted = id;
+    m_wantedByUser = true;
     selectWanted(0);
-    if (m_isLoading && !m_wanted.isEmpty()) {
+    if (!m_wanted.isEmpty() && (m_isLoading || m_filter.isActive())) {
         // Until it arrives, the previous selection would be misleading.
         m_view->clearSelection();
     }
@@ -85,7 +161,10 @@ void RevisionGrid::selectCommit(const QString &id)
         // These rows are about to be replaced, and the selection with them.
         m_wanted = id;
     } else if (!m_isLoading) {
-        m_wanted.clear();
+        const QString missing = std::exchange(m_wanted, {});
+        if (m_filter.isActive()) {
+            setMissingCommit(missing);
+        }
     }
 }
 
@@ -104,46 +183,86 @@ void RevisionGrid::selectWanted(int from)
 
 void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Head &head)
 {
+    m_repository = repository;
+    m_head = head;
+    startLoading();
+}
+
+void RevisionGrid::startLoading()
+{
     m_rowsAreOld = true;
     m_isLoading = true;
-    m_history = repository->loadHistory(
-        head,
-        [this, head](const QList<Commit> &commits) {
-            const bool first = std::exchange(m_rowsAreOld, false);
-            if (first) {
-                if (m_wanted.isEmpty()) {
-                    const std::optional<Commit> selected = selectedCommit();
-                    m_wanted = selected ? selected->id : head.commit;
-                }
-                m_model->clear();
-            }
-            m_model->append(commits);
-            m_layout->setCurrentWidget(m_view);
-            if (first && !m_selected.isValid()) {
-                Q_EMIT selectedCommitChanged();
+    m_found.clear();
+    m_history = m_repository->loadHistory(
+        m_head,
+        m_filter,
+        [this](const QList<Commit> &commits) {
+            if (m_filter.omitsParents()) {
+                m_found += commits;
+            } else {
+                showRows(commits);
             }
         },
-        [this, head](const std::expected<void, GitError> &result) {
+        [this](const std::expected<void, GitError> &result) {
+            if (!m_found.isEmpty()) {
+                showRows(std::exchange(m_found, {}));
+            }
             if (!m_rowsAreOld) {
                 m_model->finish();
             }
             m_isLoading = false;
-            m_wanted.clear();
+            const QString missing = std::exchange(m_wanted, {});
             if (!result) {
                 m_rowsAreOld = false;
+                if (m_model->rowCount() == 0) {
+                    showMessage({}, {});
+                }
                 Q_EMIT loadFailed(result.error());
                 return;
             }
             if (std::exchange(m_rowsAreOld, false)) {
                 m_model->clear();
-                m_layout->setCurrentWidget(m_emptyMessage);
+                if (m_filter.isActive()) {
+                    showMessage(QStringLiteral("noMatchesMessage"), i18n("No commits match the filter."));
+                } else {
+                    showMessage(QStringLiteral("emptyRepositoryMessage"),
+                                i18n("This repository has no commits yet.\nThe history will appear here after the first commit."));
+                }
                 Q_EMIT selectedCommitChanged();
             }
-            if (!m_selected.isValid()) {
-                // The commit selected before is gone.
-                selectCommit(head.commit);
+            if (m_selected.isValid()) {
+                return;
+            }
+            if (m_wantedByUser && !missing.isEmpty() && m_filter.isActive()) {
+                setMissingCommit(missing);
+                return;
+            }
+            // The commit selected before is gone.
+            m_wanted = m_head.commit;
+            selectWanted(0);
+            if (!std::exchange(m_wanted, {}).isEmpty() && m_model->rowCount() > 0) {
+                m_wanted = m_model->commitAt(0).id; // The filter leaves out HEAD too.
+                selectWanted(0);
             }
         });
+}
+
+void RevisionGrid::showRows(const QList<Commit> &commits)
+{
+    const bool first = std::exchange(m_rowsAreOld, false);
+    if (first) {
+        if (m_wanted.isEmpty()) {
+            const std::optional<Commit> selected = selectedCommit();
+            m_wanted = selected ? selected->id : m_head.commit;
+            m_wantedByUser = false;
+        }
+        m_model->clear();
+        showMessage({}, {});
+    }
+    m_model->append(commits);
+    if (first && !m_selected.isValid()) {
+        Q_EMIT selectedCommitChanged();
+    }
 }
 
 std::optional<Commit> RevisionGrid::selectedCommit() const
@@ -179,6 +298,7 @@ void RevisionGrid::updateSelectedCommit()
     }
     if (latest.isValid()) {
         m_wanted.clear();
+        setMissingCommit({});
     }
     if (latest.row() != m_selected.row()) {
         m_selected = latest.siblingAtColumn(0);
