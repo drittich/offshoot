@@ -1,8 +1,10 @@
 #pragma once
 
 #include "repository/commit.h"
+#include "repository/ref.h"
 
 #include <QAbstractTableModel>
+#include <QHash>
 #include <QList>
 
 /// The rows and columns of the revision grid.
@@ -19,10 +21,16 @@ public:
         ColumnCount,
     };
 
+    enum Role {
+        /// The commit's refs as a QList<Ref>, in the order to show them.
+        RefsRole = Qt::UserRole + 100,
+    };
+
     using QAbstractTableModel::QAbstractTableModel;
 
     void clear();
     void append(const QList<Commit> &commits);
+    void setRefs(const QList<Ref> &refs);
 
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
@@ -31,4 +39,5 @@ public:
 
 private:
     QList<Commit> m_commits;
+    QHash<QString, QList<Ref>> m_refs;
 };

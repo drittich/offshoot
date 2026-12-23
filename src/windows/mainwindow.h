@@ -11,6 +11,8 @@ class CommandRegistry;
 class KMessageWidget;
 class QLabel;
 class QStackedWidget;
+class QSplitter;
+class RefsTree;
 class RevisionGrid;
 
 /**
@@ -37,6 +39,7 @@ public:
 
     CommandRegistry *commands() const;
     RevisionGrid *revisionGrid() const;
+    RefsTree *refsTree() const;
 
     /// Shows a failure in the banner above the panels until it is closed or superseded.
     void showError(const QString &message, const GitError &error = {});
@@ -56,6 +59,9 @@ private:
     QStackedWidget *m_pages;
     QLabel *m_startPage;
     RevisionGrid *m_grid;
+    RefsTree *m_refsTree;
+    /// The refs tree beside the grid.
+    QSplitter *m_repositoryPage;
 
     std::shared_ptr<Repository> m_repository;
     Head m_head;

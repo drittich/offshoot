@@ -26,6 +26,9 @@ public:
     /// Loads the history. The rows already shown stay until the first new ones arrive.
     void load(const std::shared_ptr<Repository> &repository, const Head &head);
 
+    /// Shows these refs as labels on their commits.
+    void setRefs(const Refs &refs);
+
 Q_SIGNALS:
     void loadFailed(const GitError &error);
 

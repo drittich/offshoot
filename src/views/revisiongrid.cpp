@@ -1,5 +1,6 @@
 #include "views/revisiongrid.h"
 
+#include "views/reflabels.h"
 #include "views/revisionmodel.h"
 
 #include <KLocalizedString>
@@ -21,6 +22,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     m_view->setObjectName(QStringLiteral("revisionGrid"));
     m_view->setAccessibleName(i18n("Commits"));
     m_view->setModel(m_model);
+    m_view->setItemDelegateForColumn(RevisionModel::MessageColumn, new RefLabelDelegate(m_view));
     m_view->setRootIsDecorated(false);
     m_view->setItemsExpandable(false);
     m_view->setUniformRowHeights(true);
@@ -48,7 +50,13 @@ void RevisionGrid::clear()
 {
     m_history.cancel();
     m_model->clear();
+    m_model->setRefs({});
     m_layout->setCurrentWidget(m_view);
+}
+
+void RevisionGrid::setRefs(const Refs &refs)
+{
+    m_model->setRefs(refs.all);
 }
 
 void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Head &head)

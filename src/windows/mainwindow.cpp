@@ -3,6 +3,7 @@
 #include "app/appinfo.h"
 #include "app/commandregistry.h"
 #include "features/features.h"
+#include "views/refstree.h"
 #include "views/revisiongrid.h"
 
 #include <KLocalizedString>
@@ -11,6 +12,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLabel>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -21,6 +23,8 @@ MainWindow::MainWindow(QWidget *parent)
     , m_pages(new QStackedWidget)
     , m_startPage(new QLabel(i18n("No repository is open.\nChoose Open Repository from the Repository menu to start.")))
     , m_grid(new RevisionGrid)
+    , m_refsTree(new RefsTree)
+    , m_repositoryPage(new QSplitter)
 {
     setObjectName(QStringLiteral("mainWindow"));
 
@@ -35,7 +39,11 @@ MainWindow::MainWindow(QWidget *parent)
     m_startPage->setWordWrap(true);
 
     m_pages->addWidget(m_startPage);
-    m_pages->addWidget(m_grid);
+    m_repositoryPage->addWidget(m_refsTree);
+    m_repositoryPage->addWidget(m_grid);
+    m_repositoryPage->setStretchFactor(1, 1);
+    m_repositoryPage->setSizes({250, 850});
+    m_pages->addWidget(m_repositoryPage);
 
     auto *central = new QWidget;
     auto *layout = new QVBoxLayout(central);
@@ -77,7 +85,7 @@ void MainWindow::setRepository(const std::shared_ptr<Repository> &repository)
     m_repository = repository;
     m_head = {};
     m_grid->clear();
-    m_pages->setCurrentWidget(m_grid);
+    m_pages->setCurrentWidget(m_repositoryPage);
     m_grid->setFocus();
     updateTitle();
     m_commands->updateAvailability();
@@ -122,6 +130,11 @@ CommandRegistry *MainWindow::commands() const
 RevisionGrid *MainWindow::revisionGrid() const
 {
     return m_grid;
+}
+
+RefsTree *MainWindow::refsTree() const
+{
+    return m_refsTree;
 }
 
 void MainWindow::showError(const QString &message, const GitError &error)
