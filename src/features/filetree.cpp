@@ -1,0 +1,68 @@
+#include "features/features.h"
+
+#include "app/commandregistry.h"
+#include "views/filetree.h"
+#include "views/revisiongrid.h"
+#include "windows/mainwindow.h"
+#include "windows/viewercommands.h"
+
+#include <KConfigGroup>
+#include <KLocalizedString>
+#include <KSharedConfig>
+
+#include <QIcon>
+#include <QSplitter>
+#include <QTabWidget>
+
+namespace
+{
+void showSelectedCommit(MainWindow *window, FileTree *tree)
+{
+    const RevisionGrid *grid = window->revisionGrid();
+    if (const std::optional<Commit> commit = grid->selectedCommit()) {
+        tree->showCommit(window->repository(), commit->id);
+    } else {
+        tree->showMessage(grid->selectedRevision() ? i18n("Select a commit to browse its files.") : QString());
+    }
+}
+
+void rememberSplitter(QSplitter *splitter)
+{
+    const char key[] = "FileTreeSplitter";
+    KConfigGroup settings = KSharedConfig::openConfig()->group(QStringLiteral("Layout"));
+    splitter->setSizes({250, 600});
+    splitter->restoreState(settings.readEntry(key, QByteArray()));
+    QObject::connect(splitter, &QSplitter::splitterMoved, splitter, [splitter, settings, key]() mutable {
+        settings.writeEntry(key, splitter->saveState());
+    });
+}
+}
+
+void addFileTree(MainWindow *window)
+{
+    FileTree *tree = window->fileTree();
+    tree->setObjectName(QStringLiteral("fileTreePanel"));
+    rememberSplitter(tree->splitter());
+    window->viewerCommands()->addViewer(tree->viewer());
+    window->detailTabs()->addTab(tree, QIcon::fromTheme(QStringLiteral("view-list-tree")), i18nc("@title:tab", "File tree"));
+
+    QObject::connect(window->revisionGrid(), &RevisionGrid::selectedCommitChanged, tree, [window, tree] {
+        showSelectedCommit(window, tree);
+    });
+    QObject::connect(window, &MainWindow::repositoryChanged, tree, &FileTree::clear);
+    QObject::connect(tree, &FileTree::selectedFileChanged, window->commands(), &CommandRegistry::updateAvailability);
+    QObject::connect(tree, &FileTree::loadFailed, window, [window](const GitError &error) {
+        window->showError(i18n("The files of the commit could not be read."), error);
+    });
+
+    window->commands()->add({
+        .id = QStringLiteral("navigate.fileTreeTab"),
+        .text = i18nc("@action", "Go to File &Tree"),
+        .icon = {},
+        .shortcuts = {Qt::CTRL | Qt::Key_4},
+        .menu = MenuId::Navigate,
+        .section = 0,
+        .run = [window, tree] { window->showDetailTab(tree); },
+        .isAvailable = [window] { return window->repository() != nullptr; },
+    });
+}

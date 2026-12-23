@@ -5,6 +5,8 @@
 #include "app/recentrepositories.h"
 #include "features/features.h"
 #include "views/commitview.h"
+#include "views/diffpanel.h"
+#include "views/filetree.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
@@ -39,6 +41,8 @@ MainWindow::MainWindow(QWidget *parent)
     , m_grid(new RevisionGrid)
     , m_refsTree(new RefsTree)
     , m_commitView(new CommitView)
+    , m_diffPanel(new DiffPanel)
+    , m_fileTree(new FileTree)
     , m_detailTabs(new QTabWidget)
     , m_mainSplitter(new QSplitter(Qt::Horizontal))
     , m_detailSplitter(new QSplitter(Qt::Vertical))
@@ -300,6 +304,16 @@ RevisionGrid *MainWindow::revisionGrid() const
 CommitView *MainWindow::commitView() const
 {
     return m_commitView;
+}
+
+DiffPanel *MainWindow::diffPanel() const
+{
+    return m_diffPanel;
+}
+
+FileTree *MainWindow::fileTree() const
+{
+    return m_fileTree;
 }
 
 bool MainWindow::isLeftPanelShown() const
