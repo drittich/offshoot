@@ -8,7 +8,10 @@
 #include <QApplication>
 #include <QBrush>
 #include <QDateTime>
+#include <QHeaderView>
+#include <QScopeGuard>
 #include <QScrollBar>
+#include <QTreeView>
 
 using namespace Qt::StringLiterals;
 
@@ -68,6 +71,7 @@ private Q_SLOTS:
     void refreshSelectsHeadWhenTheSelectedCommitIsGone();
     void refreshKeepsItsPlaceWhenTheTopCommitIsGone();
     void refreshFindsAPlaceDeepInALargeHistory();
+    void columnsFollowTheFont();
 };
 
 void TestGridView::selectedAuthorsCommitsAreHighlighted()
@@ -293,6 +297,38 @@ void TestGridView::refreshFindsAPlaceDeepInALargeHistory()
 
     QTRY_COMPARE_WITH_TIMEOUT(app.subjects().size(), 20'001, 30'000);
     QCOMPARE(topSubject(app), top);
+}
+
+void TestGridView::columnsFollowTheFont()
+{
+    const TestRepository repository = Fixtures::linear();
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.subjects().isEmpty());
+    const auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
+    const auto width = [grid](const QString &title) {
+        for (int column = 0; column < grid->header()->count(); ++column) {
+            if (grid->model()->headerData(column, Qt::Horizontal).toString() == title) {
+                return grid->columnWidth(column);
+            }
+        }
+        return 0;
+    };
+    const int author = width(u"Author"_s);
+    const int date = width(u"Date"_s);
+    const int hash = width(u"SHA"_s);
+    QVERIFY(author > 0 && date > 0 && hash > 0);
+
+    const QFont usual = QApplication::font();
+    const auto restore = qScopeGuard([&usual] {
+        QApplication::setFont(usual);
+    });
+    QFont large = usual;
+    large.setPointSizeF(usual.pointSizeF() * 2);
+    QApplication::setFont(large);
+
+    QTRY_VERIFY(width(u"Author"_s) > 1.7 * author);
+    QVERIFY(width(u"Date"_s) > 1.7 * date);
+    QVERIFY(width(u"SHA"_s) > 1.7 * hash);
 }
 
 APP_TEST_MAIN(TestGridView)

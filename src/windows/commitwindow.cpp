@@ -6,6 +6,7 @@
 #include "views/diffpanel.h"
 #include "views/filelist.h"
 #include "views/fileviewer.h"
+#include "views/fixedfont.h"
 #include "views/operationnotice.h"
 #include "views/pathtext.h"
 #include "views/refstree.h"
@@ -17,6 +18,7 @@
 #include "windows/mainwindow.h"
 #include "windows/messageeditor.h"
 #include "windows/viewercommands.h"
+#include "windows/windowsizes.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -25,7 +27,6 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -69,7 +70,7 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     viewerCommands()->addViewer(m_diff->viewer());
     addLineCommands();
     setContents(createContents());
-    resize(1000, 700);
+    resizeToText(this, 125, 38);
     restoreLayout();
     setAutoSaveSettings(QStringLiteral("CommitWindow"));
 
@@ -133,7 +134,7 @@ QWidget *CommitWindow::createContents()
     m_message->setAccessibleName(i18n("Commit message"));
     m_message->setPlaceholderText(i18n("Commit message"));
     m_message->setTabChangesFocus(true);
-    m_message->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    useFixedFont(m_message);
 
     m_hint->setObjectName(QStringLiteral("commitHint"));
     m_hint->setTextFormat(Qt::PlainText);
@@ -215,7 +216,7 @@ void CommitWindow::restoreLayout()
         splitter->setSizes(defaults);
         splitter->restoreState(settings.readEntry(key, QByteArray()));
     };
-    restore(m_mainSplitter, "CommitMainSplitter", {330, 670});
+    restore(m_mainSplitter, "CommitMainSplitter", {textWidth(this, 41), textWidth(this, 84)});
     restore(m_listSplitter, "CommitListSplitter", {350, 350});
     restore(m_messageSplitter, "CommitMessageSplitter", {500, 200});
 }

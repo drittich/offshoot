@@ -4,6 +4,8 @@ A Git client for Fedora KDE, modelled on [Git Extensions](https://gitextensions.
 
 It currently opens a local repository, lists its commits with their graph and their branch and tag labels, shows what each commit changed with syntax colours and search, and shows its branches, remotes, tags and stashes in a searchable tree.
 
+Everything can be done with the keyboard. The keys are those of Git Extensions, and you can change them in Tools > Settings (Ctrl+,).
+
 ## Build
 
 Install the packages it needs on Fedora:

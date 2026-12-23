@@ -4,6 +4,7 @@
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
+#include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
@@ -208,7 +209,7 @@ RemotesDialog::RemotesDialog(MainWindow *window)
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(content, 1);
     layout->addWidget(close);
-    resize(650, 300);
+    resizeToText(this, 80, 16);
     m_list->setFocus();
 
     connect(m_add, &QPushButton::clicked, this, &RemotesDialog::add);

@@ -14,11 +14,13 @@
 #include <QContextMenuEvent>
 #include <QDialog>
 #include <QLabel>
+#include <QLayout>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPlainTextEdit>
 #include <QRadioButton>
+#include <QScopeGuard>
 #include <QTabWidget>
 #include <QTreeView>
 
@@ -109,7 +111,7 @@ QStringList sharedMnemonics(const QStringList &texts)
 }
 }
 
-/// Whether the dialogs and menus can be used without a mouse.
+/// Whether the dialogs and menus can be used without a mouse, and with a large font.
 class TestDialogKeys : public QObject
 {
     Q_OBJECT
@@ -119,10 +121,15 @@ private Q_SLOTS:
     void cleanup();
     void everyControlCanBeReached_data();
     void everyControlCanBeReached();
+    void largeTextFits_data();
+    void largeTextFits();
     void menuLettersAreUnique();
     void contextMenusOpenWithTheKeyboard();
 
 private:
+    /// Opens the dialog of the current row of test data.
+    QWidget *openDialog();
+
     std::unique_ptr<TestRepository> m_repository;
     std::unique_ptr<AppDriver> m_app;
 };
@@ -166,33 +173,62 @@ void TestDialogKeys::everyControlCanBeReached_data()
     QTest::newRow("push") << none << none << u"remote.push"_s << u"pushDialog"_s << none;
     QTest::newRow("fetch") << none << none << u"remote.fetch"_s << u"fetchDialog"_s << u"fetchRemote"_s;
     QTest::newRow("remotes") << none << none << u"remote.manage"_s << u"remotesDialog"_s << u"remotesList"_s;
+    QTest::newRow("add remote") << none << none << u"remote.manage"_s << u"remoteDialog"_s << u"remoteName"_s;
+    QTest::newRow("filter by branch") << none << none << u"grid.matchingBranches"_s << u"branchFilterDialog"_s << none;
+    QTest::newRow("detached") << u"Main work"_s << none << u"commit.checkOut"_s << u"detachedDialog"_s << none;
     QTest::newRow("stash") << none << none << u"stash.create"_s << u"stashDialog"_s << u"stashMessage"_s;
     QTest::newRow("create worktree") << u"Main work"_s << none << u"commit.createWorktree"_s << u"createWorktreeDialog"_s << u"branchName"_s;
     QTest::newRow("remove worktree") << none << u"linked: side"_s << u"worktree.remove"_s << u"listConfirmation"_s << none;
 }
 
-void TestDialogKeys::everyControlCanBeReached()
+QWidget *TestDialogKeys::openDialog()
 {
     QFETCH(const QString, commit);
     QFETCH(const QString, ref);
     QFETCH(const QString, command);
     QFETCH(const QString, dialog);
-    QFETCH(const QString, initialFocus);
     QAction *action = m_app->window()->commands()->action(command);
     if (!commit.isEmpty()) {
         m_app->clickCommit(commit);
     }
     if (!ref.isEmpty()) {
         auto *tree = m_app->find<QTreeView>(u"refsTree"_s);
-        QTRY_VERIFY(!tree->model()->match(tree->model()->index(0, 0), Qt::DisplayRole, ref, 1, Qt::MatchExactly | Qt::MatchRecursive).isEmpty());
+        const auto isListed = [tree, &ref] {
+            return !tree->model()->match(tree->model()->index(0, 0), Qt::DisplayRole, ref, 1, Qt::MatchExactly | Qt::MatchRecursive).isEmpty();
+        };
+        if (!QTest::qWaitFor(isListed)) {
+            return nullptr;
+        }
         tree->expandAll();
         m_app->clickRef(ref);
     }
-    QTRY_VERIFY(action->isEnabled());
+    if (!QTest::qWaitFor([action] {
+            return action->isEnabled();
+        })) {
+        return nullptr;
+    }
     action->trigger();
-    QTRY_VERIFY(m_app->shows(dialog));
-    QWidget *window = m_app->find(dialog);
-    QTRY_COMPARE(QApplication::activeWindow(), window);
+    if (dialog == u"remoteDialog") {
+        // It opens from another dialog.
+        if (!QTest::qWaitFor([this] {
+                return m_app->shows(u"remotesDialog"_s);
+            })) {
+            return nullptr;
+        }
+        QTest::keyClick(m_app->find(u"addRemote"_s), Qt::Key_Space);
+    }
+    const bool isOpen = QTest::qWaitFor([this, &dialog] {
+        return m_app->shows(dialog) && QApplication::activeWindow() == m_app->find(dialog);
+    });
+    return isOpen ? m_app->find(dialog) : nullptr;
+}
+
+void TestDialogKeys::everyControlCanBeReached()
+{
+    QFETCH(const QString, dialog);
+    QFETCH(const QString, initialFocus);
+    QWidget *window = openDialog();
+    QVERIFY(window);
 
     QWidget *first = QApplication::focusWidget();
     QVERIFY(first && window->isAncestorOf(first));
@@ -246,6 +282,44 @@ void TestDialogKeys::everyControlCanBeReached()
 
     m_app->press(Qt::Key_Escape);
     QTRY_VERIFY(!m_app->shows(dialog));
+}
+
+void TestDialogKeys::largeTextFits_data()
+{
+    everyControlCanBeReached_data();
+}
+
+void TestDialogKeys::largeTextFits()
+{
+    const QFont usual = QApplication::font();
+    const auto restore = qScopeGuard([&usual] {
+        QApplication::setFont(usual);
+    });
+    QFont large = usual;
+    large.setPointSizeF(usual.pointSizeF() * 1.6);
+    QApplication::setFont(large);
+    QWidget *window = openDialog();
+    QVERIFY(window);
+    QTest::qWait(50); // For the final layout.
+
+    QStringList problems;
+    const QList<QWidget *> widgets = window->findChildren<QWidget *>();
+    for (const QWidget *widget : widgets) {
+        const QWidget *parent = widget->parentWidget();
+        if (!widget->isVisible() || widget->window() != window || !parent->layout() || parent->layout()->indexOf(widget) < 0) {
+            continue;
+        }
+        if (const auto *label = qobject_cast<const QLabel *>(widget); label && label->wordWrap() && label->height() < label->heightForWidth(label->width())) {
+            problems << u"cut off: "_s + label->text();
+        }
+        const QList<QWidget *> siblings = parent->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
+        for (const QWidget *sibling : siblings) {
+            if (sibling > widget && sibling->isVisible() && parent->layout()->indexOf(sibling) >= 0 && sibling->geometry().intersects(widget->geometry())) {
+                problems << describe(widget) + u" overlaps "_s + describe(sibling);
+            }
+        }
+    }
+    QVERIFY2(problems.isEmpty(), qPrintable(problems.join(u"\n"_s)));
 }
 
 void TestDialogKeys::menuLettersAreUnique()

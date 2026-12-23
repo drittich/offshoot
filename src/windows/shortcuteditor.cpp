@@ -68,9 +68,9 @@ ShortcutEditor::ShortcutEditor(const QList<ShortcutEntry> &entries, QWidget *par
         auto *item = new QTreeWidgetItem(group, {entry.text, {}, keysText(entry.defaults)});
         m_rows.append({entry, item});
     }
-    for (const Column column : {CommandColumn, ShortcutColumn}) {
-        m_list->resizeColumnToContents(column);
-    }
+    m_list->resizeColumnToContents(CommandColumn);
+    // Room for a warning and for other keys than the usual ones.
+    m_list->setColumnWidth(ShortcutColumn, 25 * fontMetrics().averageCharWidth());
 
     m_fields[0]->setObjectName(QStringLiteral("shortcut"));
     m_fields[1]->setObjectName(QStringLiteral("alternativeShortcut"));

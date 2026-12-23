@@ -10,6 +10,8 @@
 #include <QPalette>
 #include <QTextDocument>
 
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace
@@ -28,6 +30,36 @@ KSyntaxHighlighting::Repository *languages()
         return created;
     }();
     return repository;
+}
+
+/// The contrast between two colours, from 1 to 21, as the Web Content Accessibility Guidelines define it.
+double contrast(const QColor &one, const QColor &other)
+{
+    const auto luminance = [](const QColor &color) {
+        const auto linear = [](double value) {
+            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+    };
+    const auto [darker, lighter] = std::minmax({luminance(one), luminance(other)});
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+/// Moves a syntax colour towards the normal text colour until it stands out from the background.
+QColor legible(const QColor &color, const QColor &text, const QColor &background)
+{
+    constexpr double enough = 4.5;
+    constexpr int steps = 10;
+    for (int step = 0; step < steps; ++step) {
+        const float amount = float(step) / steps;
+        const QColor mixed = QColor::fromRgbF(color.redF() + (text.redF() - color.redF()) * amount,
+                                              color.greenF() + (text.greenF() - color.greenF()) * amount,
+                                              color.blueF() + (text.blueF() - color.blueF()) * amount);
+        if (contrast(mixed, background) >= enough) {
+            return mixed;
+        }
+    }
+    return text;
 }
 }
 
@@ -64,10 +96,11 @@ void TextColors::setChangedWordsShown(bool shown)
     }
 }
 
-void TextColors::setColors(const QPalette &palette, const QColor &addedWord, const QColor &removedWord)
+void TextColors::setColors(const QPalette &palette, const Backgrounds &added, const Backgrounds &removed)
 {
-    m_addedWord = addedWord;
-    m_removedWord = removedWord;
+    m_text = palette.color(QPalette::Text);
+    m_added = added;
+    m_removed = removed;
     setTheme(languages()->themeForPalette(palette));
     restart();
 }
@@ -111,6 +144,15 @@ void TextColors::colorBlock(const QTextBlock &block)
     } else if (kind == Kind::Context || kind == Kind::Added || kind == Kind::Removed) {
         if (m_isSyntaxShown && definition().isValid()) {
             colorSyntax(block.text().sliced(m_prefix), kind);
+            if (kind != Kind::Context) {
+                // The theme's colours are meant for its own background.
+                const QColor background = kind == Kind::Added ? m_added.line : m_removed.line;
+                for (QTextLayout::FormatRange &range : m_formats) {
+                    if (range.format.hasProperty(QTextFormat::ForegroundBrush)) {
+                        range.format.setForeground(legible(range.format.foreground().color(), m_text, background));
+                    }
+                }
+            }
         }
         if (m_areWordsShown && kind != Kind::Context) {
             if (kind == Kind::Removed && m_lines.value(line - 1).kind != Kind::Removed) {
@@ -215,7 +257,7 @@ void TextColors::markWords(const QTextBlock &block, DiffLine::Kind kind)
         m_addedWords.insert(*match, changes.after);
     }
     QTextCharFormat style;
-    style.setBackground(kind == DiffLine::Kind::Added ? m_addedWord : m_removedWord);
+    style.setBackground(kind == DiffLine::Kind::Added ? m_added.word : m_removed.word);
     for (const TextRange &word : std::as_const(words)) {
         m_formats.append({.start = int(m_prefix + word.start), .length = int(word.length), .format = style});
     }

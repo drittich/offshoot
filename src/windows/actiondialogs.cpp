@@ -1,6 +1,7 @@
 #include "windows/actiondialogs.h"
 
 #include "windows/mainwindow.h"
+#include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
@@ -39,6 +40,9 @@ void openActionDialog(MainWindow *window, QDialog *dialog)
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     QObject::connect(window, &MainWindow::repositoryChanged, dialog, &QDialog::reject);
     tabToChosenOptions(dialog);
+    if (!qobject_cast<QMessageBox *>(dialog)) { // It sizes itself.
+        keepContentsVisible(dialog);
+    }
     dialog->open();
 }
 

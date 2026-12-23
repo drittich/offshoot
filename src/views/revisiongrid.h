@@ -109,6 +109,7 @@ Q_SIGNALS:
     void contextMenuRequested(const QPoint &globalPosition);
 
 protected:
+    void changeEvent(QEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
@@ -124,6 +125,7 @@ private:
         bool selectionIsVisible = false;
     };
 
+    void sizeColumns();
     Place currentPlace() const;
     /// Whether the new rows that have arrived are enough to return to the current place.
     bool placeHasArrived() const;

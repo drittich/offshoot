@@ -9,6 +9,7 @@
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
+#include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
@@ -109,7 +110,7 @@ ConflictWindow::ConflictWindow(MainWindow *mainWindow)
     addCommands();
     viewerCommands()->addViewer(m_diff->viewer());
     setContents(createContents());
-    resize(1000, 600);
+    resizeToText(this, 125, 33);
     setAutoSaveSettings(QStringLiteral("ConflictWindow"));
 
     connect(m_files, &QTreeWidget::itemSelectionChanged, this, [this] {
@@ -172,7 +173,7 @@ QWidget *ConflictWindow::createContents()
     splitter->setChildrenCollapsible(false);
     splitter->addWidget(resolving);
     splitter->addWidget(m_diff);
-    splitter->setSizes({450, 550});
+    splitter->setSizes({textWidth(this, 56), textWidth(this, 69)});
 
     auto *contents = new QWidget;
     auto *contentsLayout = new QVBoxLayout(contents);

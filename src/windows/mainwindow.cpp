@@ -15,6 +15,7 @@
 #include "windows/actionrunner.h"
 #include "windows/secondarywindow.h"
 #include "windows/viewercommands.h"
+#include "windows/windowsizes.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -80,7 +81,7 @@ MainWindow::MainWindow(QWidget *parent)
         showError(i18n("The history could not be read."), error);
     });
 
-    resize(1100, 700);
+    resizeToText(this, 138, 38);
     restoreLayout();
     connect(m_grid, &RevisionGrid::selectedCommitChanged, m_commands, &CommandRegistry::updateAvailability);
     connect(m_grid, &RevisionGrid::contextMenuRequested, this, [this](const QPoint &position) {
@@ -150,7 +151,7 @@ void restoreSizes(QSplitter *splitter, const char *key, const QList<int> &defaul
 
 void MainWindow::restoreLayout()
 {
-    restoreSizes(m_mainSplitter, "MainSplitter", {250, 850});
+    restoreSizes(m_mainSplitter, "MainSplitter", {textWidth(this, 31), textWidth(this, 107)});
     restoreSizes(m_detailSplitter, "DetailSplitter", {340, 300});
     m_refsTree->setVisible(layoutSettings().readEntry("ShowLeftPanel", true));
 }

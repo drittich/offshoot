@@ -1,5 +1,7 @@
 #include "windows/settingsdialog.h"
 
+#include "windows/windowsizes.h"
+
 #include <KLocalizedString>
 
 #include <QDialogButtonBox>
@@ -30,6 +32,6 @@ SettingsDialog::SettingsDialog(const QList<ShortcutEntry> &shortcuts, QWidget *p
     connect(this, &QDialog::accepted, editor, [editor] {
         ShortcutSettings::instance()->save(editor->changes());
     });
-    resize(90 * fontMetrics().averageCharWidth(), 35 * fontMetrics().lineSpacing());
+    resizeToText(this, 90, 35);
     editor->setFocus();
 }

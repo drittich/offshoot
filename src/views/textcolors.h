@@ -27,6 +27,12 @@ class TextColors : public QObject, private KSyntaxHighlighting::AbstractHighligh
     Q_INTERFACES(KSyntaxHighlighting::AbstractHighlighter)
 
 public:
+    /// The colours behind lines that were added, for example, and behind the words that changed in them.
+    struct Backgrounds {
+        QColor line;
+        QColor word;
+    };
+
     explicit TextColors(QTextDocument *document);
 
     /**
@@ -37,8 +43,8 @@ public:
 
     void setSyntaxShown(bool shown);
     void setChangedWordsShown(bool shown);
-    /// Chooses the syntax colours that suit the palette, and sets those behind changed words.
-    void setColors(const QPalette &palette, const QColor &addedWord, const QColor &removedWord);
+    /// Chooses the syntax colours that suit the palette and are legible on these backgrounds.
+    void setColors(const QPalette &palette, const Backgrounds &added, const Backgrounds &removed);
 
 private:
     void restart();
@@ -57,8 +63,9 @@ private:
     QString m_fileName;
     bool m_isSyntaxShown = true;
     bool m_areWordsShown = true;
-    QColor m_addedWord;
-    QColor m_removedWord;
+    QColor m_text;
+    Backgrounds m_added;
+    Backgrounds m_removed;
 
     QTimer m_timer;
     /// The next block to colour.

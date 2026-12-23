@@ -85,6 +85,7 @@ private:
     const LineNote *noteAt(int line) const;
     void showNoteToolTip(const QHelpEvent *event);
     void placeGutter();
+    void updateTabWidth();
     void paintGutter(QPaintEvent *event);
     void paintNotes(QPainter *painter, const QRect &area) const;
     /// Paints the line colours behind the text or the numbers.

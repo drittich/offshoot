@@ -2,14 +2,15 @@
 
 #include "app/commandregistry.h"
 #include "git/transfer.h"
+#include "views/fixedfont.h"
 #include "windows/mainwindow.h"
 #include "windows/transferdialog.h"
+#include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QFontDatabase>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPointer>
@@ -146,7 +147,7 @@ void ActionRunner::showFailure(const QString &failure, const GitError &error, QW
     output->setObjectName(QStringLiteral("failureOutput"));
     output->setAccessibleName(i18n("Git command and its output"));
     output->setReadOnly(true);
-    output->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    useFixedFont(output);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
@@ -167,7 +168,8 @@ void ActionRunner::showFailure(const QString &failure, const GitError &error, QW
     layout->addWidget(message);
     layout->addWidget(output, 1);
     layout->addWidget(buttons);
-    dialog->resize(700, 350);
+    resizeToText(dialog, 88, 19);
+    keepContentsVisible(dialog);
     buttons->button(QDialogButtonBox::Close)->setFocus();
     dialog->open();
 }

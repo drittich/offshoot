@@ -1,11 +1,11 @@
 #include "views/textview.h"
 
+#include "views/fixedfont.h"
 #include "views/textcolors.h"
 
 #include <KLocalizedString>
 
 #include <QEvent>
-#include <QFontDatabase>
 #include <QHelpEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -120,8 +120,8 @@ TextView::TextView(QWidget *parent)
     setLineWrapMode(NoWrap);
     setFrameShape(NoFrame);
     setLayoutDirection(Qt::LeftToRight);
-    setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    setTabStopDistance(4 * fontMetrics().horizontalAdvance(QLatin1Char(' ')));
+    useFixedFont(this);
+    updateTabWidth();
 
     connect(this, &QPlainTextEdit::updateRequest, this, [this](const QRect &area, int scrolledBy) {
         if (scrolledBy && m_notes.isEmpty()) {
@@ -434,15 +434,23 @@ void TextView::changeEvent(QEvent *event)
     if (event->type() == QEvent::PaletteChange) {
         updateColors();
     } else if (event->type() == QEvent::FontChange) {
+        updateTabWidth();
         updateNoteWidths();
         updateGutterWidth();
     }
 }
 
+void TextView::updateTabWidth()
+{
+    setTabStopDistance(4 * fontMetrics().horizontalAdvance(QLatin1Char(' ')));
+}
+
 void TextView::updateColors()
 {
     const QColor base = palette().color(QPalette::Base);
-    m_colors->setColors(palette(), mix(base, addedColor, 0.5F), mix(base, removedColor, 0.5F));
+    m_colors->setColors(palette(),
+                        {.line = lineColor(DiffLine::Kind::Added), .word = mix(base, addedColor, 0.5F)},
+                        {.line = lineColor(DiffLine::Kind::Removed), .word = mix(base, removedColor, 0.5F)});
 }
 
 QColor TextView::lineColor(DiffLine::Kind kind) const
@@ -508,7 +516,7 @@ void TextView::paintGutter(QPaintEvent *event)
         const DiffLine &line = m_lines[block.blockNumber()];
         const auto drawNumber = [&](int number, int right) {
             if (number > 0) {
-                painter.drawText(QRectF(0, position.top(), right, position.height()), Qt::AlignRight | Qt::AlignVCenter, QString::number(number));
+                painter.drawText(QRectF(0, position.top(), right, position.height()), Qt::AlignRight | Qt::AlignTop, QString::number(number));
             }
         };
         drawNumber(line.oldNumber, oldRight);
@@ -536,7 +544,7 @@ void TextView::paintNotes(QPainter *painter, const QRect &area) const
         qreal left = gutterPadding;
         for (qsizetype column = 0; column < note->columns.size(); ++column) {
             const QString text = fontMetrics().elidedText(note->columns[column], Qt::ElideRight, m_noteWidths[column]);
-            painter->drawText(QRectF(left, position.top(), m_noteWidths[column], position.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
+            painter->drawText(QRectF(left, position.top(), m_noteWidths[column], position.height()), Qt::AlignLeft | Qt::AlignTop, text);
             left += m_noteWidths[column] + 2 * gutterPadding;
         }
     }

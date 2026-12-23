@@ -6,6 +6,7 @@
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
+#include "windows/windowsizes.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -32,7 +33,7 @@ void rememberSplitter(QSplitter *splitter)
 {
     const char key[] = "FileTreeSplitter";
     KConfigGroup settings = KSharedConfig::openConfig()->group(QStringLiteral("Layout"));
-    splitter->setSizes({250, 600});
+    splitter->setSizes({textWidth(splitter, 31), textWidth(splitter, 75)});
     splitter->restoreState(settings.readEntry(key, QByteArray()));
     QObject::connect(splitter, &QSplitter::splitterMoved, splitter, [splitter, settings, key]() mutable {
         settings.writeEntry(key, splitter->saveState());

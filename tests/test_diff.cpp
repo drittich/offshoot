@@ -10,13 +10,17 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSplitter>
 #include <QSplitterHandle>
 #include <QTabWidget>
 #include <QTextBlock>
+#include <QTextLayout>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 
 using namespace Qt::StringLiterals;
@@ -123,6 +127,8 @@ private Q_SLOTS:
     void folderReplacingFileShowsOnlyTheFile();
     void tabsCanBeReachedWithKeys();
     void listWidthIsRemembered();
+    void changedCodeIsLegible_data();
+    void changedCodeIsLegible();
 };
 
 void TestDiff::commitIsComparedWithItsFirstParent()
@@ -552,6 +558,80 @@ void TestDiff::listWidthIsRemembered()
     AppDriver app({repository.path()});
     openDiff(app);
     QTRY_COMPARE(app.find(u"fileList"_s)->width(), width);
+}
+
+void TestDiff::changedCodeIsLegible_data()
+{
+    QTest::addColumn<QColor>("text");
+    QTest::addColumn<QColor>("base");
+    QTest::newRow("Breeze Light") << QColor(0x23, 0x26, 0x29) << QColor(0xff, 0xff, 0xff);
+    QTest::newRow("Breeze Dark") << QColor(0xfc, 0xfc, 0xfc) << QColor(0x14, 0x16, 0x18);
+}
+
+void TestDiff::changedCodeIsLegible()
+{
+    QFETCH(const QColor, text);
+    QFETCH(const QColor, base);
+    const QPalette usual = QApplication::palette();
+    const auto restore = qScopeGuard([&usual] {
+        QApplication::setPalette(usual);
+    });
+    QPalette palette = usual;
+    palette.setColor(QPalette::Text, text);
+    palette.setColor(QPalette::WindowText, text);
+    palette.setColor(QPalette::Base, base);
+    palette.setColor(QPalette::Window, base);
+    QApplication::setPalette(palette);
+
+    // Comments, preprocessor, keywords, types, strings, numbers and symbols.
+    const QByteArray code = "#include <a>\n// comment\nint f(int a) { if (a < 1) return a + 1; const char *s = \"text\\n\"; }\n";
+    TestRepository repository;
+    repository.write(u"code.cpp"_s, code);
+    repository.commit(u"Add"_s);
+    repository.write(u"code.cpp"_s, QByteArray("int other;\n"));
+    repository.commit(u"Remove"_s);
+
+    // As the accessibility guidelines for web contents define it.
+    const auto luminance = [](const QColor &color) {
+        const auto linear = [](double value) {
+            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+    };
+    const auto contrast = [&luminance](const QColor &one, const QColor &other) {
+        const auto [darker, lighter] = std::minmax({luminance(one), luminance(other)});
+        return (lighter + 0.05) / (darker + 0.05);
+    };
+
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 2);
+    for (const QString &commit : {u"Add"_s, u"Remove"_s}) {
+        app.clickCommit(commit);
+        openDiff(app);
+        chooseFile(app, u"code.cpp"_s);
+        QTRY_VERIFY(app.shows(u"diffText"_s));
+        const auto *view = app.find<QPlainTextEdit>(u"diffText"_s);
+        const QString line = (commit == u"Add" ? u"+"_s : u"-"_s) + u"// comment"_s;
+        QTRY_VERIFY(view->toPlainText().contains(line));
+        const QColor background = lineColor(app, line);
+        QVERIFY(background != base);
+        int colored = 0;
+        for (QTextBlock block = view->document()->begin(); block.isValid(); block = block.next()) {
+            if (!block.text().startsWith(line[0]) || block.text().startsWith(QString(3, line[0]))) {
+                continue;
+            }
+            const QList<QTextLayout::FormatRange> formats = block.layout()->formats();
+            for (const QTextLayout::FormatRange &range : formats) {
+                if (range.format.hasProperty(QTextFormat::ForegroundBrush)) {
+                    ++colored;
+                    const QColor color = range.format.foreground().color();
+                    QVERIFY2(contrast(color, background) >= 4,
+                             qPrintable(u"“%1” is %2 on %3"_s.arg(block.text().mid(range.start, range.length), color.name(), background.name())));
+                }
+            }
+        }
+        QVERIFY(colored > 5);
+    }
 }
 
 APP_TEST_MAIN(TestDiff)

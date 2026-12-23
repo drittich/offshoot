@@ -13,6 +13,7 @@
 #include "windows/filetools.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
+#include "windows/windowsizes.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -58,7 +59,7 @@ FileHistoryWindow::FileHistoryWindow(MainWindow *mainWindow, const FileRevision 
                                 });
     tools->addViewer(m_diff->viewer());
     connect(m_diff->fileList(), &FileList::selectedFileChanged, commands(), &CommandRegistry::updateAvailability);
-    resize(1000, 700);
+    resizeToText(this, 125, 38);
     setAutoSaveSettings(QStringLiteral("FileHistoryWindow"));
 
     connect(m_grid, &RevisionGrid::selectedCommitChanged, this, &FileHistoryWindow::showSelectedCommit);

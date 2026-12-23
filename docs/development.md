@@ -10,7 +10,7 @@
 | `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/` |
 | `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. `ActionRunner` runs changes; the dialogs are here too. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
-| `src/app/` | Startup, `CommandRegistry`, `RecentRepositories` and `MessageDrafts` (stored settings) and the generated `appinfo.h`. | |
+| `src/app/` | Startup, `CommandRegistry`, `RecentRepositories`, `MessageDrafts` and `ShortcutSettings` (stored settings), `windowcommands.cpp` (the commands of the other windows) and the generated `appinfo.h`. | |
 
 `src/**` and `tests/test_*.cpp` are globbed, so a new file needs no CMake edit. The application's name is set at the top of the root `CMakeLists.txt`; in C++ use `AppInfo`, never a literal.
 
@@ -40,6 +40,13 @@ commands->add({.id = u"viewer.toggleSyntax"_s, .text = …, .shortcuts = {Qt::Ke
 - Text fields come first. While one is being edited, letters are typed and keys such as Delete edit, even if a panel uses them. Other panel keys, such as F3, work from its text fields. Read-only text isn't a text field.
 - Don't add a `QShortcut`, or a `QAction` with its own shortcut, for a key that the window uses too: Qt treats it as ambiguous and runs neither.
 - The priority applies to single key presses. Shortcuts of several keys in a row work in a panel, but must not clash with the window's.
+
+The user can change every shortcut in Tools > Settings (Ctrl+,), also those of commands that have none by default. `.shortcuts` is only the default, so don't write a key in a message or label: read it from the action.
+
+- The editor lists the main window's commands from its registry. The other windows aren't open then, so their commands are listed in `app/windowcommands.cpp`, with text, default shortcuts and scope. Add yours there, and leave `text` and `shortcuts` out of `add`.
+- Set `description` if the text is clear only in its menu, such as "Commit Hash" under Copy to Clipboard.
+- Two commands clash if they have a key in common in the same scope, which is a whole window or one panel. `ShortcutEditor` reports that, and the dialog can't be accepted until it is resolved.
+- `tests/test_defaultshortcuts.cpp` presses every key of the spec's table in every panel.
 
 ## Add a repository read
 
@@ -77,7 +84,8 @@ window->actions()->run(i18n("The tag “%1” could not be created.", name), [=]
 - Git can't open an editor, so pass every message as an argument. Check user settings that would ask for one, such as `tag.gpgSign`.
 - Give Git a ref's `fullName` where it accepts one. `git branch` doesn't: it needs the bytes after `refs/heads/`.
 - `refNameProblem` explains why a new branch or tag can't have a name. `RefNameDialog` is a dialog built on it.
-- Open dialogs with `openActionDialog(window, dialog)`, which closes them if another repository is opened. Set the initial focus yourself.
+- Open dialogs with `openActionDialog(window, dialog)`, which closes them if another repository is opened. Set the initial focus yourself. It also makes Tab stop at the chosen radio button of a group, and keeps the dialog high enough for its wrapped text.
+- Add each new dialog to the table in `tests/test_dialogkeys.cpp`. It checks the initial focus, that Tab reaches everything in order, that letters after "&" are unique, that Escape closes it, and that a large font fits. Letters must be unique within each menu too.
 
 If a change can succeed in several ways, use `runWithResult` and report the result with `window->showSuccess(message)`, as `features/merge.cpp` does. Treat conflicts as a result, not a failure: the notice below explains them.
 
@@ -143,6 +151,10 @@ Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never 
 - A failed `git switch` may still have switched, if the `post-checkout` hook is what failed.
 
 ## Window layout
+
+- Give sizes in characters and lines, with `resizeToText` and `textWidth` from `windows/windowsizes.h`, so that they follow the font.
+- Use `useFixedFont` for output and code. It follows a change of the system's font.
+- `TextColors` moves syntax colours towards the text colour where they would be hard to read on an added or removed line.
 
 `MainWindow` has `RefsTree` on the left (object name `leftPanel`), the revision grid at the top right and the `detailTabs()` below it. Sizes and the left panel's visibility are saved in the `Layout` settings group.
 

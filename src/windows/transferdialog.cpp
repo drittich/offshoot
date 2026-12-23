@@ -1,11 +1,12 @@
 #include "windows/transferdialog.h"
 
 #include "git/transfer.h"
+#include "views/fixedfont.h"
+#include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
 #include <QDialogButtonBox>
-#include <QFontDatabase>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QProgressBar>
@@ -34,7 +35,7 @@ TransferDialog::TransferDialog(const QString &title, const std::shared_ptr<Trans
     m_output->setObjectName(QStringLiteral("transferOutput"));
     m_output->setAccessibleName(i18n("Git command and its output"));
     m_output->setReadOnly(true);
-    m_output->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    useFixedFont(m_output);
     m_output->setMaximumBlockCount(10000);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
@@ -47,7 +48,7 @@ TransferDialog::TransferDialog(const QString &title, const std::shared_ptr<Trans
     layout->addWidget(busy);
     layout->addWidget(m_output, 1);
     layout->addWidget(buttons);
-    resize(700, 350);
+    resizeToText(this, 88, 19);
     m_cancel->setFocus();
 
     connect(transfer.get(), &Transfer::commandStarted, this, [this](const QString &command) {

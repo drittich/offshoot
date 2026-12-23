@@ -42,11 +42,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     QHeaderView *header = m_view->header();
     header->setStretchLastSection(false);
     header->setSectionResizeMode(RevisionModel::MessageColumn, QHeaderView::Stretch);
-    const int characterWidth = fontMetrics().averageCharWidth();
-    header->resizeSection(RevisionModel::BodyColumn, 8 * characterWidth);
-    header->resizeSection(RevisionModel::AuthorColumn, 24 * characterWidth);
-    header->resizeSection(RevisionModel::DateColumn, 22 * characterWidth);
-    header->resizeSection(RevisionModel::ShaColumn, 14 * characterWidth);
+    sizeColumns();
     new GraphColumn(m_view);
 
     m_emptyMessage->setAlignment(Qt::AlignCenter);
@@ -621,6 +617,25 @@ void RevisionGrid::updateSelectedCommit()
 QPoint RevisionGrid::selectedPosition() const
 {
     return m_view->viewport()->mapToGlobal(m_view->visualRect(m_selected).center());
+}
+
+void RevisionGrid::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange) {
+        sizeColumns();
+    }
+}
+
+void RevisionGrid::sizeColumns()
+{
+    // The message gets the rest.
+    const int characterWidth = fontMetrics().averageCharWidth();
+    QHeaderView *header = m_view->header();
+    header->resizeSection(RevisionModel::BodyColumn, 7 * characterWidth);
+    header->resizeSection(RevisionModel::AuthorColumn, 18 * characterWidth);
+    header->resizeSection(RevisionModel::DateColumn, 18 * characterWidth);
+    header->resizeSection(RevisionModel::ShaColumn, 11 * characterWidth);
 }
 
 void RevisionGrid::contextMenuEvent(QContextMenuEvent *event)

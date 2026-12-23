@@ -1,6 +1,7 @@
 #include "windows/mainlinedialog.h"
 
 #include "windows/dialogoptions.h"
+#include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
@@ -49,7 +50,7 @@ MainlineDialog::MainlineDialog(ApplyMode mode, const Commit &merge, const QList<
     layout->addWidget(label);
     layout->addWidget(m_parents, 1);
     layout->addWidget(buttons);
-    resize(500, 300);
+    resizeToText(this, 62, 16);
     m_parents->setFocus();
 }
 
