@@ -3,6 +3,7 @@
 #include "git/gitrunner.h"
 #include "git/request.h"
 #include "repository/commit.h"
+#include "repository/commitdetails.h"
 
 #include <QList>
 #include <QString>
@@ -53,6 +54,13 @@ public:
      * @p commits is called with each batch, then @p done once.
      */
     Request loadHistory(const Head &head, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
+
+    /// Reads the parts of a commit that the history leaves out.
+    Request loadCommitDetails(const QString &id, Callback<CommitDetails> done) const;
+    /// Finds the branches and tags a commit can be reached from. Slow in large repositories.
+    Request loadContainingRefs(const QString &id, Callback<ContainingRefs> done) const;
+    /// Finds the closest tag among a commit and its ancestors. Slow in large repositories.
+    Request loadNearestTag(const QString &id, Callback<NearestTag> done) const;
 
 private:
     explicit Repository(const QString &root);

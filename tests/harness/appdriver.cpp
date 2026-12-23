@@ -9,7 +9,9 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QFileDialog>
+#include <QItemSelectionModel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
@@ -120,4 +122,48 @@ QStringList AppDriver::gridColumn(const QString &heading) const
 QStringList AppDriver::subjects() const
 {
     return gridColumn(QStringLiteral("Message"));
+}
+
+QStringList AppDriver::selectedSubjects() const
+{
+    const auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
+    if (!grid) {
+        return {};
+    }
+    const QStringList all = subjects();
+    QStringList selected;
+    for (int row = 0; row < all.size(); ++row) {
+        if (grid->selectionModel()->isRowSelected(row)) {
+            selected << all[row];
+        }
+    }
+    return selected;
+}
+
+void AppDriver::clickCommit(const QString &subject, Qt::KeyboardModifiers modifiers) const
+{
+    pressCommit(subject, Qt::LeftButton, modifiers);
+}
+
+void AppDriver::openCommitMenu(const QString &subject) const
+{
+    pressCommit(subject, Qt::RightButton, {});
+}
+
+void AppDriver::pressCommit(const QString &subject, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) const
+{
+    auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
+    QVERIFY(grid);
+    const qsizetype row = subjects().indexOf(subject);
+    QVERIFY2(row >= 0, qPrintable(QStringLiteral("No commit has the subject ") + subject));
+    // The last column, because labels and the graph may take up the others.
+    const QModelIndex index = grid->model()->index(int(row), grid->model()->columnCount() - 1);
+    grid->scrollTo(index);
+    const QPoint position = grid->visualRect(index).center();
+    QTest::mouseClick(grid->viewport(), button, modifiers, position);
+    if (button == Qt::RightButton) {
+        // QTest sends only the press and release; the platform normally adds this.
+        QContextMenuEvent event(QContextMenuEvent::Mouse, position, grid->viewport()->mapToGlobal(position));
+        QApplication::sendEvent(grid->viewport(), &event);
+    }
 }

@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLabel>
+#include <QMenu>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
@@ -63,6 +64,11 @@ MainWindow::MainWindow(QWidget *parent)
 
     resize(1100, 700);
     restoreLayout();
+    connect(m_grid, &RevisionGrid::selectedCommitChanged, m_commands, &CommandRegistry::updateAvailability);
+    connect(m_grid, &RevisionGrid::contextMenuRequested, this, [this](const QPoint &position) {
+        m_commands->menu(MenuId::Commit)->popup(position);
+    });
+
     addFeatures(this);
     updateTitle();
     setAutoSaveSettings(QStringLiteral("MainWindow"));

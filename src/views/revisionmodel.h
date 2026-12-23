@@ -13,6 +13,7 @@ class RevisionModel : public QAbstractTableModel
 public:
     enum Column {
         MessageColumn,
+        BodyColumn,
         AuthorColumn,
         DateColumn,
         ShaColumn,
@@ -23,6 +24,12 @@ public:
 
     void clear();
     void append(const QList<Commit> &commits);
+
+    const Commit &commitAt(int row) const;
+    /// The row of a commit, or -1. Searching from @p firstRow skips the rows known not to be it.
+    int rowOf(const QString &id, int firstRow = 0) const;
+    /// The loaded commits that have this one as a parent.
+    QList<Commit> childrenOf(const QString &id) const;
 
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;

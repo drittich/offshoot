@@ -21,6 +21,35 @@ void RevisionModel::append(const QList<Commit> &commits)
     endInsertRows();
 }
 
+const Commit &RevisionModel::commitAt(int row) const
+{
+    return m_commits.at(row);
+}
+
+int RevisionModel::rowOf(const QString &id, int firstRow) const
+{
+    for (int row = firstRow; row < m_commits.size(); ++row) {
+        if (m_commits.at(row).id == id) {
+            return row;
+        }
+    }
+    return -1;
+}
+
+QList<Commit> RevisionModel::childrenOf(const QString &id) const
+{
+    QList<Commit> children;
+    for (const Commit &commit : m_commits) {
+        if (commit.id == id) {
+            break; // Children always come before their parents.
+        }
+        if (commit.parents.contains(id)) {
+            children << commit;
+        }
+    }
+    return children;
+}
+
 int RevisionModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : m_commits.size();
@@ -33,13 +62,26 @@ int RevisionModel::columnCount(const QModelIndex &parent) const
 
 QVariant RevisionModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || role != Qt::DisplayRole) {
+    if (!index.isValid()) {
         return {};
     }
     const Commit &commit = m_commits.at(index.row());
+    if (index.column() == BodyColumn) {
+        if (role == Qt::TextAlignmentRole) {
+            return Qt::AlignCenter;
+        }
+        if (role == Qt::ToolTipRole && commit.hasBody) {
+            return i18n("This commit's message has more than a subject.");
+        }
+    }
+    if (role != Qt::DisplayRole) {
+        return {};
+    }
     switch (index.column()) {
     case MessageColumn:
         return commit.subject;
+    case BodyColumn:
+        return commit.hasBody ? QStringLiteral("…") : QString();
     case AuthorColumn:
         return commit.author;
     case DateColumn:
@@ -58,6 +100,8 @@ QVariant RevisionModel::headerData(int section, Qt::Orientation orientation, int
     switch (section) {
     case MessageColumn:
         return i18nc("@title:column", "Message");
+    case BodyColumn:
+        return i18nc("@title:column the message has a body", "Body");
     case AuthorColumn:
         return i18nc("@title:column", "Author");
     case DateColumn:

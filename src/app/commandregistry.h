@@ -13,7 +13,8 @@ class KMainWindow;
 class QAction;
 class QMenu;
 
-/// The menu bar's menus, left to right. A menu exists once a command is placed in it.
+/// Where a command can be placed: first the menu bar's menus, left to right, then the context menus.
+/// A menu exists once a command is placed in it.
 enum class MenuId {
     None,
     Repository,
@@ -21,6 +22,10 @@ enum class MenuId {
     View,
     Commands,
     Tools,
+    /// The context menu of the revision grid's commits.
+    Commit,
+    /// Its "Copy to Clipboard" submenu.
+    CopyCommit,
 };
 
 /// Everything there is to know about one user action.
@@ -56,12 +61,15 @@ public:
     /// The action of a registered command. The id must exist.
     QAction *action(const QString &id) const;
 
+    /// The menu that commands with this id are placed in.
+    QMenu *menu(MenuId id);
+
     /// Re-evaluates every isAvailable. Call it when something they depend on has changed.
     void updateAvailability();
 
 private:
-    QMenu *menu(MenuId id);
-    void placeInMenu(QAction *action, const Command &command);
+    QMenu *createMenu(MenuId id);
+    void placeInMenu(QAction *action, QMenu *target, int newSection);
 
     KMainWindow *m_window;
     KActionCollection *m_actions;
