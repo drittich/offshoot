@@ -2,15 +2,17 @@
 
 #include "app/appinfo.h"
 #include "app/commandregistry.h"
+#include "app/recentrepositories.h"
 #include "features/features.h"
 #include "views/revisiongrid.h"
+#include "views/startview.h"
 
 #include <KLocalizedString>
 #include <KMessageWidget>
 
+#include <QAction>
 #include <QDir>
 #include <QFileInfo>
-#include <QLabel>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -19,7 +21,7 @@ MainWindow::MainWindow(QWidget *parent)
     , m_commands(new CommandRegistry(this))
     , m_message(new KMessageWidget)
     , m_pages(new QStackedWidget)
-    , m_startPage(new QLabel(i18n("No repository is open.\nChoose Open Repository from the Repository menu to start.")))
+    , m_startPage(new StartView)
     , m_grid(new RevisionGrid)
 {
     setObjectName(QStringLiteral("mainWindow"));
@@ -31,8 +33,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_message->hide();
 
     m_startPage->setObjectName(QStringLiteral("startPage"));
-    m_startPage->setAlignment(Qt::AlignCenter);
-    m_startPage->setWordWrap(true);
+    m_startPage->setRepositories(RecentRepositories::list());
 
     m_pages->addWidget(m_startPage);
     m_pages->addWidget(m_grid);
@@ -45,6 +46,7 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addWidget(m_pages, 1);
     setCentralWidget(central);
 
+    connect(m_startPage, &StartView::repositoryChosen, this, &MainWindow::openRecentRepository);
     connect(m_grid, &RevisionGrid::loadFailed, this, [this](const GitError &error) {
         showError(i18n("The history could not be read."), error);
     });
@@ -72,9 +74,41 @@ void MainWindow::openRepository(const QString &path)
     });
 }
 
+void MainWindow::openRecentRepository(const QString &root)
+{
+    m_message->hide();
+    m_opening.cancel();
+    if (!QFileInfo(root).isDir()) {
+        offerRemoval(root, i18n("“%1” no longer exists.", root));
+        return;
+    }
+    m_opening = Repository::open(root, [this, root](const std::expected<std::shared_ptr<Repository>, GitError> &result) {
+        if (!result) {
+            offerRemoval(root, i18n("“%1” could not be opened as a Git repository.", root), result.error());
+        } else if (QFileInfo((*result)->root()).canonicalFilePath() != QFileInfo(root).canonicalFilePath()) {
+            // Git found a repository further up, which isn't the one the user chose.
+            offerRemoval(root, i18n("“%1” is no longer a Git repository.", root));
+        } else {
+            setRepository(*result);
+        }
+    });
+}
+
+void MainWindow::offerRemoval(const QString &root, const QString &message, const GitError &error)
+{
+    auto *remove = new QAction(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:button", "Remove from List"), this);
+    connect(remove, &QAction::triggered, this, [this, root] {
+        RecentRepositories::remove(root);
+        m_startPage->setRepositories(RecentRepositories::list());
+        m_message->hide();
+    });
+    showError(message, error, remove);
+}
+
 void MainWindow::setRepository(const std::shared_ptr<Repository> &repository)
 {
     m_repository = repository;
+    RecentRepositories::add(repository->root());
     m_head = {};
     m_grid->clear();
     m_pages->setCurrentWidget(m_grid);
@@ -83,6 +117,23 @@ void MainWindow::setRepository(const std::shared_ptr<Repository> &repository)
     m_commands->updateAvailability();
     Q_EMIT repositoryChanged();
     refresh();
+}
+
+void MainWindow::closeRepository()
+{
+    RecentRepositories::clearLastOpen();
+    m_opening.cancel();
+    m_refreshing.cancel();
+    m_message->hide();
+    m_repository.reset();
+    m_head = {};
+    m_grid->clear();
+    m_startPage->setRepositories(RecentRepositories::list());
+    m_pages->setCurrentWidget(m_startPage);
+    m_startPage->setFocus();
+    updateTitle();
+    m_commands->updateAvailability();
+    Q_EMIT repositoryChanged();
 }
 
 void MainWindow::refresh()
@@ -124,7 +175,7 @@ RevisionGrid *MainWindow::revisionGrid() const
     return m_grid;
 }
 
-void MainWindow::showError(const QString &message, const GitError &error)
+void MainWindow::showError(const QString &message, const GitError &error, QAction *remedy)
 {
     QStringList lines{message};
     if (!error.command.isEmpty()) {
@@ -132,6 +183,14 @@ void MainWindow::showError(const QString &message, const GitError &error)
     }
     if (!error.output.isEmpty()) {
         lines << error.output;
+    }
+    if (m_remedy) {
+        m_message->removeAction(m_remedy);
+        m_remedy->deleteLater();
+    }
+    m_remedy = remedy;
+    if (m_remedy) {
+        m_message->addAction(m_remedy);
     }
     m_message->setText(lines.join(QLatin1Char('\n')));
     m_message->show();

@@ -51,6 +51,16 @@ void addRepositoryCommands(MainWindow *window)
         .isAvailable = [window] { return window->repository() != nullptr; },
     });
     commands->add({
+        .id = QStringLiteral("repository.close"),
+        .text = i18nc("@action", "&Close Repository"),
+        .icon = QStringLiteral("document-close"),
+        .shortcuts = {Qt::CTRL | Qt::Key_W},
+        .menu = MenuId::Repository,
+        .section = 0,
+        .run = [window] { window->closeRepository(); },
+        .isAvailable = [window] { return window->repository() != nullptr; },
+    });
+    commands->add({
         .id = QStringLiteral("application.quit"),
         .text = i18nc("@action", "&Quit"),
         .icon = QStringLiteral("application-exit"),
