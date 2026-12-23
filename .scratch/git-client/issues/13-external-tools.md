@@ -1,6 +1,6 @@
 # 13: Open files and the repository in external tools
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 06, 12
 Spec: ../spec.md (user stories 67, 72, 131)
 
