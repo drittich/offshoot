@@ -29,7 +29,7 @@ public:
     MainWindow *window() const;
     QString title() const;
 
-    /// Finds a visible widget in any of the application's windows by object name; null if there is none.
+    /// Finds a visible widget by object name in any of the application's windows, preferring the active one; null if there is none.
     template<typename T = QWidget>
     T *find(const QString &objectName) const
     {

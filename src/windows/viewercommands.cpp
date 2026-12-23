@@ -19,6 +19,13 @@ namespace
 constexpr char syntaxSetting[] = "ShowSyntaxColors";
 constexpr char wordsSetting[] = "ShowChangedWords";
 
+/// One for each open window.
+QList<ViewerCommands *> &instances()
+{
+    static QList<ViewerCommands *> all;
+    return all;
+}
+
 KConfigGroup settings()
 {
     return KSharedConfig::openConfig()->group(QStringLiteral("Viewer"));
@@ -50,6 +57,7 @@ ViewerCommands::ViewerCommands(CommandRegistry *commands)
     : QObject(commands)
     , m_commands(commands)
 {
+    instances().append(this);
     connect(qApp, &QApplication::focusChanged, this, [this](const QWidget *, const QWidget *focused) {
         for (const QPointer<FileViewer> &viewer : std::as_const(m_viewers)) {
             if (viewer && focused && viewer->isAncestorOf(focused)) {
@@ -57,6 +65,11 @@ ViewerCommands::ViewerCommands(CommandRegistry *commands)
             }
         }
     });
+}
+
+ViewerCommands::~ViewerCommands()
+{
+    instances().removeOne(this);
 }
 
 void ViewerCommands::addViewer(FileViewer *viewer)
@@ -199,6 +212,13 @@ void ViewerCommands::toggle(const char *setting)
 {
     KConfigGroup group = settings();
     group.writeEntry(setting, !group.readEntry(setting, true));
+    for (ViewerCommands *window : std::as_const(instances())) {
+        window->followPreferences();
+    }
+}
+
+void ViewerCommands::followPreferences()
+{
     for (const QPointer<FileViewer> &viewer : std::as_const(m_viewers)) {
         if (viewer) {
             applyPreferences(viewer);

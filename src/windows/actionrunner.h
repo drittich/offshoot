@@ -10,6 +10,7 @@
 #include <memory>
 
 class MainWindow;
+class QWidget;
 class Transfer;
 
 /**
@@ -39,7 +40,8 @@ public:
     bool isRunning() const;
 
     /// Runs a change. @p failure is what to tell the user if it fails, such as "The tag could not be created."
-    void run(const QString &failure, const Change &change);
+    /// The failure appears over @p origin, the window in which the user started it, or by default over the main window.
+    void run(const QString &failure, const Change &change, QWidget *origin = nullptr);
 
     /**
      * Runs a change that uses the network. A dialog shows its output and can cancel it, which isn't reported as a failure.
@@ -77,7 +79,7 @@ private:
     std::shared_ptr<Repository> openRepository() const;
     bool canStart(const QString &failure);
     void setPreparing(bool preparing);
-    void showFailure(const QString &failure, const GitError &error);
+    void showFailure(const QString &failure, const GitError &error, QWidget *origin = nullptr);
 
     MainWindow *m_window;
     Request m_preparing;

@@ -12,4 +12,5 @@ void addFeatures(MainWindow *window)
     addGridNavigation(window);
     addRemoteCommands(window);
     addWorkingTree(window);
+    addCommit(window);
 }
