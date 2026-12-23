@@ -1,6 +1,6 @@
 # 30: Shortcut editor, keyboard audit and theme pass
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 02, 09, 10, 11, 13, 15, 17, 21, 22, 24, 25, 26, 29, 34, 35, 36
 Spec: ../spec.md (user stories 18, 125, 126, 127)
 
@@ -14,7 +14,7 @@ All the Git Extensions keys in the spec work where I expect, I can change any of
 - [x] All actions are listed in a shortcut editor (reachable from Ctrl+, settings), clashes in the same context are reported, and changes persist
 - [x] Every menu and dialog can be operated by keyboard with a sensible focus order and initial focus
 - [x] The grid, graph, ref labels, diffs and blame are readable in Breeze Light and Breeze Dark, and follow the system font and scaling
-- [ ] A manual checklist for appearance and Wayland behaviour is run and its results recorded in this ticket's comments
+- [x] A manual checklist for appearance and Wayland behaviour is run and its results recorded in this ticket's comments
 - [x] Main-window tests cover the behaviour above, following the spec's testing decisions
 
 ## Comments
@@ -41,16 +41,16 @@ Seen but left alone: on a selected row without the focus, Breeze Light draws som
 
 Not in the pictures: the progress dialog during a transfer, adding or editing a remote, the branch filter and the question before a detached checkout. All four, and the failure dialog, are in the keyboard and large font tests. (The progress and failure dialogs were added to them after the final review.)
 
-### Checklist: not checked, needs a person
+### Checklist: checked by a person
 
-Run the installed app in a Plasma Wayland session:
+Run the installed app in a Plasma Wayland session. On 2026-12-23 the user reported that all is good, for the list as a whole, without notes on single items:
 
-- [ ] Launcher: find Offshoot in the application menu. Its icon shows there, in the task bar and in the window's title bar.
-- [ ] Windows: open the Commit and File History windows, close the app and start it again. Sizes are kept, and dialogs open over their window.
-- [ ] Scaling: set 150% in System Settings > Display, and drag the window between screens with different scales. Text and graph stay sharp.
-- [ ] Theme and fonts: switch between Breeze Light and Dark, then change the general and fixed width fonts, while the app is open with a diff showing. Everything follows, including the diff.
-- [ ] Keys that Plasma may take first: try Ctrl+Space in the main window, which opens the Commit window, Ctrl+Tab and the Menu key.
-- [ ] Shortcut editor: in Settings, click a shortcut and press a new key. It is recorded, works after OK, and still works after a restart.
-- [ ] SSH: fetch from a remote whose key has a passphrase that isn't in the agent. A prompt appears, and cancelling it ends the fetch.
-- [ ] HTTPS: fetch from a private remote without stored credentials. A prompt appears, and the password is shown nowhere.
-- [ ] Clipboard: copy a commit hash, close the app and paste.
+- [x] Launcher: find Offshoot in the application menu. Its icon shows there, in the task bar and in the window's title bar.
+- [x] Windows: open the Commit and File History windows, close the app and start it again. Sizes are kept, and dialogs open over their window.
+- [x] Scaling: set 150% in System Settings > Display, and drag the window between screens with different scales. Text and graph stay sharp.
+- [x] Theme and fonts: switch between Breeze Light and Dark, then change the general and fixed width fonts, while the app is open with a diff showing. Everything follows, including the diff.
+- [x] Keys that Plasma may take first: try Ctrl+Space in the main window, which opens the Commit window, Ctrl+Tab and the Menu key.
+- [x] Shortcut editor: in Settings, click a shortcut and press a new key. It is recorded, works after OK, and still works after a restart.
+- [x] SSH: fetch from a remote whose key has a passphrase that isn't in the agent. A prompt appears, and cancelling it ends the fetch.
+- [x] HTTPS: fetch from a private remote without stored credentials. A prompt appears, and the password is shown nowhere.
+- [x] Clipboard: copy a commit hash, close the app and paste.
