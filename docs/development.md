@@ -10,7 +10,7 @@
 | `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/` |
 | `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. `ActionRunner` runs changes; the dialogs are here too. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
-| `src/app/` | Startup, `CommandRegistry`, `RecentRepositories` (stored settings) and the generated `appinfo.h`. | |
+| `src/app/` | Startup, `CommandRegistry`, `RecentRepositories` and `MessageDrafts` (stored settings) and the generated `appinfo.h`. | |
 
 `src/**` and `tests/test_*.cpp` are globbed, so a new file needs no CMake edit. The application's name is set at the top of the root `CMakeLists.txt`; in C++ use `AppInfo`, never a literal.
 
@@ -98,6 +98,8 @@ If a change can succeed in several ways, use `runWithResult` and report the resu
 
 Ask with `confirmAction(window, {...}, confirmed)` before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
 
+From a window of its own, pass that window as the last argument, so that the question appears over it.
+
 If you have to read something first, use `prepare`. It keeps other changes disabled meanwhile:
 
 ```cpp
@@ -152,7 +154,10 @@ Then:
 ### The Commit window
 
 - `showStatus` fills both lists. `commitProblem()` says why nothing can be committed, and the Commit button is enabled when it is empty: add further conditions there.
-- `message()` is the message as it will be committed, without the comment lines that came from the template.
+- `MessageEditor` is the message box. `message()` is the text as it will be committed, without the comment lines that came from Git or the template.
+- It keeps an unfinished message for each purpose: an ordinary commit, amending a certain commit, or a certain message prepared by Git, such as for a merge. When the purpose changes, the text changes with it and nothing is lost. `MessageDrafts` stores them in the application's configuration by working tree.
+- `loadMessage` finds out the purpose on every refresh. To fill in a message for an operation, let Git prepare it (`MERGE_MSG` or `SQUASH_MSG`); `Repository::loadStartingMessage` finds it.
+- `runCommit` creates the commit. `commit` asks first if that would amend a commit that is on a remote. When a commit succeeds, remove its draft even if the window is gone, as `runCommit` does.
 - `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
 - `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
 

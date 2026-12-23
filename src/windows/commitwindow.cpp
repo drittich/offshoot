@@ -1,13 +1,17 @@
 #include "windows/commitwindow.h"
 
 #include "app/commandregistry.h"
+#include "app/messagedrafts.h"
 #include "views/diffpanel.h"
 #include "views/filelist.h"
 #include "views/fileviewer.h"
+#include "views/operationnotice.h"
 #include "views/pathtext.h"
 #include "views/textview.h"
+#include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
+#include "windows/messageeditor.h"
 #include "windows/viewercommands.h"
 
 #include <KConfigGroup>
@@ -16,11 +20,11 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
-#include <QPlainTextEdit>
 #include <QPointer>
 #include <QSplitter>
 #include <QToolButton>
@@ -35,7 +39,8 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     , m_shownList(m_unstaged)
     , m_diffTitle(new QLabel)
     , m_diff(new DiffPanel)
-    , m_message(new QPlainTextEdit)
+    , m_message(new MessageEditor(repository()->root()))
+    , m_amend(new QCheckBox(i18nc("@option:check", "A&mend last commit")))
     , m_hint(new QLabel)
     , m_detachedWarning(new KMessageWidget)
     , m_mainSplitter(new QSplitter(Qt::Horizontal))
@@ -72,7 +77,11 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     });
     connect(mainWindow, &MainWindow::refreshed, this, &CommitWindow::reload);
     connect(m_message, &QPlainTextEdit::textChanged, this, &CommitWindow::updateCommitState);
-    loadTemplate();
+    connect(m_amend, &QCheckBox::toggled, this, &CommitWindow::reload);
+    connect(m_amend, &QCheckBox::clicked, this, [this] {
+        m_isSwitchingAmend = true;
+    });
+    connect(mainWindow->operationNotice(), &OperationNotice::operationChanged, this, &CommitWindow::updateCommitState);
     m_unstaged->setFocus();
 }
 
@@ -144,7 +153,10 @@ QWidget *CommitWindow::createContents()
     messageLayout->addWidget(m_detachedWarning);
     messageLayout->addWidget(m_message, 1);
     auto *commitRow = new QHBoxLayout;
-    commitRow->addWidget(createButtons({QStringLiteral("commitWindow.commit")}));
+    commitRow->addWidget(createButtons({QStringLiteral("commitWindow.commit"), QStringLiteral("commitWindow.recentMessages")}));
+    m_amend->setObjectName(QStringLiteral("amend"));
+    m_amend->setToolTip(i18nc("@info:tooltip", "Replaces the last commit by one with this message, which also contains what is staged"));
+    commitRow->addWidget(m_amend);
     commitRow->addWidget(m_hint, 1);
     messageLayout->addLayout(commitRow);
     m_messageSplitter->addWidget(messageArea);
@@ -276,7 +288,15 @@ void CommitWindow::addFileCommands()
         .shortcuts = {Qt::CTRL | Qt::Key_Return, Qt::CTRL | Qt::Key_Enter},
         .changesRepository = true,
         .run = [this] { commit(); },
-        .isAvailable = [this] { return m_status && commitProblem().isEmpty(); },
+        .isAvailable = [this] { return m_status && isMessageCurrent() && commitProblem().isEmpty(); },
+    });
+    commands()->add({
+        .id = QStringLiteral("commitWindow.recentMessages"),
+        .text = i18nc("@action", "&Recent Messages…"),
+        .icon = QStringLiteral("document-open-recent"),
+        .shortcuts = {},
+        .run = [this] { showRecentMessages(); },
+        .isAvailable = [this] { return !m_isCommitting; },
     });
 
     const auto addStep = [this](const QString &id, const QString &text, Qt::Key key, int step) {
@@ -356,40 +376,113 @@ void CommitWindow::ignoreSelected()
         this);
 }
 
-void CommitWindow::loadTemplate()
+void CommitWindow::loadMessage(const std::function<void()> &done)
 {
-    m_loadingTemplate = repository()->loadCommitTemplate([this](const std::expected<CommitTemplate, GitError> &result) {
-        if (!result) {
-            showError(i18n("The template for commit messages could not be read."), result.error());
+    // A commit that is being made has its message already. If it fails, everything is read again.
+    if (m_isCommitting) {
+        done();
+        return;
+    }
+    const auto finish = [this, done](bool putAway) {
+        // When the user switches Amend, it is plain where the message went.
+        if (putAway && !m_isSwitchingAmend) {
+            showMessage(i18n("This commit starts with another message. The one you were writing is kept under Recent Messages."));
+        }
+        m_isSwitchingAmend = false;
+        done();
+    };
+    if (m_amend->isChecked()) {
+        const QString commit = mainWindow()->head().commit;
+        m_loadingMessage = repository()->loadCommitDetails(commit, [this, commit, done, finish](const std::expected<CommitDetails, GitError> &details) {
+            if (details) {
+                finish(m_message->writeAmended(commit, details->message));
+            } else {
+                showError(i18n("The message of the last commit could not be read."), details.error());
+                done();
+            }
+        });
+        return;
+    }
+    m_loadingMessage = repository()->loadStartingMessage([this, finish](const std::expected<StartingMessage, GitError> &start) {
+        const QString error = start ? QString() : start.error().output;
+        if (!start && error != m_messageError) {
+            showError(i18n("The template for commit messages could not be read."), start.error());
+        }
+        m_messageError = error;
+        finish(m_message->writeNew(start.value_or(StartingMessage{})));
+    });
+}
+
+void CommitWindow::showRecentMessages()
+{
+    const auto show = [this](const QStringList &messages) {
+        if (isHidden() || m_isCommitting) {
             return;
         }
-        m_template = *result;
-        if (m_message->document()->isEmpty()) {
-            m_message->setPlainText(m_template.text);
+        auto *menu = new QMenu(this);
+        menu->setObjectName(QStringLiteral("recentMessagesMenu"));
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        menu->setToolTipsVisible(true);
+        if (const QList<MessageDraft> drafts = m_message->otherDrafts(); !drafts.isEmpty()) {
+            menu->addSection(i18nc("@title:menu commit messages", "Unfinished"));
+            for (const MessageDraft &draft : drafts) {
+                addRecentMessage(menu, draft.text);
+            }
+            menu->addSection(i18nc("@title:menu commit messages", "Recent Commits"));
         }
-        updateCommitState();
-    });
-}
-
-namespace
-{
-/// The text without the template's advice. Other lines that look like comments stay, such as "#12 is fixed".
-QString withoutAdvice(const QString &text, const QStringList &advice)
-{
-    if (advice.isEmpty()) {
-        return text;
+        for (const QString &message : messages) {
+            addRecentMessage(menu, message);
+        }
+        if (menu->isEmpty()) {
+            menu->addAction(i18nc("@item:inmenu", "No Messages Yet"))->setEnabled(false);
+        }
+        const auto *button = findChild<QToolButton *>(QStringLiteral("recentMessages"));
+        menu->popup(button->mapToGlobal(QPoint(0, button->height())));
+    };
+    const QString head = mainWindow()->head().commit;
+    if (head.isEmpty()) {
+        show({});
+        return;
     }
-    QStringList lines = text.split(QLatin1Char('\n'));
-    lines.removeIf([&advice](const QString &line) {
-        return advice.contains(line);
+    m_loadingRecentMessages = repository()->loadRecentMessages(head, [this, show](const std::expected<QStringList, GitError> &messages) {
+        if (!messages) {
+            showError(i18n("The recent messages could not be read."), messages.error());
+        }
+        show(messages.value_or(QStringList()));
     });
-    return lines.join(QLatin1Char('\n'));
-}
 }
 
-QString CommitWindow::message() const
+void CommitWindow::addRecentMessage(QMenu *menu, const QString &text)
 {
-    return withoutAdvice(m_message->toPlainText(), m_template.advice);
+    constexpr qsizetype maximumCharacters = 80;
+    const QString trimmed = text.trimmed();
+    QString title = trimmed.section(QLatin1Char('\n'), 0, 0);
+    if (title.size() > maximumCharacters) {
+        title = title.first(maximumCharacters) + QStringLiteral("…");
+    }
+    QAction *action = menu->addAction(title.replace(QLatin1Char('&'), QLatin1String("&&")), this, [this, text] {
+        m_message->replaceText(text);
+        m_message->setFocus();
+    });
+    constexpr qsizetype maximumToolTip = 2000;
+    // As rich text, because a tool tip guesses from the text which of the two it is.
+    action->setToolTip(QStringLiteral("<p style='white-space:pre-wrap'>%1</p>").arg(trimmed.first(qMin(maximumToolTip, trimmed.size())).toHtmlEscaped()));
+}
+
+bool CommitWindow::isAmending() const
+{
+    return !m_message->amendedCommit().isEmpty();
+}
+
+bool CommitWindow::canAmend() const
+{
+    // Git refuses during a merge or cherry-pick. During a rebase, the last commit may not be the one the user is working on.
+    return !mainWindow()->head().commit.isEmpty() && mainWindow()->operationNotice()->operation().kind == Operation::Kind::None;
+}
+
+bool CommitWindow::isMessageCurrent() const
+{
+    return m_message->amendedCommit() == (m_amend->isChecked() ? mainWindow()->head().commit : QString());
 }
 
 QString CommitWindow::commitProblem() const
@@ -400,15 +493,17 @@ QString CommitWindow::commitProblem() const
     if (std::ranges::contains(m_status->unstaged, ChangedFile::Status::Conflicted, &ChangedFile::status)) {
         return i18n("Resolve the conflicts and stage those files first.");
     }
+    if (isAmending() && m_status->staged.isEmpty() && !m_message->isEdited()) {
+        return i18n("Change the message or stage something to amend the commit.");
+    }
     // A merge needs a commit even if it changes nothing.
-    if (m_status->staged.isEmpty() && !m_isMerging) {
+    if (m_status->staged.isEmpty() && !m_isMerging && !isAmending()) {
         return i18n("Nothing is staged.");
     }
-    const QString text = message().trimmed();
-    if (text.isEmpty()) {
+    if (m_message->message().trimmed().isEmpty()) {
         return i18n("Enter a commit message.");
     }
-    if (text == withoutAdvice(m_template.text, m_template.advice).trimmed()) {
+    if (m_message->isStillTemplate()) {
         return i18n("Edit the commit message. It is still the template.");
     }
     return {};
@@ -416,20 +511,70 @@ QString CommitWindow::commitProblem() const
 
 void CommitWindow::updateCommitState()
 {
+    if (!canAmend()) {
+        m_amend->setChecked(false);
+    }
+    m_amend->setEnabled(canAmend() && !m_isCommitting);
+    commands()->action(QStringLiteral("commitWindow.commit"))->setText(isAmending() ? i18nc("@action", "Amend &Commit") : i18nc("@action", "&Commit"));
     m_hint->setText(m_isCommitting ? i18n("Committing…") : commitProblem());
     commands()->updateAvailability();
 }
 
 void CommitWindow::commit()
 {
+    if (!isAmending()) {
+        runCommit();
+        return;
+    }
+    const QString commit = m_message->amendedCommit();
+    const auto amend = [self = QPointer(this), commit] {
+        // Something else may have happened while the user was asked.
+        if (self && !self->isHidden() && self->m_message->amendedCommit() == commit) {
+            self->runCommit();
+        }
+    };
+    mainWindow()->actions()->prepare<QStringList>(
+        i18n("The commit could not be amended."),
+        [commit](const Repository &repository, const auto &done) {
+            return repository.loadRemoteBranchesWith(commit, done);
+        },
+        [self = QPointer(this), window = mainWindow(), amend](const QStringList &branches) {
+            if (branches.isEmpty() || !self) {
+                amend();
+                return;
+            }
+            confirmAction(window,
+                          {
+                              .question = i18n("Amend a commit that is already on a remote?"),
+                              .consequences = i18n("Others may already have the commit. Amending replaces it only here, so you would have to force push, and "
+                                                   "they would have to repair their branches. It is on:"),
+                              .items = branches,
+                              .button = i18nc("@action:button", "Amend"),
+                              .icon = QStringLiteral("vcs-commit"),
+                          },
+                          amend,
+                          self);
+        });
+}
+
+void CommitWindow::runCommit()
+{
+    m_message->keepDraft();
     m_isCommitting = true;
     m_message->setReadOnly(true);
     hideMessage();
     updateCommitState();
     mainWindow()->actions()->run(
-        i18n("The commit could not be created. The message and the staged files are kept."),
-        [self = QPointer(this), text = message()](const Repository &repository, const auto &done) {
-            repository.commit(text, [self, done](const std::expected<void, GitError> &result) {
+        isAmending() ? i18n("The commit could not be amended. The message and the staged files are kept.")
+                     : i18n("The commit could not be created. The message and the staged files are kept."),
+        [self = QPointer(this), draft = m_message->toPlainText(), text = m_message->message(), amended = m_message->amendedCommit()](
+            const Repository &repository,
+            const auto &done) {
+            const auto finished = [self, done, draft, root = repository.root()](const std::expected<void, GitError> &result) {
+                // The window may be gone, if another repository was opened. The draft is there until the commit is.
+                if (result) {
+                    MessageDrafts::removeText(root, draft);
+                }
                 if (self) {
                     self->m_isCommitting = false;
                     self->m_message->setReadOnly(false);
@@ -440,14 +585,20 @@ void CommitWindow::commit()
                     }
                 }
                 done(result);
-            });
+            };
+            if (amended.isEmpty()) {
+                repository.commit(text, finished);
+            } else {
+                repository.amend(amended, text, finished);
+            }
         },
         this);
 }
 
 bool CommitWindow::queryClose()
 {
-    // If the commit fails, the message is still needed. Once the repository is closed, though, there is no way to use it.
+    m_message->keepDraft();
+    // If the commit fails, the window is still needed. Once the repository is closed, though, only the draft is of use.
     if (!m_isCommitting || mainWindow()->repository() != repository()) {
         return true;
     }
@@ -458,14 +609,17 @@ bool CommitWindow::queryClose()
 void CommitWindow::reload()
 {
     showHead();
-    m_loadingFiles = repository()->loadIsMerging([this](const std::expected<bool, GitError> &merging) {
-        m_isMerging = merging.value_or(false);
-        m_loadingFiles = repository()->loadStatus([this](const std::expected<WorkingTreeStatus, GitError> &status) {
-            if (status) {
-                showStatus(*status);
-            } else {
-                showError(i18n("The uncommitted changes could not be read."), status.error());
-            }
+    m_loadingFiles.cancel();
+    loadMessage([this] {
+        m_loadingFiles = repository()->loadIsMerging([this](const std::expected<bool, GitError> &merging) {
+            m_isMerging = merging.value_or(false);
+            m_loadingFiles = repository()->loadStatus([this](const std::expected<WorkingTreeStatus, GitError> &status) {
+                if (status) {
+                    showStatus(*status);
+                } else {
+                    showError(i18n("The uncommitted changes could not be read."), status.error());
+                }
+            });
         });
     });
 }

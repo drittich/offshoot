@@ -3,12 +3,15 @@
 #include "git/request.h"
 #include "windows/secondarywindow.h"
 
+#include <functional>
 #include <optional>
 
 class DiffPanel;
 class FileList;
+class MessageEditor;
+class QCheckBox;
 class QLabel;
-class QPlainTextEdit;
+class QMenu;
 class QSplitter;
 
 /**
@@ -40,13 +43,21 @@ private:
     void unstage(const QList<ChangedFile> &files);
     void ignoreSelected();
 
-    void loadTemplate();
-    /// The message as it will be committed.
-    QString message() const;
+    /// Reads the message that the commit starts with, then calls @p done, whether it could be read or not.
+    void loadMessage(const std::function<void()> &done);
+    void showRecentMessages();
+    void addRecentMessage(QMenu *menu, const QString &text);
+    bool isAmending() const;
+    /// Whether the last commit can be amended in the repository's present state.
+    bool canAmend() const;
+    /// Whether the message shown is the one for the commit that would be made.
+    bool isMessageCurrent() const;
     /// Why nothing can be committed now, in words for the user. Empty if it can.
     QString commitProblem() const;
     void updateCommitState();
+    /// Asks first if that would amend a commit that is on a remote.
     void commit();
+    void runCommit();
 
     /// Reads the files again.
     void reload();
@@ -61,7 +72,8 @@ private:
     FileList *m_shownList;
     QLabel *m_diffTitle;
     DiffPanel *m_diff;
-    QPlainTextEdit *m_message;
+    MessageEditor *m_message;
+    QCheckBox *m_amend;
     QLabel *m_hint;
     /// Stays while HEAD is detached.
     KMessageWidget *m_detachedWarning;
@@ -74,10 +86,14 @@ private:
     QSplitter *m_messageSplitter;
 
     Request m_loadingFiles;
-    Request m_loadingTemplate;
+    Request m_loadingMessage;
+    Request m_loadingRecentMessages;
     /// Not set until it has been read.
     std::optional<WorkingTreeStatus> m_status;
-    CommitTemplate m_template;
+    /// The last reason why the message couldn't be read, so that it isn't repeated after every change.
+    QString m_messageError;
+    /// The user has switched Amend since the message was last read.
+    bool m_isSwitchingAmend = false;
     bool m_isMerging = false;
     bool m_isCommitting = false;
 };

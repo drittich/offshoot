@@ -5,7 +5,6 @@
 #include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
-#include "repository/committemplate.h"
 #include "repository/diff.h"
 #include "repository/historyfilter.h"
 #include "repository/merge.h"
@@ -13,6 +12,7 @@
 #include "repository/ref.h"
 #include "repository/remote.h"
 #include "repository/reset.h"
+#include "repository/startingmessage.h"
 #include "repository/status.h"
 #include "repository/tree.h"
 
@@ -39,6 +39,14 @@ struct Head {
     {
         return branch.isEmpty();
     }
+};
+
+/// How a correction is melted into the commit it is for.
+enum class CorrectionKind {
+    /// The commit keeps its message.
+    Fixup,
+    /// The messages are combined.
+    Squash,
 };
 
 /// What Repository::findCommit() found.
@@ -168,12 +176,20 @@ public:
     /// Adds untracked files to the .gitignore in the root folder.
     void ignore(const QList<ChangedFile> &files, Callback<void> done) const;
 
-    /// Reads the configured template for commit messages.
-    Request loadCommitTemplate(Callback<CommitTemplate> done) const;
+    /// Reads the message Git prepared for the next commit, such as for a merge, or else the user's template.
+    Request loadStartingMessage(Callback<StartingMessage> done) const;
+    /// Reads the messages of the latest commits that @p commit reaches, except merges, without repetitions.
+    Request loadRecentMessages(const QString &commit, Callback<QStringList> done) const;
     /// Finds out whether the next commit will conclude a merge.
     Request loadIsMerging(Callback<bool> done) const;
     /// Commits what is staged, with the user's hooks and signing settings. The message must not be empty.
     void commit(const QString &message, Callback<void> done) const;
+    /// Replaces the last commit by one with this message and what is staged. Fails if it isn't @p commit any more.
+    void amend(const QString &commit, const QString &message, Callback<void> done) const;
+    /// Commits what is staged as a correction, which a rebase with autosquash later melts into @p target.
+    void commitCorrection(CorrectionKind kind, const QString &target, Callback<void> done) const;
+    /// Lists the remote branches that contain a commit, such as "origin/main".
+    Request loadRemoteBranchesWith(const QString &commit, Callback<QStringList> done) const;
 
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
@@ -198,6 +214,8 @@ private:
     void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Commits with a message given on standard input.
+    void commitWith(const GitArguments &options, const QString &message, Callback<void> done) const;
     /// Runs a change that consists of several commands, up to the first that fails.
     void changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const;
 
