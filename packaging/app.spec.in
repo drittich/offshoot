@@ -28,6 +28,8 @@ BuildRequires:  cmake(Qt6Widgets)
 BuildRequires:  appstream
 BuildRequires:  desktop-file-utils
 BuildRequires:  git-core
+BuildRequires:  glib2
+BuildRequires:  xdg-utils
 
 # Runtime dependencies. rpmbuild finds the linked libraries by itself, so list only
 # what it can't see: programs the app runs, plugins, owners of shared folders, and
@@ -37,6 +39,8 @@ Requires:       hicolor-icon-theme
 Requires:       kf6-kconfig%{?_isa} >= 6.33
 # Asks for passwords when fetching.
 Recommends:     ksshaskpass
+# Opens files in other applications.
+Recommends:     xdg-utils
 
 %description
 @APP_DISPLAY_NAME@ is a graphical Git client for KDE Plasma. It opens a local

@@ -138,7 +138,15 @@ void ViewerCommands::addCommands(FileViewer *viewer)
     add(QStringLiteral("viewer.find"), i18nc("@action", "&Find…"), QStringLiteral("edit-find"), Qt::CTRL | Qt::Key_F, Search,
         &FileViewer::startSearch, hasText);
     add(QStringLiteral("viewer.findNext"), i18nc("@action", "Find &Next"), QStringLiteral("go-down-search"), Qt::Key_F3, Search,
-        &FileViewer::findNext, hasText);
+        [](FileViewer *current) {
+            // The same key opens the difftool while there is nothing to find.
+            if (current->showsText() && current->hasSearch()) {
+                current->findNext();
+            } else {
+                Q_EMIT current->difftoolRequested();
+            }
+        },
+        [](const FileViewer *current) { return current->showsText() || current->showsDiff(); });
     add(QStringLiteral("viewer.findPrevious"), i18nc("@action", "Find &Previous"), QStringLiteral("go-up-search"), Qt::SHIFT | Qt::Key_F3, Search,
         &FileViewer::findPrevious, hasText);
     add(QStringLiteral("viewer.goToLine"), i18nc("@action", "&Go to Line…"), QStringLiteral("go-jump"), Qt::CTRL | Qt::Key_G, Search,

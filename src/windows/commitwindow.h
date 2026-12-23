@@ -8,6 +8,7 @@
 
 class DiffPanel;
 class FileList;
+class FileTools;
 class MessageEditor;
 class QCheckBox;
 class QLabel;
@@ -83,6 +84,7 @@ private:
     FileList *m_shownList;
     QLabel *m_diffTitle;
     DiffPanel *m_diff;
+    FileTools *m_tools;
     MessageEditor *m_message;
     QCheckBox *m_amend;
     QLabel *m_hint;

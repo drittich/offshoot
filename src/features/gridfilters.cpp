@@ -1,6 +1,8 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "views/diffpanel.h"
+#include "views/filetree.h"
 #include "views/filterbar.h"
 #include "views/filterdialog.h"
 #include "views/revisiongrid.h"
@@ -10,6 +12,7 @@
 
 #include <QAction>
 #include <QInputDialog>
+#include <QTabWidget>
 
 #include <functional>
 
@@ -152,6 +155,39 @@ void addViewCommands(MainWindow *window)
         },
         &HistoryFilter::showsTags);
 }
+
+/// Adds the command that shows only the commits that changed the file selected in the Diff or File tree tab.
+void addFileFilter(MainWindow *window)
+{
+    CommandRegistry *commands = window->commands();
+    FileList *changedFiles = window->diffPanel()->fileList();
+    FileTree *tree = window->fileTree();
+    const auto selectedPath = [window, changedFiles, tree] {
+        if (window->detailTabs()->currentWidget() == tree) {
+            return tree->selectedFile().value_or(TreeFile()).path;
+        }
+        return changedFiles->selectedFile().value_or(FileList::Entry()).file.path;
+    };
+    const QString id = QStringLiteral("file.filterGrid");
+    commands->add({
+        .id = id,
+        .text = i18nc("@action", "&Filter Commits by This File"),
+        .icon = QStringLiteral("view-filter"),
+        .shortcuts = {Qt::Key_F},
+        .panel = changedFiles,
+        .menu = MenuId::ChangedFile,
+        .section = 50,
+        .run =
+            [window, selectedPath] {
+                HistoryFilter filter = window->revisionGrid()->filter();
+                filter.path = selectedPath();
+                window->revisionGrid()->setFilter(filter);
+            },
+        .isAvailable = [selectedPath] { return !selectedPath().isEmpty(); },
+    });
+    commands->addPanel(id, tree);
+    commands->addToMenu(id, MenuId::TreeFile, 50);
+}
 }
 
 void addGridFilters(MainWindow *window)
@@ -212,5 +248,6 @@ void addGridFilters(MainWindow *window)
         .isAvailable = [window] { return window->repository() != nullptr; },
     });
     addViewCommands(window);
+    addFileFilter(window);
     QObject::connect(grid, &RevisionGrid::filterChanged, commands, &CommandRegistry::updateAvailability);
 }

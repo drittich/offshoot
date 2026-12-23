@@ -10,6 +10,7 @@
 #include "views/revisiongrid.h"
 #include "views/textview.h"
 #include "windows/blamecommands.h"
+#include "windows/filetools.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
 
@@ -47,6 +48,16 @@ FileHistoryWindow::FileHistoryWindow(MainWindow *mainWindow, const FileRevision 
     viewerCommands()->addViewer(m_blame->viewer());
     addBlameCommands(this, m_blame);
     m_blame->toolBar()->addAction(commands()->action(QStringLiteral("fileHistory.blameWorkingDirectory")));
+    auto *tools = new FileTools(this,
+                                {
+                                    .commands = commands(),
+                                    .panel = m_diff,
+                                    .repository = [this] { return repository(); },
+                                    .selected = [this] { return FileTools::Selection(m_diff); },
+                                    .showError = [this](const QString &message, const GitError &error) { showError(message, error); },
+                                });
+    tools->addViewer(m_diff->viewer());
+    connect(m_diff->fileList(), &FileList::selectedFileChanged, commands(), &CommandRegistry::updateAvailability);
     resize(1000, 700);
     setAutoSaveSettings(QStringLiteral("FileHistoryWindow"));
 

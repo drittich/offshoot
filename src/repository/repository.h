@@ -19,6 +19,7 @@
 #include "repository/reset.h"
 #include "repository/startingmessage.h"
 #include "repository/status.h"
+#include "repository/storedfile.h"
 #include "repository/tree.h"
 
 #include <QList>
@@ -263,6 +264,16 @@ public:
     Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
     /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.
     std::optional<QByteArray> readWorkingFile(const QByteArray &path, qsizetype sizeLimit) const;
+
+    /**
+     * Shows how a file from loadChanges() differs in the user's difftool. This only reads, but nothing stops the tool, not even
+     * the end of the app. @p done is called when the tool closes, or if it doesn't work.
+     */
+    void openDifftool(const Comparison &comparison, const ChangedFile &file, Callback<void> done) const;
+    /// The absolute path of a file in the working tree, or empty if there is no such file.
+    QString workingFile(const QByteArray &path) const;
+    /// Writes a stored version of a file to a path outside the repository, as a checkout would write it.
+    Request saveVersion(const StoredFile &file, const QString &destination, Callback<void> done) const;
 
 private:
     Repository(const QString &root, const QString &gitDirectory, bool hasWorkTree);
