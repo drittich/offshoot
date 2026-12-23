@@ -1,6 +1,6 @@
 # 15: Blame
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 14
 Spec: ../spec.md (user stories 68, 73, 76, 77, 78, 79, 80, 81)
 
