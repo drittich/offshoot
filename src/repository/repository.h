@@ -4,6 +4,7 @@
 #include "git/request.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/diff.h"
 #include "repository/ref.h"
 
 #include <QList>
@@ -63,6 +64,9 @@ public:
     Request loadContainingRefs(const QString &id, Callback<ContainingRefs> done) const;
     /// Finds the closest tag among a commit and its ancestors. Slow in large repositories.
     Request loadNearestTag(const QString &id, Callback<NearestTag> done) const;
+
+    /// Lists the files that differ, in Git's order.
+    Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
 
 private:
     explicit Repository(const QString &root);
