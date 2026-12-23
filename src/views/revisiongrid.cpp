@@ -61,6 +61,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
 
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &RevisionGrid::updateSelectedCommit);
     connect(m_view->selectionModel(), &QItemSelectionModel::currentChanged, this, &RevisionGrid::updateSelectedCommit);
+    connect(m_view, &QTreeView::clicked, this, &RevisionGrid::rowClicked);
     connect(m_model, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &, int first) {
         selectWanted(first);
     });

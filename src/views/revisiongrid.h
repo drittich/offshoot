@@ -92,6 +92,8 @@ Q_SIGNALS:
     void commitNotFound(const QString &id);
     /// selectedRevision() is another one, or the same one after a refresh.
     void selectedCommitChanged();
+    /// The user clicked a row, even one that was selected already.
+    void rowClicked();
     /// The user asked for the menu of the selected commits.
     void contextMenuRequested(const QPoint &globalPosition);
 

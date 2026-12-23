@@ -1,4 +1,5 @@
 #include "features/features.h"
+#include "features/shownstash.h"
 
 #include "app/commandregistry.h"
 #include "views/diffpanel.h"
@@ -30,6 +31,16 @@ void showUncommitted(MainWindow *window, DiffPanel *panel, const Revision &revis
         from = head;
     }
     panel->showComparisons(window->repository(), {{title, {.from = from, .to = revision}}});
+}
+
+/// Shows what a stash holds: the changes to tracked files, then the untracked files.
+void showStash(MainWindow *window, DiffPanel *panel, const Ref &stash)
+{
+    QList<DiffPanel::Group> groups{{i18nc("@title:group message of a stash", "Stash: %1", stash.message), {.from = stash.base, .to = stash.commit}}};
+    if (!stash.untracked.isEmpty()) {
+        groups.append({i18nc("@title:group", "Untracked files"), {.from = {}, .to = stash.untracked}});
+    }
+    panel->showComparisons(window->repository(), groups);
 }
 
 /// Compares the selected commit with each of its parents.
@@ -79,8 +90,19 @@ void addDiff(MainWindow *window)
     window->viewerCommands()->addViewer(panel->viewer());
     window->detailTabs()->addTab(panel, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));
 
-    QObject::connect(window->revisionGrid(), &RevisionGrid::selectedCommitChanged, panel, [window, panel] {
-        showSelectedCommit(window, panel);
+    auto *shownStash = new ShownStash(window);
+    const auto showSelection = [=] {
+        if (const std::optional<Ref> stash = shownStash->stash()) {
+            showStash(window, panel, *stash);
+        } else {
+            showSelectedCommit(window, panel);
+        }
+    };
+    QObject::connect(window->revisionGrid(), &RevisionGrid::selectedCommitChanged, panel, showSelection);
+    QObject::connect(shownStash, &ShownStash::changed, panel, showSelection);
+    QObject::connect(shownStash, &ShownStash::chosen, panel, [window, panel] {
+        // The focus stays in the left panel.
+        window->detailTabs()->setCurrentWidget(panel);
     });
     // The old repository's changes must not stay while the new one is being read.
     QObject::connect(window, &MainWindow::repositoryChanged, panel, &DiffPanel::clear);

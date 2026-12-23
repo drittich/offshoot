@@ -1,5 +1,6 @@
 #include "repository/checkout.h"
 #include "repository/repository.h"
+#include "repository/stash.h"
 
 #include <KLocalizedString>
 
@@ -60,17 +61,12 @@ public:
     {
         read(headArguments, [this](const QByteArray &head) {
             m_head = head;
-            read(stashArguments, [this](const QByteArray &stash) {
-                m_oldStash = stash;
-                push();
-            });
+            push();
         });
     }
 
 private:
     inline static const GitArguments headArguments{"rev-parse", "HEAD", "--symbolic-full-name", "HEAD"};
-    /// Prints nothing if there is no stash.
-    inline static const GitArguments stashArguments{"rev-parse", "--verify", "--quiet", "refs/stash"};
 
     void read(const GitArguments &arguments, const std::function<void(const QByteArray &)> &then)
     {
@@ -81,14 +77,12 @@ private:
 
     void push()
     {
-        m_git.runChange({"stash", "push", "--message=" + m_message.toUtf8()}, [self = shared_from_this()](const GitResult &result) {
-            if (result.ok()) {
-                self->read(stashArguments, [self](const QByteArray &stash) {
-                    self->m_stash = stash;
-                    self->switchBranch();
-                });
+        pushStash(m_git, m_message, false, [self = shared_from_this()](const std::expected<QByteArray, GitError> &stash) {
+            if (stash) {
+                self->m_stash = *stash;
+                self->switchBranch();
             } else {
-                self->m_done(std::unexpected(result.error));
+                self->m_done(std::unexpected(stash.error()));
             }
         });
     }
@@ -101,13 +95,13 @@ private:
                 return;
             }
             self->m_error = result.error;
-            if (self->m_stash == self->m_oldStash) {
+            if (self->m_stash.isEmpty()) {
                 self->m_done(std::unexpected(result.error)); // There was nothing to stash.
                 return;
             }
             self->read(headArguments, [self](const QByteArray &head) {
-                self->read(stashArguments, [self, head](const QByteArray &stash) {
-                    if (head == self->m_head && stash == self->m_stash) {
+                self->read(latestStashArguments, [self, head](const QByteArray &stash) {
+                    if (head == self->m_head && stash.trimmed() == self->m_stash) {
                         self->restore();
                     } else {
                         self->reportStash();
@@ -141,7 +135,7 @@ private:
     QString m_message;
     Repository::Callback<void> m_done;
     QByteArray m_head;
-    QByteArray m_oldStash;
+    /// The commit of the new stash, or empty if there was nothing to stash.
     QByteArray m_stash;
     GitError m_error;
 };
