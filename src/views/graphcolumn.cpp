@@ -98,9 +98,11 @@ void GraphColumn::paint(QPainter *painter, const QStyleOptionViewItem &option, c
 
     const auto row = index.data(RevisionModel::GraphRole).value<GraphRow>();
     const QRectF cell = option.rect;
+    // On a whole pixel, so that the halves of a line meet without a seam.
+    const qreal middle = option.rect.center().y();
     const qreal spacing = laneWidth(option.fontMetrics);
     const auto centre = [&](int lane, int rowsDown) {
-        return QPointF(cell.left() + spacing * (lane + 1), cell.center().y() + rowsDown * cell.height());
+        return QPointF(cell.left() + spacing * (lane + 1), middle + rowsDown * cell.height());
     };
     const auto pen = [](int colour) {
         return QPen(laneColour(colour), 2, Qt::SolidLine, Qt::FlatCap);
@@ -136,7 +138,8 @@ void GraphColumn::paint(QPainter *painter, const QStyleOptionViewItem &option, c
     }
 
     const qreal radius = std::min(spacing, cell.height()) * 0.3;
-    painter->setPen(Qt::NoPen);
+    // An outline keeps the dot visible when its colour is close to the selection's.
+    painter->setPen(option.state & QStyle::State_Selected ? QPen(option.palette.color(QPalette::HighlightedText), 1.5) : QPen(Qt::NoPen));
     painter->setBrush(laneColour(row.colour));
     painter->drawEllipse(node, radius, radius);
     painter->restore();

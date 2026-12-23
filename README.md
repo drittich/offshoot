@@ -2,7 +2,7 @@
 
 A Git client for Fedora KDE, modelled on [Git Extensions](https://gitextensions.github.io/). "Git Client" is a placeholder name.
 
-It currently opens a local repository and lists its commits.
+It currently opens a local repository, lists its commits with their graph and their branch and tag labels, and shows its branches, remotes, tags and stashes in a searchable tree.
 
 ## Build
 

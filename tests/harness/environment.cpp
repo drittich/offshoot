@@ -1,9 +1,14 @@
 #include "harness/environment.h"
 
+#include "app/appinfo.h"
+
+#include <KSharedConfig>
+
 #include <QDir>
 #include <QFile>
 #include <QProcessEnvironment>
 #include <QTemporaryDir>
+#include <QTest>
 
 #include <memory>
 
@@ -70,6 +75,25 @@ TestEnvironment::TestEnvironment()
 TestEnvironment::~TestEnvironment()
 {
     sandbox.reset();
+}
+
+void prepareSettings()
+{
+    static QByteArray previousTest;
+    const QByteArray test = QByteArray(QTest::currentTestFunction()) + ':' + QTest::currentDataTag();
+    const KSharedConfig::Ptr config = KSharedConfig::openConfig();
+    config->syncNow();
+    if (test != previousTest) {
+        previousTest = test;
+        for (const char *variable : {"XDG_CONFIG_HOME", "XDG_STATE_HOME"}) {
+            QDir directory(qEnvironmentVariable(variable));
+            const QStringList files = directory.entryList({QLatin1String(AppInfo::name) + QLatin1Char('*')}, QDir::Files);
+            for (const QString &file : files) {
+                directory.remove(file);
+            }
+        }
+    }
+    config->reparseConfiguration();
 }
 
 QString newTemporaryDirectory()

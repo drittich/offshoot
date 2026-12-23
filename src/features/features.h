@@ -7,3 +7,4 @@ void addFeatures(MainWindow *window);
 
 // One function per file in this folder.
 void addRepositoryCommands(MainWindow *window);
+void addRefs(MainWindow *window);

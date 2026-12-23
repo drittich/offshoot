@@ -1,6 +1,7 @@
 #include "views/revisiongrid.h"
 
 #include "views/graphcolumn.h"
+#include "views/reflabels.h"
 #include "views/revisionmodel.h"
 
 #include <KLocalizedString>
@@ -22,6 +23,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     m_view->setObjectName(QStringLiteral("revisionGrid"));
     m_view->setAccessibleName(i18n("Commits"));
     m_view->setModel(m_model);
+    m_view->setItemDelegateForColumn(RevisionModel::MessageColumn, new RefLabelDelegate(m_view));
     m_view->setRootIsDecorated(false);
     m_view->setItemsExpandable(false);
     m_view->setUniformRowHeights(true);
@@ -44,18 +46,65 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     m_layout->addWidget(m_view);
     m_layout->addWidget(m_emptyMessage);
     setFocusProxy(m_view);
+
+    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this](const QItemSelection &selected) {
+        if (!selected.isEmpty()) {
+            m_wanted.clear();
+        }
+    });
+    connect(m_model, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &, int first) {
+        selectWanted(first);
+    });
 }
 
 void RevisionGrid::clear()
 {
     m_history.cancel();
+    m_isLoading = false;
+    m_wanted.clear();
     m_model->clear();
+    m_model->setRefs({});
     m_layout->setCurrentWidget(m_view);
+}
+
+void RevisionGrid::setRefs(const Refs &refs)
+{
+    m_model->setRefs(refs.all);
+}
+
+void RevisionGrid::selectCommit(const QString &id)
+{
+    m_wanted = id;
+    selectWanted(0);
+    if (m_isLoading && !m_wanted.isEmpty()) {
+        // Until it arrives, the previous selection would be misleading.
+        m_view->clearSelection();
+    }
+    if (m_rowsAreOld) {
+        // These rows are about to be replaced, and the selection with them.
+        m_wanted = id;
+    } else if (!m_isLoading) {
+        m_wanted.clear();
+    }
+}
+
+void RevisionGrid::selectWanted(int from)
+{
+    if (m_wanted.isEmpty()) {
+        return;
+    }
+    if (const int row = m_model->rowOf(m_wanted, from); row >= 0) {
+        m_wanted.clear();
+        const QModelIndex index = m_model->index(row, 0);
+        m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        m_view->scrollTo(index);
+    }
 }
 
 void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Head &head)
 {
     m_rowsAreOld = true;
+    m_isLoading = true;
     m_history = repository->loadHistory(
         head,
         [this](const QList<Commit> &commits) {
@@ -69,7 +118,10 @@ void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Hea
             if (!m_rowsAreOld) {
                 m_model->finish();
             }
+            m_isLoading = false;
+            m_wanted.clear();
             if (!result) {
+                m_rowsAreOld = false;
                 Q_EMIT loadFailed(result.error());
                 return;
             }

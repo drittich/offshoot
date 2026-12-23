@@ -2,8 +2,10 @@
 
 #include "graph/graphlayout.h"
 #include "repository/commit.h"
+#include "repository/ref.h"
 
 #include <QAbstractTableModel>
+#include <QHash>
 #include <QList>
 #include <QTimer>
 
@@ -26,6 +28,8 @@ public:
     enum Role {
         /// The GraphRow to draw, for any column.
         GraphRole = Qt::UserRole,
+        /// The commit's refs as a QList<Ref>, in the order to show them.
+        RefsRole = Qt::UserRole + 100,
     };
 
     explicit RevisionModel(QObject *parent = nullptr);
@@ -35,6 +39,10 @@ public:
     void append(const QList<Commit> &commits);
     /// Call when the history has been read, or has failed, so no more commits will come.
     void finish();
+    void setRefs(const QList<Ref> &refs);
+
+    /// The row of a commit, searching from row @p from, or -1.
+    int rowOf(const QString &commit, int from = 0) const;
 
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
@@ -50,4 +58,5 @@ private:
     /// Commits that have no row yet.
     QList<Commit> m_waiting;
     QTimer m_insertTimer;
+    QHash<QString, QList<Ref>> m_refs;
 };

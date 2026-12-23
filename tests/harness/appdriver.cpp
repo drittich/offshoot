@@ -1,6 +1,7 @@
 #include "harness/appdriver.h"
 
 #include "app/application.h"
+#include "harness/environment.h"
 #include "windows/mainwindow.h"
 
 #include <KLocalizedString>
@@ -15,8 +16,9 @@
 #include <QMenuBar>
 
 AppDriver::AppDriver(const QStringList &arguments)
-    : m_window(launchMainWindow(QStringList{QApplication::applicationFilePath()} + arguments))
 {
+    prepareSettings();
+    m_window = launchMainWindow(QStringList{QApplication::applicationFilePath()} + arguments);
     m_window->activateWindow();
     if (!QTest::qWaitForWindowActive(m_window.get())) {
         qFatal("The main window did not become active");

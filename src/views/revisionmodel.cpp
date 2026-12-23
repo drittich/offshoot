@@ -1,5 +1,7 @@
 #include "views/revisionmodel.h"
 
+#include "views/reflabels.h"
+
 #include <KLocalizedString>
 
 #include <QLocale>
@@ -65,6 +67,32 @@ void RevisionModel::finish()
     }
 }
 
+void RevisionModel::setRefs(const QList<Ref> &refs)
+{
+    m_refs.clear();
+    for (const Ref &ref : refs) {
+        // Stashes aren't part of the history.
+        if (ref.kind == Ref::Kind::Stash || ref.commit.isEmpty()) {
+            continue;
+        }
+        QList<Ref> &onCommit = m_refs[ref.commit];
+        onCommit.insert(ref.isCurrent ? 0 : onCommit.size(), ref);
+    }
+    if (!m_commits.isEmpty()) {
+        Q_EMIT dataChanged(index(0, MessageColumn), index(m_commits.size() - 1, MessageColumn));
+    }
+}
+
+int RevisionModel::rowOf(const QString &commit, int from) const
+{
+    for (qsizetype row = from; row < m_commits.size(); ++row) {
+        if (m_commits.at(row).id == commit) {
+            return row;
+        }
+    }
+    return -1;
+}
+
 int RevisionModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : m_commits.size();
@@ -89,10 +117,24 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
     if (role == Qt::AccessibleTextRole && index.column() == GraphColumn) {
         return m_commits.at(index.row()).subject;
     }
+    const Commit &commit = m_commits.at(index.row());
+    if (index.column() == MessageColumn && role != Qt::DisplayRole) {
+        const auto refs = m_refs.constFind(commit.id);
+        if (refs == m_refs.constEnd()) {
+            return {};
+        }
+        switch (role) {
+        case RefsRole:
+            return QVariant::fromValue(*refs);
+        case Qt::ToolTipRole:
+            return describeRefs(*refs, QStringLiteral("\n"));
+        case Qt::AccessibleTextRole:
+            return QString(describeRefs(*refs, QStringLiteral(" ")) + QLatin1Char(' ') + commit.subject);
+        }
+    }
     if (role != Qt::DisplayRole) {
         return {};
     }
-    const Commit &commit = m_commits.at(index.row());
     switch (index.column()) {
     case MessageColumn:
         return commit.subject;
