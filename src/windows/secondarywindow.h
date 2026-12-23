@@ -39,6 +39,9 @@ public:
     void showError(const QString &message, const GitError &error = {});
     void hideMessage();
 
+    /// Selects a commit in the main window and brings that to the front.
+    void showInMainWindow(const QString &commit);
+
 protected:
     /// Sets what the window shows below the banner.
     void setContents(QWidget *contents);

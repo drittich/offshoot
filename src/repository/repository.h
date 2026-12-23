@@ -2,6 +2,7 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/blame.h"
 #include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
@@ -93,6 +94,11 @@ public:
      * @p head, that includes later changes, and otherwise only those up to @p file.
      */
     Request loadFileHistory(const FileRevision &file, const Head &head, Callback<FileHistory> done) const;
+
+    /// Finds the commit that each line of a file comes from. This is slow for a long file with a long history.
+    Request loadBlame(const BlamedFile &file, const BlameOptions &options, Callback<Blame> done) const;
+    /// Finds where a line, given by its number in the origin, was in the file before that. The origin must have a previous file.
+    Request loadPreviousLine(const Blame::Origin &origin, int line, Callback<int> done) const;
 
     /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
     Request findCommit(const QString &text, Callback<CommitMatch> done) const;

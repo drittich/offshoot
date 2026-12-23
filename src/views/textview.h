@@ -4,7 +4,20 @@
 
 #include <QPlainTextEdit>
 
+class QHelpEvent;
 class TextColors;
+
+/// What to show beside some consecutive lines of a TextView.
+struct LineNote {
+    /// The first line, counted from 0.
+    int line = 0;
+    int lineCount = 0;
+    /// One text for each column.
+    QStringList columns;
+    /// The same and more, for screen readers.
+    QString description;
+    QString toolTip;
+};
 
 /**
  * Shows a diff as read-only text, with the line numbers of both sides beside it. Can also show a whole file.
@@ -24,6 +37,8 @@ public:
     /// Shows a file's contents.
     void setContents(const QByteArray &contents, const QString &fileName);
     void clearText();
+    /// Shows notes beside the text, which must be in order, until the text changes. Each has the same number of columns.
+    void setNotes(const QList<LineNote> &notes);
 
     /// The diff shown. Empty while a whole file is shown.
     const FileDiff &diff() const;
@@ -50,6 +65,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void changeEvent(QEvent *event) override;
+    bool viewportEvent(QEvent *event) override;
 
 private:
     class Gutter;
@@ -64,8 +80,13 @@ private:
     void goToChange(int line);
     /// The added and removed lines from one line to another.
     QList<int> changesBetween(int first, int last) const;
+    void updateNoteWidths();
+    /// The note on a line, or null.
+    const LineNote *noteAt(int line) const;
+    void showNoteToolTip(const QHelpEvent *event);
     void placeGutter();
     void paintGutter(QPaintEvent *event);
+    void paintNotes(QPainter *painter, const QRect &area) const;
     /// Paints the line colours behind the text or the numbers.
     void paintLineColors(QPainter *painter, const QRect &area) const;
     QColor lineColor(DiffLine::Kind kind) const;
@@ -75,6 +96,9 @@ private:
     FileDiff m_diff;
     /// What each text block shows. The same as m_diff.lines in a diff.
     QList<DiffLine> m_lines;
+    QList<LineNote> m_notes;
+    /// The width of each column of notes.
+    QList<int> m_noteWidths;
     QWidget *m_gutter;
     TextColors *m_colors;
     /// Digits needed for each column of line numbers, or 0 for no column.

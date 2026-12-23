@@ -3,6 +3,7 @@
 #include "git/request.h"
 #include "windows/secondarywindow.h"
 
+class BlameView;
 class CommitView;
 class DiffPanel;
 class FileContents;
@@ -21,8 +22,12 @@ class FileHistoryWindow : public SecondaryWindow
     Q_OBJECT
 
 public:
-    FileHistoryWindow(MainWindow *mainWindow, const FileRevision &file);
+    /// @p workingPath is the file's path in the working directory, if that is what the user was looking at.
+    explicit FileHistoryWindow(MainWindow *mainWindow, const FileRevision &file, const QByteArray &workingPath = {});
     ~FileHistoryWindow() override;
+
+    /// Goes to the Blame tab. It shows the working directory if a path there was given, or else the selected commit.
+    void showBlame();
 
 private:
     QWidget *createContents();
@@ -39,11 +44,21 @@ private:
     void showDiff();
     /// Reads the whole file, unless the View tab is hidden or already shows it.
     void showFile();
+    /// Finds out who changed each line, unless the Blame tab is hidden or already says so.
+    void blame();
+    void setBlamesWorkingDirectory(bool enabled);
     void updateTitle();
 
     /// Where the window was opened from.
     FileRevision m_file;
     FileHistory m_history;
+
+    /// The file's path in the working directory, or empty if it isn't known.
+    QByteArray m_workingPath;
+    /// Whether the Blame tab is about the working directory rather than the selected commit.
+    bool m_blamesWorkingDirectory = false;
+    /// The commit selected last.
+    QString m_selected;
 
     RevisionGrid *m_grid;
     QTabWidget *m_tabs;
@@ -52,6 +67,7 @@ private:
     /// The View tab.
     FileViewer *m_viewer;
     FileContents *m_contents;
+    BlameView *m_blame;
     /// The grid above the tabs.
     QSplitter *m_splitter;
 

@@ -1,6 +1,7 @@
 #include "windows/filehistorywindow.h"
 
 #include "app/commandregistry.h"
+#include "views/blameview.h"
 #include "views/commitview.h"
 #include "views/diffpanel.h"
 #include "views/filecontents.h"
@@ -8,6 +9,7 @@
 #include "views/pathtext.h"
 #include "views/revisiongrid.h"
 #include "views/textview.h"
+#include "windows/blamecommands.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
 
@@ -20,18 +22,21 @@
 #include <QMenu>
 #include <QSplitter>
 #include <QTabWidget>
+#include <QToolBar>
 
 #include <utility>
 
-FileHistoryWindow::FileHistoryWindow(MainWindow *mainWindow, const FileRevision &file)
+FileHistoryWindow::FileHistoryWindow(MainWindow *mainWindow, const FileRevision &file, const QByteArray &workingPath)
     : SecondaryWindow(mainWindow)
     , m_file(file)
+    , m_workingPath(workingPath)
     , m_grid(new RevisionGrid)
     , m_tabs(new QTabWidget)
     , m_commitView(new CommitView)
     , m_diff(new DiffPanel)
     , m_viewer(new FileViewer)
     , m_contents(new FileContents(m_viewer))
+    , m_blame(new BlameView)
     , m_splitter(new QSplitter(Qt::Vertical))
 {
     setObjectName(QStringLiteral("fileHistoryWindow"));
@@ -39,19 +44,21 @@ FileHistoryWindow::FileHistoryWindow(MainWindow *mainWindow, const FileRevision 
     addCommands();
     viewerCommands()->addViewer(m_diff->viewer());
     viewerCommands()->addViewer(m_viewer);
+    viewerCommands()->addViewer(m_blame->viewer());
+    addBlameCommands(this, m_blame);
+    m_blame->toolBar()->addAction(commands()->action(QStringLiteral("fileHistory.blameWorkingDirectory")));
     resize(1000, 700);
     setAutoSaveSettings(QStringLiteral("FileHistoryWindow"));
 
     connect(m_grid, &RevisionGrid::selectedCommitChanged, this, &FileHistoryWindow::showSelectedCommit);
     connect(m_tabs, &QTabWidget::currentChanged, this, &FileHistoryWindow::showFile);
+    connect(m_tabs, &QTabWidget::currentChanged, this, &FileHistoryWindow::blame);
     connect(m_commitView, &CommitView::commitActivated, this, [this](const QString &id) {
         if (m_grid->findCommit(id)) {
             m_grid->selectCommit(id);
         } else {
             // It didn't change the file, so only the main window has it.
-            this->mainWindow()->revisionGrid()->selectCommit(id);
-            this->mainWindow()->raise();
-            this->mainWindow()->activateWindow();
+            showInMainWindow(id);
         }
     });
     connect(m_commitView, &CommitView::contextMenuRequested, this, [this](const QPoint &position) {
@@ -68,6 +75,9 @@ FileHistoryWindow::FileHistoryWindow(MainWindow *mainWindow, const FileRevision 
     connect(m_contents, &FileContents::loadFailed, this, [this](const GitError &error) {
         m_viewedCommit.clear();
         showError(i18n("The file could not be read."), error);
+    });
+    connect(m_blame, &BlameView::loadFailed, this, [this](const GitError &error) {
+        showError(i18n("The changes of each line could not be read."), error);
     });
     connect(mainWindow, &MainWindow::refreshed, this, &FileHistoryWindow::reload);
 
@@ -96,6 +106,7 @@ QWidget *FileHistoryWindow::createContents()
     m_tabs->addTab(m_commitView, QIcon::fromTheme(QStringLiteral("vcs-commit")), i18nc("@title:tab", "Commit"));
     m_tabs->addTab(m_diff, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));
     m_tabs->addTab(m_viewer, QIcon::fromTheme(QStringLiteral("document-preview")), i18nc("@title:tab", "View"));
+    m_tabs->addTab(m_blame, QIcon::fromTheme(QStringLiteral("view-list-details")), i18nc("@title:tab", "Blame"));
     m_tabs->setCurrentWidget(m_diff);
 
     m_splitter->setChildrenCollapsible(false);
@@ -124,6 +135,19 @@ void FileHistoryWindow::addCommands()
     add(QStringLiteral("fileHistory.goToView"), i18nc("@action", "Go to View"), Qt::CTRL | Qt::Key_4, [this] {
         showTab(m_viewer);
     });
+    add(QStringLiteral("fileHistory.goToBlame"), i18nc("@action", "Go to Blame"), Qt::CTRL | Qt::Key_5, [this] {
+        showTab(m_blame);
+    });
+    commands()
+        ->add({
+            .id = QStringLiteral("fileHistory.blameWorkingDirectory"),
+            .text = i18nc("@option:check", "Working Directory"),
+            .icon = QStringLiteral("folder"),
+            .shortcuts = {},
+            .run = [this] { setBlamesWorkingDirectory(!m_blamesWorkingDirectory); },
+            .isAvailable = [this] { return repository()->hasWorkTree() && !m_workingPath.isEmpty(); },
+        })
+        ->setCheckable(true);
     add(QStringLiteral("fileHistory.nextTab"), i18nc("@action", "Next Tab"), Qt::CTRL | Qt::Key_Tab, [this] {
         moveThroughTabs(1);
     });
@@ -167,7 +191,17 @@ void FileHistoryWindow::reload()
             showError(i18n("The file's history could not be read."), result.error());
             return;
         }
+        const QByteArray oldPath = m_history.pathAtHead;
+        const bool isFirst = m_history.latestChange.isEmpty();
         m_history = *result;
+        // At first, the path that the user came from is the right one, because the file may have been renamed since HEAD.
+        if (m_workingPath.isEmpty() || (!isFirst && m_history.pathAtHead != oldPath)) {
+            m_workingPath = m_history.pathAtHead;
+            commands()->updateAvailability();
+            if (m_workingPath.isEmpty()) {
+                setBlamesWorkingDirectory(false);
+            }
+        }
         m_grid->showCommits(m_history.commits, m_history.latestChange, i18n("No commits have changed this file."));
     });
 }
@@ -194,11 +228,17 @@ void FileHistoryWindow::showSelectedCommit()
     updateTitle();
     if (const std::optional<Commit> commit = m_grid->selectedCommit()) {
         m_commitView->showCommit(repository(), *commit, m_grid->childrenOf(commit->id));
+        // Unless the commit selected before is gone, the user has chosen another.
+        if (commit->id != m_selected && m_history.paths.contains(m_selected)) {
+            setBlamesWorkingDirectory(false);
+        }
+        m_selected = commit->id;
     } else {
         m_commitView->clearCommit();
     }
     showDiff();
     showFile();
+    blame();
 }
 
 void FileHistoryWindow::showDiff()
@@ -246,4 +286,30 @@ void FileHistoryWindow::showFile()
             m_contents->show(repository(), **result);
         }
     });
+}
+
+void FileHistoryWindow::showBlame()
+{
+    setBlamesWorkingDirectory(!m_workingPath.isEmpty());
+    showTab(m_blame);
+}
+
+void FileHistoryWindow::setBlamesWorkingDirectory(bool enabled)
+{
+    m_blamesWorkingDirectory = enabled;
+    commands()->action(QStringLiteral("fileHistory.blameWorkingDirectory"))->setChecked(enabled);
+    blame();
+}
+
+void FileHistoryWindow::blame()
+{
+    if (m_tabs->currentWidget() != m_blame) {
+        m_blame->stop();
+    } else if (m_blamesWorkingDirectory) {
+        m_blame->showFile(repository(), {.revision = Revision::Kind::WorkingDirectory, .path = m_workingPath});
+    } else if (const std::optional<Commit> commit = m_grid->selectedCommit()) {
+        m_blame->showFile(repository(), {.revision = commit->id, .path = pathInSelectedCommit()});
+    } else {
+        m_blame->clear();
+    }
 }

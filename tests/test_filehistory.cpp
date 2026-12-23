@@ -628,9 +628,11 @@ void TestFileHistory::keysReachEachPart()
     app.press(Qt::CTRL | Qt::Key_Tab);
     QCOMPARE(currentTab(), u"View"_s);
     app.press(Qt::CTRL | Qt::Key_Tab);
+    QCOMPARE(currentTab(), u"Blame"_s);
+    app.press(Qt::CTRL | Qt::Key_Tab);
     QCOMPARE(currentTab(), u"Commit"_s);
     app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab);
-    QCOMPARE(currentTab(), u"View"_s);
+    QCOMPARE(currentTab(), u"Blame"_s);
     app.press(Qt::CTRL | Qt::Key_1);
     QCOMPARE(QApplication::focusWidget()->objectName(), u"revisionGrid"_s);
     app.press(Qt::Key_Down);

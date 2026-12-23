@@ -166,7 +166,17 @@ Then:
 - If the revision is in the history of HEAD, later changes are included. Otherwise the history ends at the revision.
 - `RevisionGrid::showCommits` shows a given list of commits instead of reading the history.
 - To add a tab, use `m_tabs` in `createContents()`, and update it in `showSelectedCommit()` and when the tab changes, as `showFile()` does. `pathInSelectedCommit()` is the file's path there; never use the path that the window was opened with.
+- The Blame tab shows the selected commit, or the working directory if the user was looking at an uncommitted change or chose it with the button. `FileHistory::pathAtHead` gives the path there.
 - `selectedFile` in `features/filehistory.cpp` gives the file selected in the Diff or File tree tab, with a commit that has it in its history. For a deleted file, that commit doesn't have the file itself.
+
+### Blame
+
+- `BlameView` shows a file with a note beside each block of lines, and follows a line to earlier versions of the file. `addBlameCommands` gives it its keys, tool bar and menu entries, for any `SecondaryWindow`.
+- `Repository::loadBlame` gives each line an `Origin`: the commit, the path there, and the file before that commit. `previous` is empty exactly when there is no earlier version. Don't work it out from the commit's parents, because a rename or merge makes that wrong.
+- `loadPreviousLine` takes the line's number in its origin, not the one displayed.
+- Call `BlameView::stop()` when the view is hidden, because Git can take long. What was read already stays.
+- `TextView::setNotes` shows texts and tool tips beside lines, and works in any text view until its text changes.
+- To make blame wait in a test, use `SlowBlame` in `tests/test_blame.cpp`.
 
 ## Add a panel
 
