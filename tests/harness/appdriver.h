@@ -29,7 +29,7 @@ public:
     MainWindow *window() const;
     QString title() const;
 
-    /// Finds a visible widget in any of the application's windows by object name; null if there is none.
+    /// Finds a visible widget by object name in any of the application's windows, preferring the active one; null if there is none.
     template<typename T = QWidget>
     T *find(const QString &objectName) const
     {
@@ -68,6 +68,7 @@ public:
 
     /// Clicks the row of the left panel with this text. Its folder must be open.
     void clickRef(const QString &text) const;
+    void doubleClickRef(const QString &text) const;
     /// Right-clicks that row. The menu that opens is called "refMenu".
     void openRefMenu(const QString &text) const;
 
@@ -79,7 +80,8 @@ public:
     void choose(const QString &menu, const QString &entry) const;
 
 private:
-    void pressRef(const QString &text, Qt::MouseButton button) const;
+    /// Clicks the row and returns where.
+    QPoint pressRef(const QString &text, Qt::MouseButton button) const;
     QStringList entries(const QString &menu, bool enabled) const;
     void pressCommit(const QString &subject, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) const;
     /// The first row of the grid that is a commit.

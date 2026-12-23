@@ -81,12 +81,16 @@ public:
 
     /// Enables or disables all commands with changesRepository. ActionRunner calls this.
     void setChangesAllowed(bool allowed);
+    bool areChangesAllowed() const;
 
     /// The menu that commands with this id are placed in.
     QMenu *menu(MenuId id);
 
     /// Re-evaluates every isAvailable. Call it when something they depend on has changed.
     void updateAvailability();
+
+Q_SIGNALS:
+    void changesAllowedChanged(bool allowed);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

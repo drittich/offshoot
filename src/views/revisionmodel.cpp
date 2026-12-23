@@ -5,7 +5,11 @@
 
 #include <KLocalizedString>
 
+#include <QBrush>
+#include <QFont>
+#include <QGuiApplication>
 #include <QLocale>
+#include <QPalette>
 
 #include <chrono>
 #include <utility>
@@ -15,6 +19,53 @@ namespace
 /// Views lay out all their rows again after each insertion, so inserting every piece of a large
 /// history separately would keep them busy with that alone.
 constexpr std::chrono::milliseconds insertInterval{100};
+
+QString absoluteDate(const QDateTime &date)
+{
+    return QLocale().toString(date, QLocale::ShortFormat);
+}
+
+QString relativeDate(const QDateTime &date)
+{
+    constexpr qint64 minute = 60;
+    constexpr qint64 hour = 60 * minute;
+    constexpr qint64 day = 24 * hour;
+    if (!date.isValid()) {
+        return {}; // Uncommitted work has none.
+    }
+    const qint64 seconds = date.secsTo(QDateTime::currentDateTime());
+    if (seconds < 0) {
+        return absoluteDate(date); // The author's clock was wrong, or this one is.
+    }
+    if (seconds < minute) {
+        return i18nc("@item:intable how long ago", "just now");
+    }
+    if (seconds < hour) {
+        return i18ncp("@item:intable how long ago", "%1 minute ago", "%1 minutes ago", seconds / minute);
+    }
+    if (seconds < day) {
+        return i18ncp("@item:intable how long ago", "%1 hour ago", "%1 hours ago", seconds / hour);
+    }
+    const qint64 days = seconds / day;
+    if (days < 7) {
+        return i18ncp("@item:intable how long ago", "%1 day ago", "%1 days ago", days);
+    }
+    if (days < 31) {
+        return i18ncp("@item:intable how long ago", "%1 week ago", "%1 weeks ago", days / 7);
+    }
+    if (days < 365) {
+        return i18ncp("@item:intable how long ago", "%1 month ago", "%1 months ago", days * 12 / 365);
+    }
+    return i18ncp("@item:intable how long ago", "%1 year ago", "%1 years ago", days / 365);
+}
+
+/// A tint that keeps text readable on light and dark themes.
+QBrush authorHighlight()
+{
+    QColor colour = QGuiApplication::palette().color(QPalette::Highlight);
+    colour.setAlphaF(0.15F);
+    return colour;
+}
 }
 
 RevisionModel::RevisionModel(QObject *parent)
@@ -122,8 +173,27 @@ void RevisionModel::setRefs(const QList<Ref> &refs)
         QList<Ref> &onCommit = m_refs[ref.commit];
         onCommit.insert(ref.isCurrent ? 0 : onCommit.size(), ref);
     }
+    changed(MessageColumn, MessageColumn);
+}
+
+void RevisionModel::setHighlightedAuthor(const QString &author)
+{
+    if (author != m_highlightedAuthor) {
+        m_highlightedAuthor = author;
+        changed(MessageColumn, GraphColumn);
+    }
+}
+
+void RevisionModel::setRelativeDates(bool relative)
+{
+    m_relativeDates = relative;
+    changed(DateColumn, DateColumn);
+}
+
+void RevisionModel::changed(Column first, Column last)
+{
     if (!m_commits.isEmpty()) {
-        Q_EMIT dataChanged(index(0, MessageColumn), index(m_commits.size() - 1, MessageColumn));
+        Q_EMIT dataChanged(index(0, first), index(m_commits.size() - 1, last));
     }
 }
 
@@ -161,6 +231,16 @@ QList<Commit> RevisionModel::childrenOf(const QString &id) const
     return children;
 }
 
+int RevisionModel::nearestChild(int row) const
+{
+    const QString &id = m_commits.at(row).id;
+    int child = row - 1;
+    while (child >= 0 && !m_commits.at(child).parents.contains(id)) {
+        --child;
+    }
+    return child;
+}
+
 int RevisionModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : m_commits.size();
@@ -189,6 +269,23 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
         return m_commits.at(index.row()).subject;
     }
     const Commit &commit = m_commits.at(index.row());
+    if (role == Qt::BackgroundRole || role == Qt::FontRole) {
+        if (m_highlightedAuthor.isEmpty() || commit.author != m_highlightedAuthor) {
+            return {};
+        }
+        if (role == Qt::BackgroundRole) {
+            return authorHighlight();
+        }
+        if (index.column() == AuthorColumn) {
+            QFont font;
+            font.setBold(true);
+            return font;
+        }
+        return {};
+    }
+    if (role == Qt::ToolTipRole && index.column() == DateColumn) {
+        return absoluteDate(commit.authorDate);
+    }
     if (index.column() == BodyColumn) {
         if (role == Qt::TextAlignmentRole) {
             return Qt::AlignCenter;
@@ -234,7 +331,7 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
     case AuthorColumn:
         return commit.author;
     case DateColumn:
-        return QLocale().toString(commit.authorDate, QLocale::ShortFormat);
+        return m_relativeDates ? relativeDate(commit.authorDate) : absoluteDate(commit.authorDate);
     case ShaColumn:
         return commit.shortId;
     }

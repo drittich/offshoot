@@ -31,6 +31,8 @@ public:
     /// Commits never change, so asking for the same comparisons again keeps what is shown. If one of them involves
     /// uncommitted work, it reads them again, and what is shown stays until then.
     void showComparisons(const std::shared_ptr<Repository> &repository, const QList<Group> &groups);
+    /// Shows how one file differs, without the list. If that involves uncommitted work, the diff is read again each time.
+    void showFile(const std::shared_ptr<Repository> &repository, const Comparison &comparison, const ChangedFile &file);
     void clear();
     /// Shows a text in place of any comparisons.
     void showMessage(const QString &text);

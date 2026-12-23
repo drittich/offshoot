@@ -310,7 +310,7 @@ void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArg
     process->start(QIODevice::ReadOnly);
 }
 
-void GitRunner::runChange(const GitArguments &arguments, Finished finished) const
+void GitRunner::runChange(const GitArguments &arguments, Finished finished, const QByteArray &input) const
 {
     QProcess *process = newProcess(m_directory, gitEnvironment(), arguments);
     process->setProcessChannelMode(QProcess::MergedChannels);
@@ -321,7 +321,14 @@ void GitRunner::runChange(const GitArguments &arguments, Finished finished) cons
         }
         finished(result);
     });
-    process->start(QIODevice::ReadOnly);
+    if (input.isEmpty()) {
+        process->start(QIODevice::ReadOnly);
+        return;
+    }
+    process->setStandardInputFile({}); // No longer the null device.
+    process->start(QIODevice::ReadWrite);
+    process->write(input);
+    process->closeWriteChannel();
 }
 
 void GitRunner::runTransfer(const std::shared_ptr<Transfer> &transfer, const GitArguments &arguments, Finished finished) const

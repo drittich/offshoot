@@ -43,18 +43,6 @@ QString withCount(const QString &name, qsizetype count)
     return i18nc("@item name (number of items in it)", "%1 (%2)", name, count);
 }
 
-/// The remote a branch such as "origin/main" belongs to. A remote's name may itself contain slashes.
-QString remoteOf(const QString &branch, const QStringList &remotes)
-{
-    QString longest;
-    for (const QString &remote : remotes) {
-        if (remote.size() > longest.size() && branch.startsWith(remote + QLatin1Char('/'))) {
-            longest = remote;
-        }
-    }
-    return longest.isEmpty() ? branch.section(QLatin1Char('/'), 0, 0) : longest;
-}
-
 /// Builds the rows of one reload.
 class Builder
 {
@@ -150,7 +138,7 @@ QList<QTreeWidgetItem *> buildRows(const Refs &refs)
     }
     for (const Ref &ref : refs.all) {
         if (ref.kind == Ref::Kind::RemoteBranch) {
-            ++remotes[remoteOf(ref.name, refs.remotes)];
+            ++remotes[refs.remoteOf(ref)];
         }
     }
 
@@ -172,12 +160,9 @@ QList<QTreeWidgetItem *> buildRows(const Refs &refs)
         case Ref::Kind::LocalBranch:
             describeLocalBranch(builder.ref(branches, ref, ref.name, QStringLiteral("vcs-branch")), ref);
             break;
-        case Ref::Kind::RemoteBranch: {
-            const QString remote = remoteOf(ref.name, refs.remotes);
-            const QString path = ref.name == remote ? ref.name : ref.name.sliced(remote.size() + 1);
-            builder.ref(remoteItems.value(remote), ref, path, QStringLiteral("vcs-branch"));
+        case Ref::Kind::RemoteBranch:
+            builder.ref(remoteItems.value(refs.remoteOf(ref)), ref, refs.nameOnRemote(ref), QStringLiteral("vcs-branch"));
             break;
-        }
         case Ref::Kind::Tag:
             builder.ref(tags, ref, ref.name, QStringLiteral("tag"));
             break;
@@ -233,6 +218,11 @@ RefsTree::RefsTree(QWidget *parent)
     connect(m_tree, &QTreeWidget::currentItemChanged, this, &RefsTree::choose);
     // Clicking the current ref again returns to its commit.
     connect(m_tree, &QTreeWidget::itemClicked, this, &RefsTree::choose);
+    connect(m_tree, &QTreeWidget::itemDoubleClicked, this, [this] {
+        if (selectedRef()) {
+            Q_EMIT refDoubleClicked();
+        }
+    });
     connect(m_search, &QLineEdit::textChanged, this, &RefsTree::search);
 
     auto *leave = new QAction(m_search);

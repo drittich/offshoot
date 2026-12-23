@@ -230,9 +230,10 @@ void TestCommitDetails::linkWorksWhileAnotherCommitIsFarAway()
 
     QVERIFY(clickLink(app, repository.id(u"HEAD~1"_s).first(7)));
 
-    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 1"_s}));
+    // The far end of the history may still be loading.
+    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 1"_s}));
     const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    QVERIFY(grid->viewport()->rect().contains(grid->visualRect(grid->currentIndex()).center()));
+    QTRY_VERIFY(grid->viewport()->rect().contains(grid->visualRect(grid->currentIndex()).center()));
 }
 
 void TestCommitDetails::webAddressesOpenInTheBrowser()

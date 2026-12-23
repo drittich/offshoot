@@ -2,6 +2,7 @@
 #include "harness/appdriver.h"
 #include "harness/environment.h"
 #include "harness/fixtures.h"
+#include "windows/mainwindow.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -168,6 +169,7 @@ private Q_SLOTS:
     void menuOffersWhatApplies();
     void keysActOnlyInTheirOwnPanel();
     void refreshKeepsTheComparison();
+    void refreshKeepsTheOrderOfTheSelection();
     void anotherRepositoryForgetsTheBase();
 };
 
@@ -651,6 +653,33 @@ void TestCompareCommits::refreshKeepsTheComparison()
     QCOMPARE(app.selectedSubjects(), QStringList{u"Two"_s});
     QCOMPARE(sides(app), QStringList({u"Working directory"_s, two}));
     QCOMPARE(markedBases(app), QStringList{u"One"_s});
+}
+
+void TestCompareCommits::refreshKeepsTheOrderOfTheSelection()
+{
+    TestRepository repository = story();
+    const QStringList expected{nameOf(repository, u"HEAD"_s), nameOf(repository, u"HEAD~3"_s)};
+    AppDriver app({repository.path()});
+    openDiffTab(app);
+    app.clickCommit(u"Four"_s);
+    app.clickCommit(u"One"_s, Qt::ControlModifier);
+    // Commands now apply to the first one, but it is still the base.
+    app.openCommitMenu(u"Four"_s);
+    closeMenus();
+    QTRY_COMPARE(sides(app), expected);
+
+    repository.commit(u"Five"_s);
+    app.press(Qt::Key_F5);
+
+    QTRY_COMPARE(app.subjects().first(), u"Five"_s);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Four"_s, u"One"_s}));
+    QCOMPARE(sides(app), expected);
+    QTRY_COMPARE(changedLines(app), QStringList({u"-Four"_s, u"+One"_s}));
+    // Offscreen there is no window manager to do this when a menu closes.
+    app.window()->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(app.window()));
+    app.press(Qt::CTRL | Qt::Key_D);
+    QTRY_COMPARE(sides(app), QStringList({expected.first(), u"Working directory"_s}));
 }
 
 void TestCompareCommits::anotherRepositoryForgetsTheBase()
