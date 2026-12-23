@@ -24,7 +24,7 @@
 - `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
 - To place a command in a second menu, call `commands->addToMenu(id, menu, section)`.
-- `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`.
+- `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`, as `features/checkout.cpp` does.
 
 ### Shortcuts
 
@@ -106,6 +106,14 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 ```
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
+
+### Check something out
+
+Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never the `Repository` methods behind it. It asks the user whether to keep, stash or discard uncommitted changes, and warns before leaving commits that are on no branch or tag.
+
+- It never overwrites untracked or ignored files. The checkout fails instead, and nothing changes.
+- It refuses while a merge, rebase, cherry-pick or revert is unfinished, because stashing would cancel a merge.
+- A failed `git switch` may still have switched, if the `post-checkout` hook is what failed.
 
 ## Window layout
 
@@ -266,7 +274,7 @@ The shared behaviour of `ActionRunner` is tested there already, so other actions
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window, and prefers the active one. If the active window may not have the widget yet, check its `window()`. After closing a dialog over a second window, activate that window again before pressing keys. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)`, `doubleClickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window, and prefers the active one. If the active window may not have the widget yet, check its `window()`. After closing a dialog over a second window, activate that window again before pressing keys. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`, `setHook(name, script)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.

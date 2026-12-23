@@ -2,6 +2,7 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
 #include "repository/committemplate.h"
@@ -95,13 +96,28 @@ public:
      */
     Request loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const;
 
-    /// Creates a branch at a commit. If it can't be checked out, it isn't created either.
-    void createBranch(const QString &name, const QString &commit, bool checkOut, Callback<void> done) const;
+    /// Creates a branch at a commit without checking it out.
+    void createBranch(const QString &name, const QString &commit, Callback<void> done) const;
     void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;
     /// Creates a lightweight tag, or an annotated one if there is a message.
     void createTag(const QString &name, const QString &commit, const QString &message, Callback<void> done) const;
     /// Deletes a branch or tag, merged or not. Fails if it no longer points where @p ref says.
     void deleteRef(const Ref &ref, Callback<void> done) const;
+
+    /**
+     * Checks something out and keeps uncommitted changes. Like the two below, it never overwrites an untracked or
+     * ignored file, and fails without changing anything if it would lose work or another operation is unfinished.
+     * If a new branch can't be checked out, it isn't created either.
+     *
+     * Don't call these directly: checkOut() in windows/checkout.h asks the user which one to use.
+     */
+    void checkOut(const CheckoutTarget &target, Callback<void> done) const;
+    /// Stashes the changes to tracked files first. If the checkout then fails, they are put back.
+    void stashAndCheckOut(const CheckoutTarget &target, const QString &message, Callback<void> done) const;
+    /// Discards the changes to tracked files. Fails if files other than @p discarded have changes by now.
+    void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
+    /// Finds the other working tree that has a branch checked out. An empty path means that none has.
+    Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
 
     /// Reads the configured remotes.
     Request loadRemotes(Callback<Remotes> done) const;
@@ -147,6 +163,8 @@ private:
     Repository(const QString &root, bool hasWorkTree);
     /// Runs a change that consists of one command.
     void change(const GitArguments &arguments, Callback<void> done) const;
+    /// Calls @p then, or @p done with an explanation while a merge, rebase, cherry-pick or revert is unfinished.
+    void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
     /// Runs a change that consists of several commands, up to the first that fails.

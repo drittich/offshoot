@@ -51,4 +51,9 @@ struct Refs {
     QList<Ref> all;
     /// The configured remotes, including any that have no branches here.
     QStringList remotes;
+
+    /// The remote that a remote branch belongs to.
+    QString remoteOf(const Ref &branch) const;
+    /// The name a remote branch has on its remote, such as "main" for "origin/main".
+    QString nameOnRemote(const Ref &branch) const;
 };

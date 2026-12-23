@@ -232,27 +232,37 @@ void AppDriver::clickRef(const QString &text) const
     pressRef(text, Qt::LeftButton);
 }
 
-void AppDriver::openRefMenu(const QString &text) const
+void AppDriver::doubleClickRef(const QString &text) const
 {
-    pressRef(text, Qt::RightButton);
+    const QPoint position = pressRef(text, Qt::LeftButton);
+    QTest::mouseDClick(find<QTreeView>(QStringLiteral("refsTree"))->viewport(), Qt::LeftButton, {}, position);
 }
 
-void AppDriver::pressRef(const QString &text, Qt::MouseButton button) const
+void AppDriver::openRefMenu(const QString &text) const
+{
+    const QPoint position = pressRef(text, Qt::RightButton);
+    QWidget *viewport = find<QTreeView>(QStringLiteral("refsTree"))->viewport();
+    QContextMenuEvent event(QContextMenuEvent::Mouse, position, viewport->mapToGlobal(position));
+    QApplication::sendEvent(viewport, &event);
+}
+
+QPoint AppDriver::pressRef(const QString &text, Qt::MouseButton button) const
 {
     auto *tree = find<QTreeView>(QStringLiteral("refsTree"));
-    QVERIFY(tree);
+    if (!tree) {
+        qFatal("The left panel isn't shown");
+    }
     QModelIndex row = tree->model()->index(0, 0);
     while (row.isValid() && row.data().toString() != text) {
         row = tree->indexBelow(row);
     }
-    QVERIFY2(row.isValid(), qPrintable(QStringLiteral("The left panel doesn't show ") + text));
+    if (!row.isValid()) {
+        qFatal("The left panel doesn't show %s", qPrintable(text));
+    }
     tree->scrollTo(row);
     const QPoint position = tree->visualRect(row).center();
     QTest::mouseClick(tree->viewport(), button, {}, position);
-    if (button == Qt::RightButton) {
-        QContextMenuEvent event(QContextMenuEvent::Mouse, position, tree->viewport()->mapToGlobal(position));
-        QApplication::sendEvent(tree->viewport(), &event);
-    }
+    return position;
 }
 
 QStringList AppDriver::entries(const QString &menu, bool enabled) const

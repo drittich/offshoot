@@ -12,6 +12,7 @@ void addCommitDetails(MainWindow *window);
 void addDiff(MainWindow *window);
 void addRefs(MainWindow *window);
 void addBranchAndTagCommands(MainWindow *window);
+void addCheckout(MainWindow *window);
 void addGridFilters(MainWindow *window);
 void addGridNavigation(MainWindow *window);
 void addRemoteCommands(MainWindow *window);
