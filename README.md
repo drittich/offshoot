@@ -1,6 +1,6 @@
-# Git Client
+# Offshoot
 
-A Git client for Fedora KDE, modelled on [Git Extensions](https://gitextensions.github.io/). "Git Client" is a placeholder name.
+A Git client for Fedora KDE, modelled on [Git Extensions](https://gitextensions.github.io/).
 
 It currently opens a local repository, lists its commits with their graph and their branch and tag labels, shows what each commit changed, and shows its branches, remotes, tags and stashes in a searchable tree.
 
@@ -24,7 +24,7 @@ cmake --build build
 ## Run
 
 ```sh
-./build/bin/git-client [path]
+./build/bin/offshoot [path]
 ```
 
 `path` can be any folder inside a repository. Without it, press Ctrl+O to choose one.
@@ -36,10 +36,10 @@ sudo dnf install rpm-build dnf-plugins-core
 packaging/build-rpm.sh -bs                              # source package, which lists the build dependencies
 sudo dnf builddep build/rpm/SRPMS/*.src.rpm
 packaging/build-rpm.sh                                  # builds, runs the tests and validates the launcher entry
-sudo dnf install build/rpm/RPMS/*/git-client-[0-9]*.rpm
+sudo dnf install build/rpm/RPMS/*/offshoot-[0-9]*.rpm
 ```
 
-The package contains the last commit, not uncommitted changes. Build it on the machine it's for, or one with the same updates: it won't install where Qt is older. `sudo dnf remove git-client` uninstalls it and keeps your settings.
+The package contains the last commit, not uncommitted changes. Build it on the machine it's for, or one with the same updates: it won't install where Qt is older. `sudo dnf remove offshoot` uninstalls it and keeps your settings.
 
 ## Test
 
