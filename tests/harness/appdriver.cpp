@@ -158,8 +158,7 @@ void AppDriver::pressCommit(const QString &subject, Qt::MouseButton button, Qt::
     QVERIFY(grid);
     const qsizetype row = subjects().indexOf(subject);
     QVERIFY2(row >= 0, qPrintable(QStringLiteral("No commit has the subject ") + subject));
-    // The last column, because labels and the graph may take up the others.
-    const QModelIndex index = grid->model()->index(int(row), grid->model()->columnCount() - 1);
+    const QModelIndex index = grid->model()->index(int(row), 0);
     grid->scrollTo(index);
     const QPoint position = grid->visualRect(index).center();
     QTest::mouseClick(grid->viewport(), button, modifiers, position);

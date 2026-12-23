@@ -2,6 +2,8 @@
 
 #include "harness/environment.h"
 
+#include <utility>
+
 TestRepository Fixtures::empty()
 {
     return TestRepository();
@@ -25,6 +27,37 @@ TestRepository Fixtures::merged()
     repository.git({QStringLiteral("switch"), QStringLiteral("--quiet"), QStringLiteral("main")});
     repository.commit(QStringLiteral("Main work"));
     repository.git({QStringLiteral("merge"), QStringLiteral("--quiet"), QStringLiteral("-m"), QStringLiteral("Merge feature"), QStringLiteral("feature")});
+    return repository;
+}
+
+TestRepository Fixtures::large(int count)
+{
+    constexpr int branchCount = 5;
+    QByteArray stream;
+    int heads[branchCount] = {};
+    for (int number = 1; number <= count; ++number) {
+        const int branch = number * 7 % branchCount;
+        // A topic that was merged starts again from main.
+        const int own = heads[branch] ? heads[branch] : heads[0] ? heads[0] : number - 1;
+        const int merged = branch == 0 ? number / 5 % (branchCount - 1) + 1 : 0;
+        const int other = merged ? std::exchange(heads[merged], 0) : 0;
+        const QByteArray subject = "Change " + QByteArray::number(number);
+        stream += "commit refs/heads/" + (branch ? "topic" + QByteArray::number(branch) : QByteArray("main")) + "\nmark :" + QByteArray::number(number)
+            + "\ncommitter Test User <test@example.com> " + QByteArray::number(1700000000 + number * 60) + " +0000\ndata "
+            + QByteArray::number(subject.size()) + '\n' + subject + '\n';
+        if (own) {
+            stream += "from :" + QByteArray::number(own) + '\n';
+        }
+        if (other && other != own) {
+            stream += "merge :" + QByteArray::number(other) + '\n';
+        }
+        stream += '\n';
+        heads[branch] = number;
+    }
+
+    TestRepository repository;
+    repository.write(QStringLiteral(".git/history"), stream);
+    repository.git({QStringLiteral("-c"), QStringLiteral("alias.import=!git fast-import --quiet <.git/history"), QStringLiteral("import")});
     return repository;
 }
 

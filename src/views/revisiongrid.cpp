@@ -1,5 +1,6 @@
 #include "views/revisiongrid.h"
 
+#include "views/graphcolumn.h"
 #include "views/reflabels.h"
 #include "views/revisionmodel.h"
 
@@ -39,6 +40,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     header->resizeSection(RevisionModel::AuthorColumn, 24 * characterWidth);
     header->resizeSection(RevisionModel::DateColumn, 22 * characterWidth);
     header->resizeSection(RevisionModel::ShaColumn, 14 * characterWidth);
+    new GraphColumn(m_view);
 
     m_emptyMessage->setObjectName(QStringLiteral("emptyRepositoryMessage"));
     m_emptyMessage->setAlignment(Qt::AlignCenter);
@@ -50,6 +52,9 @@ RevisionGrid::RevisionGrid(QWidget *parent)
 
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &RevisionGrid::updateSelectedCommit);
     connect(m_view->selectionModel(), &QItemSelectionModel::currentChanged, this, &RevisionGrid::updateSelectedCommit);
+    connect(m_model, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &, int first) {
+        selectWanted(first);
+    });
 }
 
 void RevisionGrid::clear()
@@ -112,15 +117,16 @@ void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Hea
                 }
                 m_model->clear();
             }
-            const int firstNew = m_model->rowCount();
             m_model->append(commits);
             m_layout->setCurrentWidget(m_view);
-            selectWanted(firstNew);
             if (first && !m_selected.isValid()) {
                 Q_EMIT selectedCommitChanged();
             }
         },
         [this, head](const std::expected<void, GitError> &result) {
+            if (!m_rowsAreOld) {
+                m_model->finish();
+            }
             m_isLoading = false;
             m_wanted.clear();
             if (!result) {
