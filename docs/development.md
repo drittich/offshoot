@@ -206,7 +206,16 @@ Then:
 - `window->operationNotice()->operation()` says whether a merge, rebase, cherry-pick, revert or `git am` is unfinished, or files are in conflict. It is read from the repository's actual state on every refresh, so it doesn't matter who started it.
 - To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Adapt the texts in `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`, which so far speak of a merge.
 - To add a button to the notice, such as Skip, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
-- A command that Git refuses meanwhile should check for `Operation::Kind::None` in its `isAvailable`, as Merge does.
+- A command that Git refuses meanwhile should check for `Operation::Kind::None` in its `isAvailable`, as Merge does. Inside a change, use `unlessOperationUnfinished`. Both recognise operations with `identify` in `operation.cpp`.
+
+### Conflicts
+
+- An action that stops on conflicts needs nothing more: after the refresh, the notice offers `ConflictWindow` for any `Operation` with `conflicts`. The window shows what the notice read last and closes when nothing is unfinished.
+- `ConflictSide::Ours` and `Theirs` are Git's terms, which mean the opposite of what a user expects during a rebase. Never show them: `conflictSides(operation, head)` gives each side's name and role. For a new kind of operation, extend that and set the commits in `identify`.
+- Git doesn't record which stash or squash merge conflicts come from. `loadOperation` finds the stash that has the same version of a file, or else reads `SQUASH_MSG`.
+- To stage a file in conflict, call `stageResolved` from `windows/conflictwindow.h`, which warns about conflict markers.
+- Changes stay disabled while the merge tool is open, because it changes the index when it closes.
+- `tests/test_conflicts.cpp` has a merge tool stub, `setMergeTool`.
 
 ## Add a dependency
 

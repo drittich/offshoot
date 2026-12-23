@@ -6,6 +6,7 @@
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
 #include "repository/committemplate.h"
+#include "repository/conflict.h"
 #include "repository/diff.h"
 #include "repository/filehistory.h"
 #include "repository/filestamp.h"
@@ -180,6 +181,18 @@ public:
     void continueOperation(const Operation &operation, Callback<void> done) const;
     /// Returns to the state before an operation that canBeFinished(). Fails if another commit is being merged by now.
     void abortOperation(const Operation &operation, Callback<void> done) const;
+
+    /**
+     * Settles conflicts by taking one side's version of each file, in the index and on disk. That deletes a file the
+     * side doesn't have. Each has to allow it, see Conflict::canUse(). Whatever else the file on disk contained is lost. Fails if the conflicts aren't the same any more.
+     */
+    void useSide(const QList<Conflict> &conflicts, ConflictSide side, Callback<void> done) const;
+    /// Reads which merge tool is configured. Empty if none is.
+    Request loadMergeTool(Callback<QString> done) const;
+    /// Opens a file in the configured merge tool and waits until it closes. Git settles the conflict if that succeeded.
+    void runMergeTool(const Conflict &conflict, Callback<MergeToolResult> done) const;
+    /// Finds out which of these files, all in conflict, still contain conflict markers.
+    Request loadConflictMarkers(const QList<QByteArray> &paths, Callback<QList<QByteArray>> done) const;
 
     /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
     void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;

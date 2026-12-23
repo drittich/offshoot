@@ -29,6 +29,8 @@ public:
     const Operation &operation() const;
 
 Q_SIGNALS:
+    /// The state was read again, whether or not it changed. Comes after operationChanged().
+    void loaded();
     void operationChanged();
     void loadFailed(const GitError &error);
 
