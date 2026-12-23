@@ -2,7 +2,6 @@
 #include "harness/appdriver.h"
 #include "harness/environment.h"
 #include "harness/fixtures.h"
-#include "windows/mainwindow.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -675,11 +674,8 @@ void TestCompareCommits::refreshKeepsTheOrderOfTheSelection()
     QCOMPARE(app.selectedSubjects(), QStringList({u"Four"_s, u"One"_s}));
     QCOMPARE(sides(app), expected);
     QTRY_COMPARE(changedLines(app), QStringList({u"-Four"_s, u"+One"_s}));
-    // Offscreen there is no window manager to do this when a menu closes.
-    app.window()->activateWindow();
-    QVERIFY(QTest::qWaitForWindowActive(app.window()));
-    app.press(Qt::CTRL | Qt::Key_D);
-    QTRY_COMPARE(sides(app), QStringList({expected.first(), u"Working directory"_s}));
+    app.press(Qt::CTRL | Qt::Key_2);
+    QTRY_VERIFY(shownCommit(app).contains(repository.id(u"HEAD~1"_s)));
 }
 
 void TestCompareCommits::anotherRepositoryForgetsTheBase()
