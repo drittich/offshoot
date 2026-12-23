@@ -8,6 +8,7 @@
 #include "views/diffpanel.h"
 #include "views/filetree.h"
 #include "views/operationnotice.h"
+#include "views/pathtext.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
@@ -22,6 +23,7 @@
 
 #include <QAction>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QLabel>
 #include <QMenu>
@@ -193,6 +195,45 @@ void MainWindow::openRecentRepository(const QString &root)
         } else if (QFileInfo((*result)->root()).canonicalFilePath() != QFileInfo(root).canonicalFilePath()) {
             // Git found a repository further up, which isn't the one the user chose.
             offerRemoval(root, i18n("“%1” is no longer a Git repository.", root));
+        } else {
+            setRepository(*result);
+        }
+    });
+}
+
+void MainWindow::openWorktree(const Worktree &worktree)
+{
+    m_message->hide();
+    m_opening.cancel();
+    const auto fail = [this, name = pathText(worktree.path)](const QString &reason, const GitError &error = {}) {
+        const QString failure = i18n("The worktree “%1” could not be opened.", name);
+        showError(reason.isEmpty() ? failure : failure + QLatin1Char('\n') + reason, error);
+    };
+
+    const QString path = QFile::decodeName(worktree.path);
+    if (QFile::encodeName(path) != worktree.path) {
+        fail(i18n("Its path isn't valid UTF-8, which this application can't open. You can rename the folder with “git worktree move”."));
+        return;
+    }
+    if (!QFileInfo(path).isDir()) {
+        QString reason = i18n("Its folder is missing.");
+        if (worktree.isLocked) {
+            reason += QLatin1Char('\n')
+                + (worktree.lockReason.isEmpty() ? i18n("The worktree is locked, so the folder may only be unavailable, as on a drive that isn't connected.")
+                                                 : i18n("The worktree is locked with this reason: %1", worktree.lockReason));
+        }
+        fail(reason);
+        return;
+    }
+    m_opening = Repository::open(path, [this, fail, path, isMain = worktree.isMain](const std::expected<std::shared_ptr<Repository>, GitError> &result) {
+        if (!result) {
+            fail({}, result.error());
+        } else if (!isMain && QFileInfo((*result)->root()).canonicalFilePath() != QFileInfo(path).canonicalFilePath()) {
+            // Git found a repository further up.
+            fail(i18n("Its folder is no longer connected to the repository. “git worktree repair” may be able to restore it."));
+        } else if (!(*result)->hasWorkTree()) {
+            // Git lists the Git directory if it is separate from the main worktree.
+            fail(i18n("Git doesn't know its folder, only where its Git directory is. Use Open Repository to choose the folder."));
         } else {
             setRepository(*result);
         }

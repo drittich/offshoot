@@ -223,6 +223,7 @@ Then:
 - `isMissing` means that the folder is gone, also for a locked worktree, about which Git says nothing. `isPrunable` means that Git would remove the entry, although the folder may still exist.
 - If the Git directory is elsewhere, as in a submodule, Git gives that as the main worktree's path. `loadWorktrees` corrects this only while the main one is open.
 - `RefsTree` lists them. `selectedWorktree()` gives the selected one. `selectedRef()` is empty for a worktree, so commands about refs are disabled there.
+- Open one with `MainWindow::openWorktree`, not `openRepository`. It explains a folder that is missing, disconnected or can't be named in a `QString`, and never opens a repository around it instead.
 - The history starts at the HEADs of other worktrees too, unless it is limited to certain branches.
 
 ## Move around the grid

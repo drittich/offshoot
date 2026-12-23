@@ -10,6 +10,7 @@ void addFeatures(MainWindow *window)
     addExternalTools(window);
     addFileHistory(window);
     addRefs(window);
+    addOpenWorktree(window);
     addBranchAndTagCommands(window);
     addCheckout(window);
     addReset(window);
