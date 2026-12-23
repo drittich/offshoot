@@ -1,6 +1,6 @@
 # 03: Commit graph and large histories
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: ../spec.md (user stories 20, 27)
 
