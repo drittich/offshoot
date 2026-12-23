@@ -346,7 +346,7 @@ void TestCommitDetails::quickMovesNeverShowTheWrongCommit()
     for (int step = 0; step < 29; ++step) {
         app.press(Qt::Key_Down);
         if (step % 4 == 0) {
-            QTest::qWait(3); // Lets some reads get part of the way.
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents); // Lets some reads get part of the way.
         }
         QVERIFY(details(app).contains(app.selectedSubjects().first() + u'\n'));
     }

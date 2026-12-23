@@ -1,4 +1,5 @@
 #include "repository/stash.h"
+#include "repository/pathtext.h"
 
 #include <KLocalizedString>
 
@@ -21,7 +22,7 @@ QString pathLines(const QList<QByteArray> &paths)
 {
     QStringList lines;
     for (const QByteArray &path : paths) {
-        lines << QString::fromUtf8(path);
+        lines << pathText(path);
     }
     return lines.join(QLatin1Char('\n'));
 }

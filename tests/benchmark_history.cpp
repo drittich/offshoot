@@ -204,7 +204,7 @@ void BenchmarkHistory::refreshingLargeSelection()
     };
     const qsizetype expected = everyOther ? rows / 2 : rows;
     QCOMPARE(selected(), expected);
-    QTest::qWait(500); // What the selection itself sets off.
+    QCoreApplication::processEvents(); // What the selection itself sets off.
 
     const QSignalSpy replaced(grid->model(), &QAbstractItemModel::modelReset);
     qint64 longestGap = 0;

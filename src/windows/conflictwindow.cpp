@@ -1,10 +1,10 @@
 #include "windows/conflictwindow.h"
 
 #include "app/commandregistry.h"
+#include "repository/pathtext.h"
 #include "views/conflictsides.h"
 #include "views/diffpanel.h"
 #include "views/operationnotice.h"
-#include "views/pathtext.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"

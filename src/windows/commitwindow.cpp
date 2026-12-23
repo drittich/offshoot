@@ -3,12 +3,12 @@
 #include "app/commandregistry.h"
 #include "app/messagedrafts.h"
 #include "features/push.h"
+#include "repository/pathtext.h"
 #include "views/diffpanel.h"
 #include "views/filelist.h"
 #include "views/fileviewer.h"
 #include "views/fixedfont.h"
 #include "views/operationnotice.h"
-#include "views/pathtext.h"
 #include "views/refstree.h"
 #include "views/textview.h"
 #include "windows/actiondialogs.h"
@@ -220,8 +220,8 @@ void CommitWindow::restoreLayout()
         splitter->restoreState(settings.readEntry(key, QByteArray()));
     };
     restore(m_mainSplitter, "CommitMainSplitter", {textWidth(this, 41), textWidth(this, 84)});
-    restore(m_listSplitter, "CommitListSplitter", {350, 350});
-    restore(m_messageSplitter, "CommitMessageSplitter", {500, 200});
+    restore(m_listSplitter, "CommitListSplitter", {textHeight(this, 19), textHeight(this, 19)});
+    restore(m_messageSplitter, "CommitMessageSplitter", {textHeight(this, 27), textHeight(this, 11)});
 }
 
 void CommitWindow::addCommands()

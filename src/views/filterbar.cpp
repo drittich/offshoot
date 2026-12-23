@@ -1,12 +1,12 @@
 #include "views/filterbar.h"
 
+#include "repository/pathtext.h"
 #include "views/revisiongrid.h"
 
 #include <KLocalizedString>
 #include <KMessageWidget>
 
 #include <QAction>
-#include <QFile>
 #include <QLineEdit>
 #include <QLocale>
 #include <QVBoxLayout>
@@ -29,7 +29,7 @@ QString describe(const HistoryFilter &filter)
         parts << i18nc("part of a filter", "SHA starts with “%1”", filter.id);
     }
     if (!filter.path.isEmpty()) {
-        parts << i18nc("part of a filter", "path “%1”", QFile::decodeName(filter.path));
+        parts << i18nc("part of a filter", "path “%1”", pathText(filter.path));
     }
     const auto date = [](QDate date) {
         return QLocale().toString(date, QLocale::ShortFormat);

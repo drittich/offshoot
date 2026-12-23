@@ -1,7 +1,7 @@
 #include "windows/createworktreedialog.h"
 
+#include "repository/pathtext.h"
 #include "repository/refname.h"
-#include "views/pathtext.h"
 #include "windows/dialogoptions.h"
 
 #include <KLocalizedString>

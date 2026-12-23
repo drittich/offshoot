@@ -1,7 +1,7 @@
 #include "views/filecontents.h"
 
+#include "repository/pathtext.h"
 #include "views/fileviewer.h"
-#include "views/pathtext.h"
 
 #include <KLocalizedString>
 

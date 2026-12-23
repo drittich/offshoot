@@ -156,24 +156,26 @@ void Repository::stashAndCheckOut(const CheckoutTarget &target, const QString &m
 
 void Repository::discardAndCheckOut(const CheckoutTarget &target, const ConfirmedFiles &discarded, Callback<void> done) const
 {
-    unlessOperationUnfinished(done, [target, discarded, done, repository = *this] {
-        // The callback owns the request, so that nothing can stop this read halfway through the change.
-        const auto reading = std::make_shared<Request>();
-        *reading = repository.loadStatus([=](const std::expected<WorkingTreeStatus, GitError> &status) {
-            reading->cancel();
-            if (!status) {
-                done(std::unexpected(status.error()));
-                return;
-            }
-            const QList<ChangedFile> files = status->tracked();
-            if (const auto error = unconfirmedFilesError(files, repository.stampFiles(files), discarded)) {
-                done(std::unexpected(*error));
-                return;
-            }
-            GitArguments arguments = switchArguments(target);
-            // Git still refuses if this would overwrite an untracked file.
-            arguments.insert(1, "--discard-changes");
-            repository.change(arguments, done);
-        });
+    const auto check = [target, discarded, done, repository = *this](const std::expected<WorkingTreeStatus, GitError> &status) {
+        if (!status) {
+            done(std::unexpected(status.error()));
+            return;
+        }
+        const QList<ChangedFile> files = status->tracked();
+        if (const auto error = unconfirmedFilesError(files, repository.stampFiles(files), discarded)) {
+            done(std::unexpected(*error));
+            return;
+        }
+        GitArguments arguments = switchArguments(target);
+        // Git still refuses if this would overwrite an untracked file.
+        arguments.insert(1, "--discard-changes");
+        repository.change(arguments, done);
+    };
+    unlessOperationUnfinished(done, [check, repository = *this] {
+        readWithinChange<WorkingTreeStatus>(
+            [repository](const Callback<WorkingTreeStatus> &finished) {
+                return repository.loadStatus(finished);
+            },
+            check);
     });
 }

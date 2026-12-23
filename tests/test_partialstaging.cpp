@@ -1,8 +1,10 @@
 #include "partialstaging.h"
 
 #include "app/application.h"
+#include "app/commandregistry.h"
 #include "harness/environment.h"
 #include "harness/fixtures.h"
+#include "windows/mainwindow.h"
 
 class TestPartialStaging : public QObject
 {
@@ -591,7 +593,7 @@ void TestPartialStaging::discardNamesWhatIsLost()
         }
         app.press(key);
         returnToCommitWindow(app);
-        QTest::qWait(50); // Nothing should happen.
+        QVERIFY(app.window()->commands()->areChangesAllowed()); // Nothing has started.
         QCOMPARE(onDisk(repository, u"file"_s), "new one\nnew two\n");
     }
 }
@@ -663,7 +665,7 @@ void TestPartialStaging::discardingFilesNeedsConsent()
         QTRY_VERIFY(app.shows(u"confirmation"_s));
         app.press(key);
         returnToCommitWindow(app);
-        QTest::qWait(50); // Nothing should happen.
+        QVERIFY(app.window()->commands()->areChangesAllowed()); // Nothing has started.
         QCOMPARE(status(repository), before);
         QCOMPARE(onDisk(repository, u"new"_s), "new\n");
     }

@@ -1,4 +1,4 @@
-#include "views/pathtext.h"
+#include "repository/pathtext.h"
 
 #include <QStringDecoder>
 

@@ -1,7 +1,7 @@
 #include "views/blameview.h"
 
+#include "repository/pathtext.h"
 #include "views/fileviewer.h"
-#include "views/pathtext.h"
 #include "views/textview.h"
 
 #include <KLocalizedString>

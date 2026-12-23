@@ -1,3 +1,4 @@
+#include "repository/pathtext.h"
 #include "repository/repository.h"
 
 #include <KLocalizedString>
@@ -80,7 +81,7 @@ std::optional<QByteArray> findObstacle(const QByteArray &root, const QByteArray 
 std::expected<void, GitError> deleteFile(const QByteArray &root, QByteArray path)
 {
     if (::unlink(pathIn(root, path).constData()) != 0 && errno != ENOENT) {
-        return std::unexpected(problem(i18n("%1 could not be deleted: %2", QString::fromUtf8(path), QString::fromLocal8Bit(std::strerror(errno)))));
+        return std::unexpected(problem(i18n("%1 could not be deleted: %2", pathText(path), QString::fromLocal8Bit(std::strerror(errno)))));
     }
     for (qsizetype slash = path.lastIndexOf('/'); slash > 0; slash = path.lastIndexOf('/')) {
         path.truncate(slash);
@@ -130,7 +131,7 @@ void Repository::discard(const QList<ChangedFile> &files, const FileStamps &stam
                 };
                 if (!canDiscard(file) || !status->unstaged.contains(file) || !isSame(file.path) || !isSame(file.oldPath)) {
                     done(std::unexpected(problem(i18n("%1 has changed since it was shown, so nothing was done. The changes are being read again.",
-                                                      QString::fromUtf8(file.path)))));
+                                                      pathText(file.path)))));
                     return;
                 }
             }
@@ -163,8 +164,8 @@ void Repository::discardUnchecked(const QList<ChangedFile> &files, Callback<void
         }
         if (const std::optional<QByteArray> obstacle = findObstacle(root, path)) {
             done(std::unexpected(problem(i18n("%1 can't be restored, because %2 is in its place. Move that away or discard it first.",
-                                              QString::fromUtf8(path),
-                                              QString::fromUtf8(*obstacle)))));
+                                              pathText(path),
+                                              pathText(*obstacle)))));
             return;
         }
         restored += path + '\0';

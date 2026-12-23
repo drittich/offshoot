@@ -13,7 +13,7 @@
 namespace
 {
 constexpr int rootRole = Qt::UserRole;
-constexpr int columnWidth = 640;
+constexpr int columnCharacters = 90;
 }
 
 StartView::StartView(QWidget *parent)
@@ -39,7 +39,7 @@ StartView::StartView(QWidget *parent)
     m_hint->setWordWrap(true);
 
     auto *column = new QWidget;
-    column->setMaximumWidth(columnWidth);
+    column->setMaximumWidth(columnCharacters * column->fontMetrics().averageCharWidth());
     auto *columnLayout = new QVBoxLayout(column);
     columnLayout->addWidget(m_heading);
     columnLayout->addWidget(m_list, 1);

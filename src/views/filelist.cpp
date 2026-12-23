@@ -1,6 +1,6 @@
 #include "views/filelist.h"
 
-#include "views/pathtext.h"
+#include "repository/pathtext.h"
 
 #include <KLocalizedString>
 

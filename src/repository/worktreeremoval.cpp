@@ -1,4 +1,5 @@
 #include "repository/worktreeremoval.h"
+#include "repository/pathtext.h"
 #include "repository/repository.h"
 
 #include <KLocalizedString>
@@ -64,7 +65,7 @@ private:
     void fail(const QByteArray &path)
     {
         if (m_error.isEmpty()) {
-            m_error = i18n("%1 could not be read: %2", QString::fromUtf8(path), QString::fromLocal8Bit(std::strerror(errno)));
+            m_error = i18n("%1 could not be read: %2", pathText(path), QString::fromLocal8Bit(std::strerror(errno)));
         }
     }
 
@@ -191,7 +192,7 @@ void removeEntries(const GitRunner &git, const QList<Worktree> &missing, const R
         if (result.ok()) {
             removeEntries(git, missing.sliced(1), done);
         } else if (exists(path)) {
-            done(std::unexpected(problem(i18n("The folder %1 exists again, so it was kept.", QString::fromUtf8(path)))));
+            done(std::unexpected(problem(i18n("The folder %1 exists again, so it was kept.", pathText(path)))));
         } else {
             done(std::unexpected(result.error));
         }

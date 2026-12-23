@@ -1,7 +1,7 @@
 #include "views/filematches.h"
 
+#include "repository/pathtext.h"
 #include "views/filetreemodel.h"
-#include "views/pathtext.h"
 
 #include <algorithm>
 

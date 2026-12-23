@@ -1,12 +1,12 @@
 #include "windows/filehistorywindow.h"
 
 #include "app/commandregistry.h"
+#include "repository/pathtext.h"
 #include "views/blameview.h"
 #include "views/commitview.h"
 #include "views/diffpanel.h"
 #include "views/filecontents.h"
 #include "views/fileviewer.h"
-#include "views/pathtext.h"
 #include "views/revisiongrid.h"
 #include "views/textview.h"
 #include "windows/blamecommands.h"
@@ -125,7 +125,7 @@ QWidget *FileHistoryWindow::createContents()
     m_splitter->addWidget(m_grid);
     m_splitter->addWidget(m_tabs);
     m_splitter->setStretchFactor(1, 1);
-    m_splitter->setSizes({250, 450});
+    m_splitter->setSizes({textHeight(this, 13), textHeight(this, 24)});
     m_splitter->restoreState(KSharedConfig::openConfig()->group(QStringLiteral("Layout")).readEntry("FileHistorySplitter", QByteArray()));
     return m_splitter;
 }

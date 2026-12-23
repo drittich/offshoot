@@ -56,6 +56,11 @@ int textWidth(const QWidget *widget, int characters)
     return characters * widget->fontMetrics().averageCharWidth();
 }
 
+int textHeight(const QWidget *widget, int lines)
+{
+    return lines * widget->fontMetrics().lineSpacing();
+}
+
 void keepContentsVisible(QDialog *dialog)
 {
     new ContentsKeeper(dialog);

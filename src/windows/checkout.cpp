@@ -1,6 +1,6 @@
 #include "windows/checkout.h"
 
-#include "views/pathtext.h"
+#include "repository/pathtext.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/checkoutdialogs.h"

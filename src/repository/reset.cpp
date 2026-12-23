@@ -2,8 +2,6 @@
 #include "repository/confirmedfiles.h"
 #include "repository/repository.h"
 
-#include <KLocalizedString>
-
 #include <QSet>
 
 #include <algorithm>
@@ -54,21 +52,6 @@ bool isInTheWay(const QByteArray &untracked, const MissingPaths &missing)
         }
     }
     return false;
-}
-
-/// Runs a read as one step of a change. Unlike in the UI, nothing can stop it halfway.
-template<typename T>
-void readForChange(const std::function<Request(Repository::Callback<T>)> &read, const Repository::Callback<void> &done, const std::function<void(const T &)> &then)
-{
-    const auto reading = std::make_shared<Request>();
-    *reading = read([=](const std::expected<T, GitError> &result) {
-        reading->cancel(); // It owns this callback, which owns it.
-        if (result) {
-            then(*result);
-        } else {
-            done(std::unexpected(result.error()));
-        }
-    });
 }
 }
 
@@ -121,24 +104,32 @@ void Repository::reset(ResetMode mode, const QString &commit, const Head &head, 
         // With submodule.recurse set, a hard reset would discard changes inside submodules as well.
         repository.change({"reset", option, "--no-recurse-submodules", commit.toLatin1(), "--"}, done);
     };
-    const auto checkFiles = [commit, discarded, done, moveHead, repository = *this] {
-        readForChange<WorkingTreeStatus>(
-            [=](const auto &read) {
-                return repository.loadStatus(read);
+    const auto check = [discarded, done, moveHead, repository = *this](const QList<ChangedFile> &files) {
+        if (const auto error = unconfirmedFilesError(files, repository.stampFiles(files), discarded)) {
+            done(std::unexpected(*error));
+        } else {
+            moveHead();
+        }
+    };
+    const auto checkFiles = [commit, done, check, repository = *this] {
+        readWithinChange<WorkingTreeStatus>(
+            [repository](const Callback<WorkingTreeStatus> &finished) {
+                return repository.loadStatus(finished);
             },
-            done,
-            [=](const WorkingTreeStatus &status) {
-                readForChange<QList<ChangedFile>>(
-                    [=](const auto &read) {
-                        return repository.loadUntrackedInTheWay(commit, read);
+            [commit, done, check, repository](const std::expected<WorkingTreeStatus, GitError> &status) {
+                if (!status) {
+                    done(std::unexpected(status.error()));
+                    return;
+                }
+                readWithinChange<QList<ChangedFile>>(
+                    [commit, repository](const Callback<QList<ChangedFile>> &finished) {
+                        return repository.loadUntrackedInTheWay(commit, finished);
                     },
-                    done,
-                    [=](const QList<ChangedFile> &inTheWay) {
-                        const QList<ChangedFile> files = discardedByReset(status) + inTheWay;
-                        if (const auto error = unconfirmedFilesError(files, repository.stampFiles(files), discarded)) {
-                            done(std::unexpected(*error));
+                    [done, check, files = discardedByReset(*status)](const std::expected<QList<ChangedFile>, GitError> &inTheWay) {
+                        if (inTheWay) {
+                            check(files + *inTheWay);
                         } else {
-                            moveHead();
+                            done(std::unexpected(inTheWay.error()));
                         }
                     });
             });

@@ -1,9 +1,9 @@
 #include "views/fileviewer.h"
 
+#include "repository/pathtext.h"
 #include "views/findbar.h"
 #include "views/gotolinebar.h"
 #include "views/imageview.h"
-#include "views/pathtext.h"
 #include "views/textview.h"
 
 #include <KLocalizedString>

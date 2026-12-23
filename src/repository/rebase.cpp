@@ -1,8 +1,6 @@
 #include "repository/rebase.h"
 #include "repository/repository.h"
 
-#include <KLocalizedString>
-
 #include <QDir>
 #include <QFile>
 

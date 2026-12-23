@@ -1,6 +1,6 @@
 #include "views/filetreemodel.h"
 
-#include "views/pathtext.h"
+#include "repository/pathtext.h"
 
 #include <KLocalizedString>
 

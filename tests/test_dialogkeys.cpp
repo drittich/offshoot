@@ -300,7 +300,7 @@ void TestDialogKeys::largeTextFits()
     QApplication::setFont(large);
     QWidget *window = openDialog();
     QVERIFY(window);
-    QTest::qWait(50); // For the final layout.
+    QCoreApplication::sendPostedEvents(); // Those for the final layout, and those that they post.
 
     QStringList problems;
     const QList<QWidget *> widgets = window->findChildren<QWidget *>();

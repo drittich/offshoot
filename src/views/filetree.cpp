@@ -1,10 +1,10 @@
 #include "views/filetree.h"
 
+#include "repository/pathtext.h"
 #include "views/filecontents.h"
 #include "views/filematches.h"
 #include "views/filetreemodel.h"
 #include "views/fileviewer.h"
-#include "views/pathtext.h"
 #include "views/textview.h"
 
 #include <KLocalizedString>

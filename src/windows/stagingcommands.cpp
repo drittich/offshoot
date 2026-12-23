@@ -1,10 +1,10 @@
 #include "windows/stagingcommands.h"
 
 #include "app/commandregistry.h"
+#include "repository/pathtext.h"
 #include "views/diffpanel.h"
 #include "views/filelist.h"
 #include "views/fileviewer.h"
-#include "views/pathtext.h"
 #include "views/textview.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"

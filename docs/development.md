@@ -4,10 +4,10 @@
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `src/git/` | `GitRunner` runs git processes. `Request` is the handle to a running read. | Qt only |
-| `src/repository/` | `Repository`, the UI's only way to Git, and plain structs such as `Commit`. Command lines and parsing stay here. | `git/` |
+| `src/git/` | `GitRunner` runs git processes. `Request` is the handle to a running read. | Qt, KF6 I18n for messages |
+| `src/repository/` | `Repository`, the UI's only way to Git, and plain structs such as `Commit`. Command lines and parsing stay here, and `pathText`. | `git/` |
 | `src/graph/` | `GraphLayout` arranges commits into the lanes and lines of the commit graph. | Qt Core only |
-| `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/` |
+| `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/`, and `Request` and `GitError` from `git/` |
 | `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. `ActionRunner` runs changes; the dialogs are here too. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
 | `src/app/` | Startup, `CommandRegistry`, `RecentRepositories`, `MessageDrafts` and `ShortcutSettings` (stored settings), `windowcommands.cpp` (the commands of the other windows) and the generated `appinfo.h`. | |
@@ -55,6 +55,11 @@ The user can change every shortcut in Tools > Settings (Ctrl+,), also those of c
 3. Return `std::unexpected(result.error)` on failure, so the UI can show the command and its output.
 
 - Use plumbing or `-z` formats, and options that override the user's configuration. Put `--` before paths.
+- Don't parse text meant for people, except where Git says something in no other way. `GitRunner` fixes the locale, so the text is always English, and a text that isn't recognised must leave the user no worse off than if the app hadn't looked. The exceptions:
+  - `drop` in `stash.cpp` reads which commit `git stash drop` dropped. Git drops by number only, and a look before or after wouldn't tell what another program did at the same moment.
+  - `reportsMarker` in `conflict.cpp` recognises "leftover conflict marker" in the output of `git diff --check`, which has no format for programs. Searching the files for markers would ignore the length that the user's attributes set for them.
+  - `findLockFile` in `gitrunner.cpp` finds the lock file that an error message blames. Git reports it only there.
+  - `rejectionOf` in `push.cpp` reads why a ref was rejected. `git push --porcelain` has the reason only as text in its last field.
 - Arguments are `QByteArray`. Keep file paths as the bytes git printed; converting them to `QString` and back can corrupt them.
 - Capture `m_git` by value and the request as a `std::weak_ptr`, never `this`. A read may outlive the `Repository`.
 - For several commands in a row, call `run` again from `finished` with the same request (see `loadHead`).
@@ -154,7 +159,7 @@ Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never 
 
 ## Window layout
 
-- Give sizes in characters and lines, with `resizeToText` and `textWidth` from `windows/windowsizes.h`, so that they follow the font.
+- Give sizes in characters and lines, with `resizeToText`, `textWidth` and `textHeight` from `windows/windowsizes.h`, so that they follow the font.
 - Use `useFixedFont` for output and code. It follows a change of the system's font.
 - `TextColors` moves syntax colours towards the text colour where they would be hard to read on an added or removed line.
 

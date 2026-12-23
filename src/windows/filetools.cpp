@@ -1,9 +1,9 @@
 #include "windows/filetools.h"
 
 #include "app/commandregistry.h"
+#include "repository/pathtext.h"
 #include "views/diffpanel.h"
 #include "views/fileviewer.h"
-#include "views/pathtext.h"
 
 #include <KLocalizedString>
 

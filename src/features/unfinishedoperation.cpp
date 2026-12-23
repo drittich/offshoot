@@ -2,8 +2,8 @@
 
 #include "app/commandregistry.h"
 #include "features/rebase.h"
+#include "repository/pathtext.h"
 #include "views/operationnotice.h"
-#include "views/pathtext.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/conflictwindow.h"

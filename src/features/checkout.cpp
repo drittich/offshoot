@@ -1,7 +1,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
-#include "views/pathtext.h"
+#include "repository/pathtext.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "windows/actiondialogs.h"

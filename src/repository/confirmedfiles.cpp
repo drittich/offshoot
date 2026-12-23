@@ -1,4 +1,5 @@
 #include "repository/confirmedfiles.h"
+#include "repository/pathtext.h"
 
 #include <KLocalizedString>
 
@@ -17,7 +18,7 @@ std::optional<GitError> unconfirmedFilesError(const QList<ChangedFile> &files, c
         // An untracked file has nothing in the index, but its path can also have been confirmed as a staged deletion.
         const bool isSame = known != confirmed.files.end() && (file.status == ChangedFile::Status::Untracked || file == *known);
         if (!isSame || !isSameOnDisk(file.path) || !isSameOnDisk(file.oldPath)) {
-            unconfirmed << QString::fromUtf8(file.path);
+            unconfirmed << pathText(file.path);
         }
     }
     if (unconfirmed.isEmpty()) {

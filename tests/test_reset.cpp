@@ -378,15 +378,19 @@ void TestReset::leavesSubmoduleContentsAlone()
 void TestReset::changesMadeSinceConfirmationAreNotLost_data()
 {
     QTest::addColumn<QString>("file");
-    QTest::newRow("tracked") << u"kept.txt"_s;
-    QTest::newRow("untracked, in the way") << u"gone.txt"_s;
+    QTest::addColumn<QString>("shown");
+    QTest::newRow("tracked") << u"kept.txt"_s << u"kept.txt"_s;
+    QTest::newRow("untracked, in the way") << u"gone.txt"_s << u"gone.txt"_s;
+    QTest::newRow("unusual name") << u"two\nlines"_s << u"two\\nlines"_s;
 }
 
 void TestReset::changesMadeSinceConfirmationAreNotLost()
 {
     QFETCH(const QString, file);
+    QFETCH(const QString, shown);
     TestRepository repository = threeCommits();
     repository.write(u"gone.txt"_s, "theirs\n");
+    repository.write(u"two\nlines"_s, "theirs\n");
     repository.commit(u"Has file"_s);
     repository.git({u"rm"_s, u"--quiet"_s, u"gone.txt"_s});
     repository.commit(u"Removes file"_s);
@@ -400,7 +404,7 @@ void TestReset::changesMadeSinceConfirmationAreNotLost()
     repository.write(file, "written meanwhile\n");
     confirm(app);
 
-    QTRY_VERIFY2(failure(app).contains(file), qPrintable(failure(app)));
+    QTRY_VERIFY2(failure(app).contains(shown), qPrintable(failure(app)));
     QCOMPARE(repository.id(u"main"_s), main);
     QCOMPARE(content(repository, file), "written meanwhile\n");
     QCOMPARE(content(repository, u"shared.txt"_s), "mine\n");

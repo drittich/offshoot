@@ -1,6 +1,6 @@
 #include "windows/rebasedialog.h"
 
-#include "views/pathtext.h"
+#include "repository/pathtext.h"
 #include "windows/dialogoptions.h"
 
 #include <KLocalizedString>

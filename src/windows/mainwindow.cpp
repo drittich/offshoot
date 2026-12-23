@@ -4,11 +4,11 @@
 #include "app/commandregistry.h"
 #include "app/recentrepositories.h"
 #include "features/features.h"
+#include "repository/pathtext.h"
 #include "views/commitview.h"
 #include "views/diffpanel.h"
 #include "views/filetree.h"
 #include "views/operationnotice.h"
-#include "views/pathtext.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
@@ -156,7 +156,7 @@ void restoreSizes(QSplitter *splitter, const char *key, const QList<int> &defaul
 void MainWindow::restoreLayout()
 {
     restoreSizes(m_mainSplitter, "MainSplitter", {textWidth(this, 31), textWidth(this, 107)});
-    restoreSizes(m_detailSplitter, "DetailSplitter", {340, 300});
+    restoreSizes(m_detailSplitter, "DetailSplitter", {textHeight(this, 19), textHeight(this, 17)});
     m_refsTree->setVisible(layoutSettings().readEntry("ShowLeftPanel", true));
 }
 
