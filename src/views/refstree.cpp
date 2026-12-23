@@ -229,15 +229,6 @@ RefsTree::RefsTree(QWidget *parent)
     connect(m_tree, &QTreeWidget::itemClicked, this, &RefsTree::choose);
     connect(m_search, &QLineEdit::textChanged, this, &RefsTree::search);
 
-    auto *find = new QAction(this);
-    find->setShortcut(Qt::Key_F3);
-    find->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-    connect(find, &QAction::triggered, this, [this] {
-        m_search->setFocus(Qt::ShortcutFocusReason);
-        m_search->selectAll();
-    });
-    addAction(find);
-
     auto *leave = new QAction(m_search);
     leave->setShortcut(Qt::Key_Escape);
     leave->setShortcutContext(Qt::WidgetShortcut);
@@ -246,6 +237,12 @@ RefsTree::RefsTree(QWidget *parent)
         m_tree->setFocus(Qt::ShortcutFocusReason);
     });
     m_search->addAction(leave);
+}
+
+void RefsTree::startSearch()
+{
+    m_search->setFocus(Qt::ShortcutFocusReason);
+    m_search->selectAll();
 }
 
 void RefsTree::clear()

@@ -1,5 +1,6 @@
 #include "features/features.h"
 
+#include "app/commandregistry.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
@@ -19,5 +20,15 @@ void addRefs(MainWindow *window)
     QObject::connect(tree, &RefsTree::commitChosen, grid, &RevisionGrid::selectCommit);
     QObject::connect(tree, &RefsTree::loadFailed, window, [window](const GitError &error) {
         window->showError(i18n("The branches and tags could not be read."), error);
+    });
+
+    window->commands()->add({
+        .id = QStringLiteral("refs.search"),
+        .text = i18nc("@action", "Search Branches and Tags"),
+        .icon = QStringLiteral("edit-find"),
+        .shortcuts = {Qt::Key_F3},
+        .panel = tree,
+        .run = [tree] { tree->startSearch(); },
+        .isAvailable = {},
     });
 }

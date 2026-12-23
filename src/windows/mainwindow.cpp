@@ -4,18 +4,24 @@
 #include "app/commandregistry.h"
 #include "app/recentrepositories.h"
 #include "features/features.h"
+#include "views/commitview.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
 
+#include <KConfigGroup>
 #include <KLocalizedString>
 #include <KMessageWidget>
+#include <KSharedConfig>
 
 #include <QAction>
 #include <QDir>
 #include <QFileInfo>
+#include <QLabel>
+#include <QMenu>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -26,8 +32,13 @@ MainWindow::MainWindow(QWidget *parent)
     , m_startPage(new StartView)
     , m_grid(new RevisionGrid)
     , m_refsTree(new RefsTree)
-    , m_repositoryPage(new QSplitter)
+    , m_commitView(new CommitView)
+    , m_detailTabs(new QTabWidget)
+    , m_mainSplitter(new QSplitter(Qt::Horizontal))
+    , m_detailSplitter(new QSplitter(Qt::Vertical))
 {
+    // launchMainWindow's caller owns the window, so closing must not delete it as well.
+    setAttribute(Qt::WA_DeleteOnClose, false);
     setObjectName(QStringLiteral("mainWindow"));
 
     m_message->setObjectName(QStringLiteral("messageBanner"));
@@ -40,11 +51,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_startPage->setRepositories(RecentRepositories::list());
 
     m_pages->addWidget(m_startPage);
-    m_repositoryPage->addWidget(m_refsTree);
-    m_repositoryPage->addWidget(m_grid);
-    m_repositoryPage->setStretchFactor(1, 1);
-    m_repositoryPage->setSizes({250, 850});
-    m_pages->addWidget(m_repositoryPage);
+    m_pages->addWidget(createPanels());
 
     auto *central = new QWidget;
     auto *layout = new QVBoxLayout(central);
@@ -59,9 +66,73 @@ MainWindow::MainWindow(QWidget *parent)
         showError(i18n("The history could not be read."), error);
     });
 
+    resize(1100, 700);
+    restoreLayout();
+    connect(m_grid, &RevisionGrid::selectedCommitChanged, m_commands, &CommandRegistry::updateAvailability);
+    connect(m_grid, &RevisionGrid::contextMenuRequested, this, [this](const QPoint &position) {
+        m_commands->menu(MenuId::Commit)->popup(position);
+    });
+
     addFeatures(this);
     updateTitle();
-    resize(1100, 700);
+    setAutoSaveSettings(QStringLiteral("MainWindow"));
+}
+
+MainWindow::~MainWindow()
+{
+    saveLayout();
+}
+
+QWidget *MainWindow::createPanels()
+{
+    m_refsTree->setObjectName(QStringLiteral("leftPanel"));
+
+    m_detailTabs->setObjectName(QStringLiteral("detailTabs"));
+    m_detailTabs->setDocumentMode(true);
+    m_detailTabs->addTab(m_commitView, QIcon::fromTheme(QStringLiteral("vcs-commit")), i18nc("@title:tab", "Commit"));
+
+    m_detailSplitter->setObjectName(QStringLiteral("detailSplitter"));
+    m_detailSplitter->setChildrenCollapsible(false);
+    m_detailSplitter->addWidget(m_grid);
+    m_detailSplitter->addWidget(m_detailTabs);
+    m_detailSplitter->setStretchFactor(0, 1);
+    m_detailSplitter->setStretchFactor(1, 1);
+
+    m_mainSplitter->setObjectName(QStringLiteral("mainSplitter"));
+    m_mainSplitter->setChildrenCollapsible(false);
+    m_mainSplitter->addWidget(m_refsTree);
+    m_mainSplitter->addWidget(m_detailSplitter);
+    m_mainSplitter->setStretchFactor(1, 1);
+    return m_mainSplitter;
+}
+
+namespace
+{
+KConfigGroup layoutSettings()
+{
+    return KSharedConfig::openConfig()->group(QStringLiteral("Layout"));
+}
+
+void restoreSizes(QSplitter *splitter, const char *key, const QList<int> &defaults)
+{
+    splitter->setSizes(defaults);
+    splitter->restoreState(layoutSettings().readEntry(key, QByteArray()));
+}
+}
+
+void MainWindow::restoreLayout()
+{
+    restoreSizes(m_mainSplitter, "MainSplitter", {250, 850});
+    restoreSizes(m_detailSplitter, "DetailSplitter", {340, 300});
+    m_refsTree->setVisible(layoutSettings().readEntry("ShowLeftPanel", true));
+}
+
+void MainWindow::saveLayout() const
+{
+    KConfigGroup settings = layoutSettings();
+    settings.writeEntry("MainSplitter", m_mainSplitter->saveState());
+    settings.writeEntry("DetailSplitter", m_detailSplitter->saveState());
+    settings.writeEntry("ShowLeftPanel", isLeftPanelShown());
 }
 
 void MainWindow::openRepository(const QString &path)
@@ -120,7 +191,7 @@ void MainWindow::setRepository(const std::shared_ptr<Repository> &repository)
     RecentRepositories::add(repository->root());
     m_head = {};
     m_grid->clear();
-    m_pages->setCurrentWidget(m_repositoryPage);
+    m_pages->setCurrentWidget(m_mainSplitter);
     m_grid->setFocus();
     updateTitle();
     m_commands->updateAvailability();
@@ -182,6 +253,39 @@ CommandRegistry *MainWindow::commands() const
 RevisionGrid *MainWindow::revisionGrid() const
 {
     return m_grid;
+}
+
+CommitView *MainWindow::commitView() const
+{
+    return m_commitView;
+}
+
+bool MainWindow::isLeftPanelShown() const
+{
+    return !m_refsTree->isHidden();
+}
+
+void MainWindow::setLeftPanelShown(bool shown)
+{
+    if (shown == isLeftPanelShown()) {
+        return;
+    }
+    if (!shown && m_refsTree->isAncestorOf(focusWidget())) {
+        m_grid->setFocus();
+    }
+    m_refsTree->setVisible(shown);
+    Q_EMIT leftPanelShownChanged(shown);
+}
+
+QTabWidget *MainWindow::detailTabs() const
+{
+    return m_detailTabs;
+}
+
+void MainWindow::showDetailTab(QWidget *tab)
+{
+    m_detailTabs->setCurrentWidget(tab);
+    tab->setFocus(Qt::ShortcutFocusReason);
 }
 
 RefsTree *MainWindow::refsTree() const

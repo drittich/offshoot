@@ -52,8 +52,15 @@ public:
     QStringList gridColumn(const QString &heading) const;
     /// The Message column.
     QStringList subjects() const;
+    /// The Message column of the selected rows, top to bottom.
+    QStringList selectedSubjects() const;
+    /// Clicks the row with this subject, for example with Ctrl held down.
+    void clickCommit(const QString &subject, Qt::KeyboardModifiers modifiers = {}) const;
+    /// Right-clicks the row with this subject. The menu that opens is called "commitMenu".
+    void openCommitMenu(const QString &subject) const;
 
 private:
+    void pressCommit(const QString &subject, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) const;
     QWidget *findWidget(const QString &objectName) const;
 
     std::unique_ptr<MainWindow> m_window;

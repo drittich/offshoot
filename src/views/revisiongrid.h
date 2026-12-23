@@ -3,9 +3,11 @@
 #include "git/request.h"
 #include "repository/repository.h"
 
+#include <QPersistentModelIndex>
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 class QLabel;
 class QTreeView;
@@ -35,6 +37,11 @@ public:
     /// load. The selected commit stays selected if it is still shown.
     void setFilter(const HistoryFilter &filter);
 
+    /// The selected commit; of several, the one selected last.
+    std::optional<Commit> selectedCommit() const;
+    /// The loaded commits that have this one as a parent.
+    QList<Commit> childrenOf(const QString &id) const;
+
     /// Shows these refs as labels on their commits.
     void setRefs(const Refs &refs);
 
@@ -51,8 +58,16 @@ Q_SIGNALS:
     void loadFailed(const GitError &error);
     void filterChanged();
     void missingCommitChanged();
+    /// selectedCommit() is another commit, or the same one after a refresh.
+    void selectedCommitChanged();
+    /// The user asked for the menu of the selected commits.
+    void contextMenuRequested(const QPoint &globalPosition);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
+    void updateSelectedCommit();
     void startLoading();
     void showRows(const QList<Commit> &commits);
     void showRefs();
@@ -83,4 +98,5 @@ private:
     /// parent would take up a lane.
     QList<Commit> m_found;
     Request m_history;
+    QPersistentModelIndex m_selected;
 };

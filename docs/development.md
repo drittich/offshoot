@@ -23,7 +23,21 @@
 - `id` is `<area>.<verb>`. It is the key for stored shortcuts, so don't change it later.
 - `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
-- Shortcuts apply to the whole window. Panel-scoped shortcuts aren't supported yet. Giving a panel's action a key that the window also uses is not enough: Qt treats the key as ambiguous and runs neither.
+- `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`.
+
+### Shortcuts
+
+A command's shortcuts apply to the whole window, unless you set `panel` to a widget. Then they work only while the focus is in that widget:
+
+```cpp
+commands->add({.id = u"viewer.toggleSyntax"_s, .text = …, .shortcuts = {Qt::Key_X}, .panel = viewer, .run = …});
+```
+
+- A panel's key wins over the same key on the window, and an inner panel's over an outer one's.
+- A disabled panel command still owns its key: nothing happens, rather than the window's command running. If a key does two things in one panel, register one command that decides.
+- Text fields come first. While one is being edited, letters are typed and keys such as Delete edit, even if a panel uses them. Other panel keys, such as F3, work from its text fields. Read-only text isn't a text field.
+- Don't add a `QShortcut`, or a `QAction` with its own shortcut, for a key that the window uses too: Qt treats it as ambiguous and runs neither.
+- The priority applies to single key presses. Shortcuts of several keys in a row work in a panel, but must not clash with the window's.
 
 ## Add a repository read
 
@@ -40,6 +54,14 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 
 `GitRunner` is set up for reads only: optional locks are off, and dropping the `Request` stops git. Actions that change the repository need their own path, which ticket 16 adds.
 
+## Window layout
+
+`MainWindow` has `RefsTree` on the left (object name `leftPanel`), the revision grid at the top right and the `detailTabs()` below it. Sizes and the left panel's visibility are saved in the `Layout` settings group.
+
+- To add a tab, call `window->detailTabs()->addTab(...)` from your feature function. Its focus command calls `window->showDetailTab(widget)`; `layoutcommands.cpp` has the others.
+- To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
+- After loading, the grid selects the commit selected before, or else HEAD.
+
 ## Add a panel
 
 1. Write a widget in `src/views/`. Give each control a user would look for an `objectName`, and an accessible name where it has no visible label.
@@ -53,6 +75,15 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
+
+## Filter the grid
+
+- `HistoryFilter` says which part of the history a `RevisionGrid` shows. To change one condition, copy `grid->filter()`, change it and pass it to `grid->setFilter()`, which reads the history again.
+- `path` takes the bytes Git printed and matches them literally. It doesn't follow renames.
+- Clearing the grid, which happens when another repository opens, also drops the filter.
+- `selectCommit(id)` handles a commit the filter leaves out: it becomes `missingCommit()`, `FilterBar` explains it, and clearing the filter selects it.
+- `childrenOf(id)` finds only children that are shown, so a filter can shorten the list.
+- `RevisionGrid::addBar()` puts a widget above the commits. Use `.panel = grid` for grid commands; they then work in its bars too.
 
 ## Add a test
 
@@ -82,7 +113,7 @@ Tests go through the main window, and check only what a user sees or what `git` 
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)` and `subjects()`. `find` sees only visible widgets, in any window.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `clickCommit(subject, modifiers)` and `openCommitMenu(subject)`. `find` sees only visible widgets, in any window.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.

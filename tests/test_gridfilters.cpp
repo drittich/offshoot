@@ -60,7 +60,7 @@ QString labels(const AppDriver &app, const QString &subject)
         return u"no such commit"_s;
     }
     const QString text = grid->model()->index(row, 0).data(Qt::AccessibleTextRole).toString();
-    return text.chopped(subject.size()).trimmed();
+    return text.endsWith(subject) ? text.chopped(subject.size()).trimmed() : text;
 }
 
 /// main and feature/one from a base, a remote branch origin/feature/two, and a tag that no branch leads to.
@@ -139,24 +139,17 @@ TestRepository varied()
     return repository;
 }
 
-QStringList selectedSubjects(const AppDriver &app)
-{
-    QStringList subjects;
-    const auto rows = app.find<QAbstractItemView>(u"revisionGrid"_s)->selectionModel()->selectedRows();
-    for (const QModelIndex &row : rows) {
-        subjects << row.data().toString();
-    }
-    return subjects;
-}
-
 /// Clicks a ref in the left panel.
 void chooseRef(const AppDriver &app, const QString &name)
 {
     auto *tree = app.find<QTreeView>(u"refsTree"_s);
     QVERIFY(tree);
+    const auto find = [tree, name] {
+        return tree->model()->match(tree->model()->index(0, 0), Qt::DisplayRole, name, 1, Qt::MatchExactly | Qt::MatchRecursive);
+    };
+    QTRY_VERIFY2(!find().isEmpty(), qPrintable(name));
     tree->expandAll();
-    const QModelIndexList found = tree->model()->match(tree->model()->index(0, 0), Qt::DisplayRole, name, 1, Qt::MatchExactly | Qt::MatchRecursive);
-    QVERIFY2(!found.isEmpty(), qPrintable(name));
+    const QModelIndexList found = find();
     tree->scrollTo(found.first());
     QTest::mouseClick(tree->viewport(), Qt::LeftButton, {}, tree->visualRect(found.first()).center());
 }
@@ -179,7 +172,9 @@ class TestGridFilters : public QObject
 private Q_SLOTS:
     void quickFilterNarrowsByMessage();
     void graphHasNoLinksAcrossOmittedCommits();
+    void graphOfAMergeShowsOnlyTheParentsThatRemain();
     void branchCommandsChooseWhatIsShown();
+    void currentBranchWithoutCommitsShowsNothing();
     void remoteBranchesAndTagsCanBeHidden();
     void filterDialogCombinesConditions_data();
     void filterDialogCombinesConditions();
@@ -189,6 +184,8 @@ private Q_SLOTS:
     void selectionSurvivesFiltering();
     void refOnAFilteredCommitIsExplained();
     void refOnAFilteredCommitIsExplainedAfterLoading();
+    void hiddenRemoteBranchIsExplained();
+    void anotherCommitIsSelectedWhenTheFilterLeavesOutTheSelectedOne();
     void filterSurvivesRefreshButNotAnotherRepository();
 };
 
@@ -225,6 +222,40 @@ void TestGridFilters::graphHasNoLinksAcrossOmittedCommits()
     QCOMPARE(describeGraph(app, u"Fix 3"_s), u"Lane 1. Parent %1 is not shown."_s.arg(omitted));
     // No line passes by, which would suggest a connection.
     QCOMPARE(describeGraph(app, u"Fix 1"_s), u"Lane 1. No parents."_s);
+}
+
+void TestGridFilters::graphOfAMergeShowsOnlyTheParentsThatRemain()
+{
+    TestRepository repository = Fixtures::merged();
+    const QString mainWork = repository.id(u"HEAD^1"_s).first(7);
+    const QString featureWork = repository.id(u"HEAD^2"_s).first(7);
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 4);
+
+    quickFilter(app, u"feature"_s);
+    QTRY_COMPARE(app.subjects(), QStringList({u"Merge feature"_s, u"Feature work"_s}));
+    const QString merge = describeGraph(app, u"Merge feature"_s);
+    QVERIFY2(merge.contains(u"Parent %1 is not shown."_s.arg(mainWork)), qPrintable(merge));
+    QVERIFY2(merge.contains(u"Parent %1 in lane "_s.arg(featureWork)), qPrintable(merge));
+    QVERIFY2(!merge.contains(u"Passing"_s), qPrintable(merge));
+    QVERIFY(describeGraph(app, u"Feature work"_s).endsWith(u"is not shown."_s));
+}
+
+void TestGridFilters::currentBranchWithoutCommitsShowsNothing()
+{
+    TestRepository repository = Fixtures::linear();
+    repository.git({u"switch"_s, u"--quiet"_s, u"--orphan"_s, u"new"_s});
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 3);
+
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_U);
+    QTRY_VERIFY(app.shows(u"noMatchesMessage"_s));
+    QCOMPARE(app.subjects(), QStringList());
+    QCOMPARE(app.message(), QString());
+
+    // The grid's keys still work while it is empty.
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_A);
+    QTRY_COMPARE(app.subjects().size(), 3);
 }
 
 void TestGridFilters::branchCommandsChooseWhatIsShown()
@@ -431,15 +462,15 @@ void TestGridFilters::selectionSurvivesFiltering()
     QTRY_COMPARE(app.subjects().size(), 4);
     QTRY_VERIFY(app.shows(u"refsTree"_s));
     chooseRef(app, u"docs"_s);
-    QTRY_COMPARE(selectedSubjects(app), QStringList{u"Fix docs"_s});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Fix docs"_s});
 
     quickFilter(app, u"fix"_s);
     QTRY_COMPARE(app.subjects().size(), 2);
-    QCOMPARE(selectedSubjects(app), QStringList{u"Fix docs"_s});
+    QCOMPARE(app.selectedSubjects(), QStringList{u"Fix docs"_s});
 
     app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_I);
     QTRY_COMPARE(app.subjects().size(), 4);
-    QCOMPARE(selectedSubjects(app), QStringList{u"Fix docs"_s});
+    QCOMPARE(app.selectedSubjects(), QStringList{u"Fix docs"_s});
 }
 
 void TestGridFilters::refOnAFilteredCommitIsExplained()
@@ -456,17 +487,17 @@ void TestGridFilters::refOnAFilteredCommitIsExplained()
     const QString explained = u"Commit %1 is not shown because of the filter: message contains “fix”."_s.arg(repository.id(u"start"_s).first(7));
     chooseRef(app, u"start"_s);
     QTRY_COMPARE(filterNotice(app), explained);
-    QCOMPARE(selectedSubjects(app), QStringList());
+    QCOMPARE(app.selectedSubjects(), QStringList());
 
     // Going to a commit that is shown ends the explanation.
     chooseRef(app, u"docs"_s);
-    QTRY_COMPARE(selectedSubjects(app), QStringList{u"Fix docs"_s});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Fix docs"_s});
     QCOMPARE(filterNotice(app), plain);
 
     chooseRef(app, u"start"_s);
     QTRY_COMPARE(filterNotice(app), explained);
     clickButton(app, u"filterNotice"_s, u"Clear Filter"_s);
-    QTRY_COMPARE(selectedSubjects(app), QStringList{u"Start"_s});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Start"_s});
     QCOMPARE(app.subjects().size(), 4);
     QCOMPARE(filterNotice(app), QString());
 }
@@ -478,11 +509,41 @@ void TestGridFilters::refOnAFilteredCommitIsExplainedAfterLoading()
     AppDriver app({repository.path()});
     QTRY_COMPARE(app.subjects().size(), 4);
 
+    chooseRef(app, u"start"_s); // Waits for the tree, so that the next click comes at once.
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Start"_s});
+
     // The filtered history is still being read when the ref is chosen.
     quickFilter(app, u"fix"_s);
     chooseRef(app, u"start"_s);
     QTRY_VERIFY(filterNotice(app).startsWith(u"Commit %1 is not shown"_s.arg(repository.id(u"start"_s).first(7))));
     QCOMPARE(app.subjects().size(), 2);
+}
+
+void TestGridFilters::hiddenRemoteBranchIsExplained()
+{
+    const TestRepository repository = branched();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 5);
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_R);
+    QTRY_COMPARE(app.subjects().size(), 4);
+
+    chooseRef(app, u"two"_s);
+    const QString id = repository.id(u"origin/feature/two"_s).first(7);
+    QTRY_COMPARE(filterNotice(app), u"Commit %1 is not shown because of the filter: remote branches hidden."_s.arg(id));
+    clickButton(app, u"filterNotice"_s, u"Clear Filter"_s);
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Two"_s});
+}
+
+void TestGridFilters::anotherCommitIsSelectedWhenTheFilterLeavesOutTheSelectedOne()
+{
+    const TestRepository repository = varied();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Other"_s});
+
+    quickFilter(app, u"fix"_s);
+    QTRY_COMPARE(app.selectedSubjects(), QStringList{u"Fix code"_s});
+    // Nobody asked for the other commit, so its absence needs no explanation.
+    QCOMPARE(filterNotice(app), u"Not all commits are shown. Filter: message contains “fix”."_s);
 }
 
 void TestGridFilters::filterSurvivesRefreshButNotAnotherRepository()

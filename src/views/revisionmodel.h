@@ -17,6 +17,7 @@ class RevisionModel : public QAbstractTableModel
 public:
     enum Column {
         MessageColumn,
+        BodyColumn,
         AuthorColumn,
         DateColumn,
         ShaColumn,
@@ -41,9 +42,12 @@ public:
     void finish();
     void setRefs(const QList<Ref> &refs);
 
-    const Commit &commitAt(int row) const;
     /// The row of a commit, searching from row @p from, or -1.
     int rowOf(const QString &commit, int from = 0) const;
+
+    const Commit &commitAt(int row) const;
+    /// The loaded commits that have this one as a parent.
+    QList<Commit> childrenOf(const QString &id) const;
 
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
