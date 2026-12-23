@@ -1,6 +1,6 @@
 # 27: Fetch and manage remotes
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 16
 Spec: ../spec.md (user stories 114, 117, 121, 122, 123)
 
