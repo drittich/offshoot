@@ -339,6 +339,11 @@ const Refs &RefsTree::refs() const
     return m_refs;
 }
 
+const QList<Worktree> &RefsTree::worktrees() const
+{
+    return m_worktrees;
+}
+
 std::optional<Ref> RefsTree::selectedRef() const
 {
     const QTreeWidgetItem *item = m_tree->currentItem();

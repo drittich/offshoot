@@ -39,6 +39,8 @@ packaging/build-rpm.sh                                  # builds, runs the tests
 sudo dnf install build/rpm/RPMS/*/offshoot-[0-9]*.rpm
 ```
 
+`packaging/build-rpm.sh --quick` leaves out the tests, for a commit that has already passed them.
+
 The package contains the last commit, not uncommitted changes. Build it on the machine it's for, or one with the same updates: it won't install where Qt is older. `sudo dnf remove offshoot` uninstalls it and keeps your settings.
 
 ## Test

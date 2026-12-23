@@ -26,6 +26,7 @@
 #include "repository/storedfile.h"
 #include "repository/tree.h"
 #include "repository/worktree.h"
+#include "repository/worktreeremoval.h"
 
 #include <QList>
 #include <QString>
@@ -133,6 +134,10 @@ public:
     /// Finds the commits that @p from reaches and @p to doesn't, newest first, with the same parts filled in.
     Request loadCommitsBetween(const QString &from, const QString &to, Callback<QList<Commit>> done) const;
 
+    /// Finds the commits that @p commits reach and no branch or tag does, newest first, with the same parts filled in.
+    /// There must be at least one.
+    Request loadCommitsOnNoRef(const QStringList &commits, Callback<QList<Commit>> done) const;
+
     /// Reads a commit's parents in their order, with the same parts filled in.
     Request loadParents(const Commit &commit, Callback<QList<Commit>> done) const;
 
@@ -163,6 +168,17 @@ public:
     /// Creates a worktree in a folder that doesn't exist or is empty, without changing this one. If that fails, the error says what
     /// was created nevertheless: Git can leave a new branch behind, and the worktree itself if only a hook failed.
     void createWorktree(const QByteArray &path, const CheckoutTarget &target, Callback<Worktree> done) const;
+    /// Finds out what removing a worktree would delete. Its folder must exist. Slow if there are very many files.
+    Request loadWorktreeRemoval(const Worktree &worktree, Callback<WorktreeRemoval> done) const;
+    /**
+     * Deletes a worktree with everything in its folder. @p lost are the commits from loadCommitsOnNoRef() for detachedCommits().
+     * Fails without changing anything if what would be lost isn't exactly the same any more, if another worktree is inside it,
+     * or if it is locked.
+     */
+    void removeWorktree(const WorktreeRemoval &removal, const QList<Commit> &lost, Callback<void> done) const;
+    /// Removes the entries of worktrees that canBeCleanedUp(), and no others. Never deletes a folder: it fails if one is back by now.
+    /// Fails without changing anything if one of them or the lost commits aren't the same any more.
+    void removeMissingWorktrees(const QList<Worktree> &missing, const QList<Commit> &lost, Callback<void> done) const;
 
     /// Lists the files that a stash holds changes to, including its untracked files.
     Request loadStashFiles(const Ref &stash, Callback<QList<QByteArray>> done) const;
@@ -334,6 +350,8 @@ private:
     void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
     /// Calls @p then, or @p done with an explanation if the unfinished operation isn't at the same point as in @p operation.
     void unlessOperationChanged(const Operation &operation, Callback<void> done, const std::function<void()> &then) const;
+    /// Calls @p then, or @p done with an explanation if one of the worktrees or the commits that would be lost with them have changed.
+    void unlessWorktreesChanged(const QList<Worktree> &worktrees, const QList<Commit> &lost, Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
     /// Commits with a message given on standard input.

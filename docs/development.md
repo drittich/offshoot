@@ -128,6 +128,8 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
 
+`confirmAction` cuts a long list short. To show several lists, or all of one, use `confirmLists` from `windows/listconfirmation.h`.
+
 For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`.
 
 If the user confirms the loss of certain files, pass that list to the change. Read the files at risk again there, and stop if `unconfirmedFilesError` finds one that wasn't listed. `Repository::reset` is an example.
@@ -228,6 +230,9 @@ Then:
 - `git worktree add` creates a new branch first, and keeps it if the rest fails. It also fails if only the `post-checkout` hook did. `Repository::createWorktree` adds to the error what was created nevertheless.
 - `MenuId::Worktree` is also the menu of the section's heading. `selectedWorktree()` is empty there, so check it in `isAvailable`.
 - The history starts at the HEADs of other worktrees too, unless it is limited to certain branches.
+- `features/worktreeremoval.cpp` removes them. `loadWorktreeRemoval` finds everything that would be lost, and `removeWorktree` reads it all again and refuses if anything differs. Anything new that could be lost belongs in `WorktreeRemoval`.
+- Git deletes ignored files, and other worktrees and repositories inside the folder, without having to be forced. It wants to be forced if there are submodules, even if nothing is lost.
+- Never run `git worktree prune`: it can't be told which entries to remove, and also takes broken ones. `removeMissingWorktrees` removes exactly the entries it is given and can't delete a folder.
 
 ## Move around the grid
 
@@ -290,7 +295,8 @@ For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Reco
 
 ## Packaging
 
-- `packaging/build-rpm.sh` fills in `packaging/app.spec.in` from the values at the top of the root `CMakeLists.txt` and builds the last commit into `build/rpm/`.
+- `packaging/build-rpm.sh` fills in `packaging/app.spec.in` from the values at the top of the root `CMakeLists.txt` and builds the last commit into `build/rpm/`. With `--quick`, it leaves out the tests.
+- Packages are built with link-time optimisation. `tests/CMakeLists.txt` turns it off for the test programs, because linking each would optimise the whole application again.
 - `data/` holds the launcher entry, software-centre metadata and icon. They install under `APP_ID`, which the app also sets as its desktop file name so that Plasma matches windows to the launcher entry.
 - `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
 - `APP_ID` and `APP_LICENSE` are placeholders. Once a licence is chosen, set its SPDX id, add the licence text with `%license` in the spec, and remove the filter in `packaging/rpmlint.toml`.
@@ -378,6 +384,8 @@ APP_TEST_MAIN(TestThing)
 It also needs these includes: `app/application.h`, `harness/appdriver.h`, `harness/environment.h`, `harness/fixtures.h` and `<QApplication>`.
 
 Tests go through the main window, and check only what a user sees or what `git` reports. Git runs in the background, so wait with `QTRY_COMPARE` or `QTRY_VERIFY`, never a fixed delay. Run one test with `./build/bin/test_<feature> <function>`.
+
+A slow test holds up the whole suite. If its time goes into many data rows, let CTest run it in several parts at once, as `tests/test_lineselections.cpp` does: add the rows for which `isInThisPart` is true, and set the number of parts in `tests/CMakeLists.txt`. Run by hand, the program does everything.
 
 ### Test an action
 
