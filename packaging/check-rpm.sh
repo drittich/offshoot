@@ -97,7 +97,7 @@ check_install()
     chroot /tmp/tools env DISPLAY=127.0.0.1:99 \
         xdotool search --onlyvisible --name sample-repository windowfocus --sync
     chroot /tmp/tools env DISPLAY=127.0.0.1:99 xdotool key ctrl+q
-    wait "$app" || { cat /tmp/app.log; fail "the app didn't close cleanly"; }
+    wait "$app" || { status=$?; cat /tmp/app.log; fail "the app didn't close cleanly (exit code $status)"; }
     kill "$xvfb"
     wait "$xvfb" || true
 
