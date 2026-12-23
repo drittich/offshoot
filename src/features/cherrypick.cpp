@@ -3,16 +3,23 @@
 #include "app/commandregistry.h"
 #include "views/operationnotice.h"
 #include "views/revisiongrid.h"
+#include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
+#include "windows/mainlinedialog.h"
 #include "windows/mainwindow.h"
 
 #include <KLocalizedString>
 
 namespace
 {
-QString describe(ApplyMode mode, const Commit &commit)
+QString describe(ApplyMode mode, const Commit &commit, const ApplyResult &result)
 {
-    return mode == ApplyMode::Revert ? i18n("“%1” was reverted.", commit.subject) : i18n("“%1” was cherry-picked.", commit.subject);
+    const bool isRevert = mode == ApplyMode::Revert;
+    if (result.emptyCommits > 0) {
+        return isRevert ? i18n("There is nothing left to undo of “%1”, so no commit was created.", commit.subject)
+                        : i18n("“%1” would change nothing here, so no commit was created.", commit.subject);
+    }
+    return isRevert ? i18n("“%1” was reverted.", commit.subject) : i18n("“%1” was cherry-picked.", commit.subject);
 }
 
 /// @p mainline is the number of the parent to compare a merge commit with, or 0 for other commits.
@@ -24,10 +31,32 @@ void apply(MainWindow *window, ApplyMode mode, const Commit &commit, int mainlin
             repository.applyCommit(mode, commit.id, mainline, done);
         },
         [=](const ApplyResult &result) {
-            if (result.hasConflicts) {
-                return; // The notice about the unfinished operation explains it.
+            // The notice about the unfinished operation explains conflicts.
+            if (!result.hasConflicts) {
+                window->showSuccess(describe(mode, commit, result));
             }
-            window->showSuccess(describe(mode, commit));
+        });
+}
+
+/// Applies the selected commit, asking for the parent first if it is a merge.
+void applySelected(MainWindow *window, ApplyMode mode)
+{
+    const Commit commit = *window->revisionGrid()->selectedCommit();
+    if (commit.parents.size() < 2) {
+        apply(window, mode, commit, 0);
+        return;
+    }
+    window->actions()->prepare<QList<Commit>>(
+        i18n("The parents of “%1” could not be read.", commit.subject),
+        [commit](const Repository &repository, const auto &done) {
+            return repository.loadParents(commit, done);
+        },
+        [=](const QList<Commit> &parents) {
+            auto *dialog = new MainlineDialog(mode, commit, parents, window);
+            QObject::connect(dialog, &QDialog::accepted, window, [=] {
+                apply(window, mode, commit, dialog->mainline());
+            });
+            openActionDialog(window, dialog);
         });
 }
 }
@@ -46,7 +75,7 @@ void addCherryPick(MainWindow *window)
         .menu = MenuId::Commit,
         .section = 25,
         .changesRepository = true,
-        .run = [window] { apply(window, ApplyMode::CherryPick, *window->revisionGrid()->selectedCommit(), 0); },
+        .run = [window] { applySelected(window, ApplyMode::CherryPick); },
         // The current commit's changes are always there already.
         .isAvailable = [=] { return isPossible() && window->revisionGrid()->selectedCommit()->id != window->head().commit; },
     });
@@ -58,7 +87,7 @@ void addCherryPick(MainWindow *window)
         .menu = MenuId::Commit,
         .section = 25,
         .changesRepository = true,
-        .run = [window] { apply(window, ApplyMode::Revert, *window->revisionGrid()->selectedCommit(), 0); },
+        .run = [window] { applySelected(window, ApplyMode::Revert); },
         .isAvailable = isPossible,
     });
 }

@@ -41,6 +41,16 @@ private Q_SLOTS:
     void skipsOneOfSeries();
     void finishesSeriesBetweenCommits_data();
     void finishesSeriesBetweenCommits();
+    void resultWithoutChanges_data();
+    void resultWithoutChanges();
+    void resolvedWithoutChanges_data();
+    void resolvedWithoutChanges();
+    void leavesOutEmptyCommitsOfSeries();
+    void failedRevertLeavesNothing();
+    void failedCherryPickCanBeContinued();
+    void mergeNeedsMainline_data();
+    void mergeNeedsMainline();
+    void mainlineCanBeCancelled();
 };
 
 namespace
@@ -158,7 +168,7 @@ void resolve(const AppDriver &app, const TestRepository &repository, const QByte
 {
     repository.write(u"shared.txt"_s, content);
     repository.git({u"add"_s, u"shared.txt"_s});
-    app.press(Qt::Key_F5);
+    app.menuItem(u"Repository"_s, u"Refresh"_s)->trigger();
     QTRY_VERIFY(!notice(app).contains(u"in conflict"_s));
 }
 
@@ -430,6 +440,214 @@ void TestCherryPick::finishesSeriesBetweenCommits()
     QTRY_COMPARE(notice(app), QString());
     QCOMPARE(branchSubjects(repository), subjects);
     QCOMPARE(failure(app), QString());
+}
+
+void TestCherryPick::resultWithoutChanges_data()
+{
+    QTest::addColumn<QString>("entry");
+    QTest::addColumn<QString>("commit");
+    QTest::newRow("cherry-pick, there already") << cherryPickEntry << u"Same change"_s;
+    QTest::newRow("cherry-pick, empty itself") << cherryPickEntry << u"Empty"_s;
+    QTest::newRow("revert, undone already") << revertEntry << u"Undone"_s;
+    QTest::newRow("revert, empty itself") << revertEntry << u"Empty"_s;
+}
+
+void TestCherryPick::resultWithoutChanges()
+{
+    QFETCH(const QString, entry);
+    QFETCH(const QString, commit);
+    TestRepository repository;
+    repository.commit(u"Base"_s);
+    repository.git({u"switch"_s, u"--quiet"_s, u"--create"_s, u"topic"_s});
+    repository.write(u"same.txt"_s, "same\n");
+    repository.git({u"add"_s, u"--all"_s});
+    repository.git({u"commit"_s, u"--quiet"_s, u"-m"_s, u"Same change"_s});
+    repository.git({u"commit"_s, u"--quiet"_s, u"--allow-empty"_s, u"-m"_s, u"Empty"_s});
+    repository.git({u"switch"_s, u"--quiet"_s, u"main"_s});
+    repository.write(u"same.txt"_s, "same\n");
+    repository.commit(u"Own version"_s);
+    repository.commit(u"Undone"_s);
+    repository.git({u"revert"_s, u"--no-edit"_s, u"HEAD"_s});
+    repository.write(u"Base.txt"_s, "uncommitted\n");
+    const QString before = state(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    choose(app, commit, entry);
+
+    QTRY_VERIFY2(app.message().contains(u"no commit was created"_s), qPrintable(app.message()));
+    QVERIFY2(app.message().contains(u"“"_s + commit + u"”"_s), qPrintable(app.message()));
+    QCOMPARE(failure(app), QString());
+    QCOMPARE(state(repository), before);
+    QCOMPARE(contents(repository, u"Base.txt"_s), "uncommitted\n");
+    QCOMPARE(notice(app), QString());
+
+    // Git's prepared message isn't left over for the next commit.
+    app.menuItem(u"Commands"_s, u"Commit…"_s)->trigger();
+    QTRY_VERIFY(app.find<QPlainTextEdit>(u"commitMessage"_s));
+    QTRY_VERIFY(app.find<QPlainTextEdit>(u"commitMessage"_s)->isEnabled());
+    QCOMPARE(app.find<QPlainTextEdit>(u"commitMessage"_s)->toPlainText(), QString());
+    QVERIFY(!QFile::exists(repository.path(u".git/MERGE_MSG"_s)));
+}
+
+void TestCherryPick::resolvedWithoutChanges_data()
+{
+    addBothActions();
+}
+
+void TestCherryPick::resolvedWithoutChanges()
+{
+    QFETCH(const QString, entry);
+    const TestRepository repository = Fixtures::conflicting();
+    const QString before = state(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+    choose(app, u"Topic work"_s, entry);
+    QTRY_VERIFY(!notice(app).isEmpty());
+    if (entry == cherryPickEntry) {
+        // The commit also added a file of its own.
+        repository.git({u"rm"_s, u"--quiet"_s, u"--force"_s, u"Topic work.txt"_s});
+    }
+
+    resolve(app, repository, "main\n");
+    press(app, u"Continue"_s);
+
+    QTRY_COMPARE(notice(app), QString());
+    QTRY_VERIFY2(app.message().contains(u"no commit was created"_s), qPrintable(app.message()));
+    QCOMPARE(failure(app), QString());
+    QCOMPARE(state(repository), before);
+}
+
+void TestCherryPick::leavesOutEmptyCommitsOfSeries()
+{
+    TestRepository repository = Fixtures::conflicting();
+    repository.git({u"switch"_s, u"--quiet"_s, u"topic"_s});
+    repository.git({u"commit"_s, u"--quiet"_s, u"--allow-empty"_s, u"-m"_s, u"Empty"_s});
+    repository.commit(u"Last"_s);
+    repository.git({u"switch"_s, u"--quiet"_s, u"main"_s});
+    gitThatStops(repository, {u"cherry-pick"_s, u"main..topic"_s});
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    resolve(app, repository, "both\n");
+    press(app, u"Continue"_s);
+
+    QTRY_COMPARE(notice(app), QString());
+    QTRY_VERIFY2(app.message().contains(u"One commit was left out"_s), qPrintable(app.message()));
+    QCOMPARE(branchSubjects(repository), QStringList({u"Last"_s, u"Topic work"_s, u"Main work"_s, u"Base"_s}));
+}
+
+void TestCherryPick::failedRevertLeavesNothing()
+{
+    const TestRepository repository = Fixtures::linear();
+    repository.write(u"Commit 1.txt"_s, "uncommitted\n");
+    repository.setHook(u"prepare-commit-msg"_s, "echo not today\nexit 1\n");
+    const QString before = state(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    choose(app, u"Commit 2"_s, revertEntry);
+
+    QTRY_VERIFY2(failure(app).contains(u"not today"_s), qPrintable(failure(app)));
+    QVERIFY2(failure(app).contains(u"“Commit 2” could not be reverted"_s), qPrintable(failure(app)));
+    QCOMPARE(state(repository), before);
+    QCOMPARE(contents(repository, u"Commit 1.txt"_s), "uncommitted\n");
+    QCOMPARE(notice(app), QString());
+}
+
+void TestCherryPick::failedCherryPickCanBeContinued()
+{
+    const TestRepository repository = Fixtures::merged();
+    repository.git({u"switch"_s, u"--quiet"_s, u"--create"_s, u"other"_s, u"main~1"_s});
+    repository.setHook(u"prepare-commit-msg"_s, "echo not today\nexit 1\n");
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    choose(app, u"Feature work"_s, cherryPickEntry);
+
+    QTRY_VERIFY2(failure(app).contains(u"not today"_s), qPrintable(failure(app)));
+    app.press(Qt::Key_Escape);
+    repository.setHook(u"prepare-commit-msg"_s, "exit 0\n");
+    press(app, u"Continue"_s);
+    QTRY_COMPARE(branchSubjects(repository).first(), u"Feature work"_s);
+    QTRY_COMPARE(notice(app), QString());
+}
+
+namespace
+{
+QListWidget *parentList(const AppDriver &app)
+{
+    return app.find<QListWidget>(u"mainlineParents"_s);
+}
+}
+
+void TestCherryPick::mergeNeedsMainline_data()
+{
+    QTest::addColumn<QString>("entry");
+    QTest::addColumn<int>("parent");
+    QTest::addColumn<QString>("subject");
+    QTest::addColumn<QStringList>("files");
+    // "Merge feature" has the parents "Main work" and "Feature work".
+    QTest::newRow("cherry-pick, first") << cherryPickEntry << 0 << u"Merge feature"_s << QStringList{u"Base.txt"_s, u"Feature work.txt"_s};
+    QTest::newRow("cherry-pick, second") << cherryPickEntry << 1 << u"Merge feature"_s << QStringList{u"Base.txt"_s, u"Main work.txt"_s};
+    QTest::newRow("revert, first") << revertEntry << 0 << u"Revert \"Merge feature\""_s << QStringList{u"Base.txt"_s, u"Main work.txt"_s};
+    QTest::newRow("revert, second") << revertEntry << 1 << u"Revert \"Merge feature\""_s << QStringList{u"Base.txt"_s, u"Feature work.txt"_s};
+}
+
+void TestCherryPick::mergeNeedsMainline()
+{
+    QFETCH(const QString, entry);
+    QFETCH(const int, parent);
+    QFETCH(const QString, subject);
+    QFETCH(const QStringList, files);
+    const TestRepository repository = Fixtures::merged();
+    if (entry == cherryPickEntry) {
+        repository.git({u"switch"_s, u"--quiet"_s, u"--create"_s, u"other"_s, u"feature~1"_s});
+    }
+    const QString before = state(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    choose(app, u"Merge feature"_s, entry);
+
+    QTRY_VERIFY(parentList(app));
+    QCOMPARE(parentList(app)->count(), 2);
+    QVERIFY2(parentList(app)->item(0)->text().contains(u"Main work"_s), qPrintable(parentList(app)->item(0)->text()));
+    QVERIFY2(parentList(app)->item(1)->text().contains(u"Feature work"_s), qPrintable(parentList(app)->item(1)->text()));
+    // There is no right choice to suggest.
+    auto *accept = app.find<QPushButton>(u"acceptButton"_s);
+    QVERIFY(accept);
+    QVERIFY(!accept->isEnabled());
+    app.press(Qt::Key_Return);
+    QVERIFY(parentList(app));
+    QCOMPARE(state(repository), before);
+
+    parentList(app)->setCurrentRow(parent);
+    QVERIFY(accept->isEnabled());
+    app.press(Qt::Key_Return);
+
+    QTRY_COMPARE(branchSubjects(repository).first(), subject);
+    QCOMPARE(repository.git({u"ls-tree"_s, u"--name-only"_s, u"HEAD"_s}).split(u'\n'), files);
+    QCOMPARE(repository.git({u"log"_s, u"-1"_s, u"--format=%P"_s}).count(u' '), 0);
+    QTRY_VERIFY(!app.message().isEmpty());
+    QCOMPARE(failure(app), QString());
+}
+
+void TestCherryPick::mainlineCanBeCancelled()
+{
+    const TestRepository repository = Fixtures::merged();
+    const QString before = state(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+    choose(app, u"Merge feature"_s, revertEntry);
+    QTRY_VERIFY(parentList(app));
+    parentList(app)->setCurrentRow(0);
+
+    app.press(Qt::Key_Escape);
+
+    QTRY_VERIFY(!parentList(app));
+    QCOMPARE(state(repository), before);
+    QTRY_VERIFY(app.menuItem(u"Commands"_s, u"Merge…"_s)->isEnabled());
 }
 
 APP_TEST_MAIN(TestCherryPick)

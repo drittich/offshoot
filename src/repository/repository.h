@@ -122,6 +122,9 @@ public:
     /// Finds the commits that @p from reaches and @p to doesn't, newest first, with the same parts filled in.
     Request loadCommitsBetween(const QString &from, const QString &to, Callback<QList<Commit>> done) const;
 
+    /// Reads a commit's parents in their order, with the same parts filled in.
+    Request loadParents(const Commit &commit, Callback<QList<Commit>> done) const;
+
     /// Creates a branch at a commit without checking it out.
     void createBranch(const QString &name, const QString &commit, Callback<void> done) const;
     void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;

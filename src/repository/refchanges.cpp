@@ -57,6 +57,15 @@ Request Repository::loadCommitsBetween(const QString &from, const QString &to, C
     return loadSubjects(m_git, {from.toLatin1(), "--not", to.toLatin1()}, done);
 }
 
+Request Repository::loadParents(const Commit &commit, Callback<QList<Commit>> done) const
+{
+    GitArguments parents{"--no-walk=unsorted"};
+    for (const QString &parent : commit.parents) {
+        parents << parent.toLatin1();
+    }
+    return loadSubjects(m_git, parents, done);
+}
+
 void Repository::createBranch(const QString &name, const QString &commit, Callback<void> done) const
 {
     change({"branch", "--no-track", "--", name.toUtf8(), commit.toLatin1()}, done);
