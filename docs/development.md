@@ -78,6 +78,8 @@ window->actions()->run(i18n("The tag “%1” could not be created.", name), [=]
 - `refNameProblem` explains why a new branch or tag can't have a name. `RefNameDialog` is a dialog built on it.
 - Open dialogs with `openActionDialog(window, dialog)`, which closes them if another repository is opened. Set the initial focus yourself.
 
+If a change can succeed in several ways, use `runWithResult` and report the result with `window->showSuccess(message)`, as `features/merge.cpp` does. Treat conflicts as a result, not a failure: the notice below explains them.
+
 ### Use the network
 
 `features/remotes.cpp` and `Repository::fetch` are the examples.
@@ -179,6 +181,13 @@ Then:
 - `Repository::loadStatus` reads the staged and unstaged files, including conflicted and untracked ones. Read it when you need it: the counts in the grid are only as new as the last refresh.
 - The model's row numbers include these rows. `RevisionModel::uncommittedRowCount()` is the first commit's row, and `revisionAt(row)` works for every row.
 - `changeCounts(files)` gives text such as "2 modified, 1 untracked".
+
+## Unfinished operations
+
+- `window->operationNotice()->operation()` says whether a merge, rebase, cherry-pick, revert or `git am` is unfinished, or files are in conflict. It is read from the repository's actual state on every refresh, so it doesn't matter who started it.
+- To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Adapt the texts in `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`, which so far speak of a merge.
+- To add a button to the notice, such as Skip, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
+- A command that Git refuses meanwhile should check for `Operation::Kind::None` in its `isAvailable`, as Merge does.
 
 ## Add a dependency
 
@@ -288,7 +297,7 @@ Harness, in `tests/harness/`:
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
 - **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)`, `doubleClickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window, and prefers the active one. If the active window may not have the widget yet, check its `window()`. After closing a dialog over a second window, activate that window again before pressing keys. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`, `setHook(name, script)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
-- **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
+- **`Fixtures`** has `empty`, `linear`, `merged`, `conflicting`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.
 
 ## Check performance
