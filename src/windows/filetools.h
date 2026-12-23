@@ -14,6 +14,7 @@
 #include <utility>
 
 class CommandRegistry;
+class DiffPanel;
 class FileViewer;
 class QWidget;
 
@@ -36,6 +37,8 @@ public:
         Selection() = default;
         Selection(const Comparison &comparison, const ChangedFile &file);
         explicit Selection(const TreeFile &file);
+        /// The file selected in the panel, if any.
+        explicit Selection(const DiffPanel *panel);
     };
 
     struct Context {

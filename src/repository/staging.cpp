@@ -44,16 +44,7 @@ QByteArray ignorePattern(const QByteArray &path)
 
 void Repository::changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const
 {
-    m_git.runChange(
-        arguments,
-        [done](const GitResult &result) {
-            if (result.ok()) {
-                done({});
-            } else {
-                done(std::unexpected(result.error));
-            }
-        },
-        pathList(files));
+    changeWithInput(arguments, pathList(files), done);
 }
 
 void Repository::stage(const QList<ChangedFile> &files, Callback<void> done) const

@@ -27,6 +27,6 @@ I can hand a file to my difftool or editor, save an old version, or open a termi
 - The terminal is the one chosen in the desktop's settings, otherwise Konsole or another that is installed.
 - A program that fails within ten seconds is reported with what it printed. After that, how it ends isn't reported. A difftool that fails without printing anything isn't either, because several tools report differences that way.
 - Programs stay open when the app closes.
-- The same commands work in the Commit window's lists.
+- The same commands work in the Commit window's lists and in the Diff tab of the File History window.
 - F in both file lists filters the grid by the selected file. It was in the spec, but in no ticket.
 - KDE's own library for starting applications (KIO) wasn't used: on the developer's machine its version doesn't match the other KDE libraries, so CMake rejects it.

@@ -30,13 +30,21 @@ bool Repository::hasWorkTree() const
 
 void Repository::change(const GitArguments &arguments, Callback<void> done) const
 {
-    m_git.runChange(arguments, [done](const GitResult &result) {
-        if (result.ok()) {
-            done({});
-        } else {
-            done(std::unexpected(result.error));
-        }
-    });
+    changeWithInput(arguments, {}, done);
+}
+
+void Repository::changeWithInput(const GitArguments &arguments, const QByteArray &input, Callback<void> done) const
+{
+    m_git.runChange(
+        arguments,
+        [done](const GitResult &result) {
+            if (result.ok()) {
+                done({});
+            } else {
+                done(std::unexpected(result.error));
+            }
+        },
+        input);
 }
 
 void Repository::changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const

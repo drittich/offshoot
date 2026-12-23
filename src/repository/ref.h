@@ -44,6 +44,8 @@ struct Ref {
     QString message = {};
     /// For a stash, the commit it was made on.
     QString base = {};
+    /// For a stash, the commit that holds its untracked files and nothing else, or empty if it has none.
+    QString untracked = {};
 };
 
 struct Refs {

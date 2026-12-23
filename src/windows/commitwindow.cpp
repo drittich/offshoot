@@ -6,6 +6,7 @@
 #include "views/fileviewer.h"
 #include "views/pathtext.h"
 #include "views/textview.h"
+#include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/filetools.h"
 #include "windows/mainwindow.h"
@@ -41,11 +42,7 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
                                 .commands = commands(),
                                 .panel = m_unstaged,
                                 .repository = [this] { return repository(); },
-                                .selected =
-                                    [this] {
-                                        const auto change = m_diff->selectedChange();
-                                        return change ? FileTools::Selection(change->first, change->second) : FileTools::Selection();
-                                    },
+                                .selected = [this] { return FileTools::Selection(m_diff); },
                                 .showError = [this](const QString &message, const GitError &error) { showError(message, error); },
                             }))
     , m_message(new QPlainTextEdit)
@@ -63,6 +60,7 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     m_tools->addViewer(m_diff->viewer());
     addFileCommands();
     viewerCommands()->addViewer(m_diff->viewer());
+    addLineCommands();
     setContents(createContents());
     resize(1000, 700);
     restoreLayout();
@@ -85,6 +83,10 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     connect(m_diff, &DiffPanel::loadFailed, this, [this](const GitError &error) {
         showError(i18n("The changes could not be read."), error);
     });
+    const TextView *text = m_diff->viewer()->textView();
+    connect(text, &TextView::cursorPositionChanged, this, &CommitWindow::updateLineSelection);
+    connect(text, &TextView::selectionChanged, this, &CommitWindow::updateLineSelection);
+    connect(m_diff->viewer(), &FileViewer::stateChanged, this, &CommitWindow::updateLineSelection);
     connect(mainWindow, &MainWindow::refreshed, this, &CommitWindow::reload);
     connect(m_message, &QPlainTextEdit::textChanged, this, &CommitWindow::updateCommitState);
     loadTemplate();
@@ -269,6 +271,20 @@ void CommitWindow::addFileCommands()
         .isAvailable = [this] { return !m_staged->shownFiles().isEmpty(); },
     });
     commands()->add({
+        .id = QStringLiteral("commitWindow.discard"),
+        .text = i18nc("@action", "&Discard Changes…"),
+        .icon = QStringLiteral("edit-undo"),
+        .shortcuts = {Qt::Key_R},
+        .panel = m_unstaged,
+        .changesRepository = true,
+        .run = [this] { discardFiles(m_unstaged->selectedFiles()); },
+        .isAvailable =
+            [this] {
+                const QList<ChangedFile> files = m_unstaged->selectedFiles();
+                return !files.isEmpty() && std::ranges::all_of(files, &Repository::canDiscard);
+            },
+    });
+    commands()->add({
         .id = QStringLiteral("commitWindow.ignore"),
         .text = i18nc("@action", "Add to .&gitignore"),
         .icon = {},
@@ -329,8 +345,170 @@ void CommitWindow::addFileCommands()
             menu->popup(position);
         });
     };
-    addMenu(m_unstaged, QStringLiteral("unstagedMenu"), {QStringLiteral("commitWindow.stage"), QStringLiteral("commitWindow.ignore")});
+    addMenu(m_unstaged, QStringLiteral("unstagedMenu"), {QStringLiteral("commitWindow.stage"), QStringLiteral("commitWindow.discard"), QStringLiteral("commitWindow.ignore")});
     addMenu(m_staged, QStringLiteral("stagedMenu"), {QStringLiteral("commitWindow.unstage")});
+}
+
+void CommitWindow::addLineCommands()
+{
+    const auto add = [this](const QString &id, const QString &text, const QString &icon, const QKeySequence &key, LineAction action, bool isHunk) {
+        commands()->add({
+            .id = id,
+            .text = text,
+            .icon = icon,
+            .shortcuts = {key},
+            .panel = m_diff->viewer(),
+            .menu = MenuId::Viewer,
+            .section = isHunk ? -1 : -2, // Above the commands for reading.
+            .changesRepository = true,
+            .run =
+                [this, action, isHunk] {
+                    const TextView *view = m_diff->viewer()->textView();
+                    changeLines(action, isHunk ? view->hunkChanges() : view->selectedChanges());
+                },
+            .isAvailable = [this, action, isHunk] { return (isHunk ? m_hasHunkChanges : m_hasSelectedChanges) && canChangeLines(action); },
+        });
+    };
+    const QString stageIcon = QStringLiteral("vcs-added");
+    const QString unstageIcon = QStringLiteral("vcs-removed");
+    const QString discardIcon = QStringLiteral("edit-undo");
+    add(QStringLiteral("commitWindow.stageLines"), i18nc("@action", "&Stage Lines"), stageIcon, Qt::Key_S, LineAction::Stage, false);
+    add(QStringLiteral("commitWindow.unstageLines"), i18nc("@action", "&Unstage Lines"), unstageIcon, Qt::Key_U, LineAction::Unstage, false);
+    add(QStringLiteral("commitWindow.discardLines"), i18nc("@action", "Disca&rd Lines…"), discardIcon, Qt::Key_R, LineAction::Discard, false);
+    add(QStringLiteral("commitWindow.stageHunk"), i18nc("@action", "Stage Hunk"), stageIcon, Qt::SHIFT | Qt::Key_S, LineAction::Stage, true);
+    add(QStringLiteral("commitWindow.unstageHunk"), i18nc("@action", "Unstage Hunk"), unstageIcon, Qt::SHIFT | Qt::Key_U, LineAction::Unstage, true);
+    add(QStringLiteral("commitWindow.discardHunk"), i18nc("@action", "Discard Hunk…"), discardIcon, Qt::SHIFT | Qt::Key_R, LineAction::Discard, true);
+}
+
+bool CommitWindow::canChangeLines(LineAction action) const
+{
+    const std::optional<DiffPanel::ShownDiff> shown = m_diff->shownDiff();
+    const Revision::Kind changed = action == LineAction::Unstage ? Revision::Kind::Index : Revision::Kind::WorkingDirectory;
+    // A diff without changes in whitespace isn't the real one.
+    return shown && shown->comparison.to.kind == changed && !shown->options.ignoreWhitespace
+        && ::canChangeLines(shown->comparison, shown->file, m_diff->viewer()->textView()->diff());
+}
+
+void CommitWindow::updateLineSelection()
+{
+    const TextView *view = m_diff->viewer()->textView();
+    const bool hasSelectedChanges = !view->selectedChanges().isEmpty();
+    const bool hasHunkChanges = !view->hunkChanges().isEmpty();
+    if (hasSelectedChanges != m_hasSelectedChanges || hasHunkChanges != m_hasHunkChanges) {
+        m_hasSelectedChanges = hasSelectedChanges;
+        m_hasHunkChanges = hasHunkChanges;
+        commands()->updateAvailability();
+    }
+}
+
+void CommitWindow::changeLines(LineAction action, const QList<int> &lines)
+{
+    if (lines.isEmpty() || !canChangeLines(action)) {
+        return;
+    }
+    const DiffPanel::ShownDiff shown = *m_diff->shownDiff();
+    const LineSelection selection{.comparison = shown.comparison, .file = shown.file, .diff = m_diff->viewer()->textView()->diff(), .lines = lines};
+    const auto run = [this, action, selection] {
+        m_diff->markOutdated(); // The next key press has to wait until the diff has been read again.
+        (action == LineAction::Unstage ? m_staged : m_unstaged)->preferNextFile();
+        const QString failure = action == LineAction::Stage ? i18n("The lines could not be staged.")
+            : action == LineAction::Unstage                 ? i18n("The lines could not be unstaged.")
+                                                            : i18n("The lines could not be discarded.");
+        mainWindow()->actions()->run(
+            failure,
+            [action, selection](const Repository &repository, const auto &done) {
+                repository.changeLines(action, selection, done);
+            },
+            this);
+    };
+    if (action != LineAction::Discard) {
+        run();
+        return;
+    }
+
+    int added = 0;
+    QStringList texts;
+    for (const int position : lines) {
+        const DiffLine &line = selection.diff.lines[position];
+        added += line.kind == DiffLine::Kind::Added;
+        texts << QString::fromUtf8(selection.diff.lineBytes(line)).trimmed();
+    }
+    const auto removed = int(lines.size()) - added;
+    QStringList consequences;
+    const bool isNew = shown.file.status == ChangedFile::Status::Untracked || shown.file.status == ChangedFile::Status::Added;
+    if (isNew && lines.size() == selection.diff.addedLines) {
+        consequences << i18n("These are all lines of a new file, so the file will be deleted.");
+    } else if (added > 0) {
+        consequences << i18np("%1 added line will be deleted from the file.", "%1 added lines will be deleted from the file.", added);
+    }
+    if (removed > 0) {
+        consequences << i18np("%1 removed line will be put back.", "%1 removed lines will be put back.", removed);
+    }
+    consequences << i18n("This can’t be undone.");
+    confirmAction(mainWindow(),
+                  {
+                      .question = i18np("Discard %1 changed line in “%2”?", "Discard %1 changed lines in “%2”?", lines.size(), pathText(shown.file.path)),
+                      .consequences = consequences.join(u' '),
+                      .items = texts,
+                      .button = i18nc("@action:button", "Discard"),
+                      .icon = QStringLiteral("edit-undo"),
+                  },
+                  run,
+                  this);
+}
+
+void CommitWindow::discardFiles(const QList<ChangedFile> &files)
+{
+    using Status = ChangedFile::Status;
+    // Those that will be gone altogether come first, in case the list is cut short.
+    QStringList deleted;
+    QStringList restored;
+    for (const ChangedFile &file : files) {
+        const QString name = pathText(file.path);
+        switch (file.status) {
+        case Status::Untracked:
+        case Status::Added:
+            deleted << i18nc("a file", "%1 (will be deleted)", name);
+            break;
+        case Status::Renamed:
+            deleted << i18nc("a file and its name before", "%1 (will be deleted, and %2 put back)", name, pathText(file.oldPath));
+            break;
+        case Status::Deleted:
+            restored << i18nc("a file", "%1 (will be put back)", name);
+            break;
+        default:
+            restored << name;
+        }
+    }
+    QStringList consequences;
+    if (!deleted.isEmpty()) {
+        consequences << i18np("%1 file that Git has no copy of will be deleted.", "%1 files that Git has no copy of will be deleted.", deleted.size());
+    }
+    if (!restored.isEmpty()) {
+        consequences << i18np("%1 file will be as it is staged or, if it isn't, as in the last commit.",
+                              "%1 files will be as they are staged or, if they aren't, as in the last commit.",
+                              restored.size());
+    }
+    consequences << i18n("This can’t be undone.");
+    confirmAction(mainWindow(),
+                  {
+                      .question = files.size() == 1 ? i18n("Discard the unstaged changes to “%1”?", pathText(files.first().path))
+                                                    : i18n("Discard the unstaged changes to %1 files?", QString::number(files.size())),
+                      .consequences = consequences.join(u' '),
+                      .items = deleted + restored,
+                      .button = i18nc("@action:button", "Discard"),
+                      .icon = QStringLiteral("edit-undo"),
+                  },
+                  [this, files, stamps = m_stamps] {
+                      m_unstaged->preferNextFile();
+                      mainWindow()->actions()->run(
+                          i18n("The changes could not be discarded."),
+                          [files, stamps](const Repository &repository, const auto &done) {
+                              repository.discard(files, stamps, done);
+                          },
+                          this);
+                  },
+                  this);
 }
 
 QList<ChangedFile> CommitWindow::stageableFiles() const
@@ -508,6 +686,7 @@ void CommitWindow::showHead()
 void CommitWindow::showStatus(const WorkingTreeStatus &status)
 {
     m_status = status;
+    m_stamps = repository()->stampFiles(status.unstaged);
     // Each list shows its file when it is filled, so the one whose file should stay comes last.
     const bool stagedLast = m_shownList == m_staged ? !status.staged.isEmpty() : status.unstaged.isEmpty();
     const auto fill = [&status, this](bool staged) {

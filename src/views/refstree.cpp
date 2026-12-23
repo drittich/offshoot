@@ -170,7 +170,6 @@ QList<QTreeWidgetItem *> buildRows(const Refs &refs)
             const QString text = i18nc("@item stash: its message", "%1: %2", ref.name, ref.message);
             QTreeWidgetItem *item = builder.group(stashes, ref.commit, text, QStringLiteral("vcs-stash"));
             item->setData(0, SearchRole, text);
-            item->setData(0, CommitRole, ref.base);
             item->setData(0, RefRole, QVariant::fromValue(ref));
             item->setToolTip(0, text);
             break;
@@ -294,7 +293,14 @@ void RefsTree::load(const std::shared_ptr<Repository> &repository)
 
 void RefsTree::choose(const QTreeWidgetItem *item)
 {
-    const QString commit = item ? item->data(0, CommitRole).toString() : QString();
+    if (!item) {
+        return;
+    }
+    if (const QVariant ref = item->data(0, RefRole); ref.isValid() && ref.value<Ref>().kind == Ref::Kind::Stash) {
+        Q_EMIT stashChosen(ref.value<Ref>());
+        return;
+    }
+    const QString commit = item->data(0, CommitRole).toString();
     if (!commit.isEmpty()) {
         Q_EMIT commitChosen(commit);
     }

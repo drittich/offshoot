@@ -58,11 +58,11 @@ public:
     /**
      * Runs one command that only reads, as part of @p request, without taking optional locks. The callbacks never run before this returns, nor after
      * the Request is dropped. To run a command after another, call this from @p finished with the same
-     * request. Pass @p output to stream standard output as it arrives.
+     * request. Pass @p output to stream standard output as it arrives. @p input becomes git's standard input.
      *
      * Callbacks must not own the request; capture a std::weak_ptr to continue it.
      */
-    void run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output = {}) const;
+    void run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output = {}, const QByteArray &input = {}) const;
 
     /**
      * Runs one command that changes the repository. There is no Request, because nothing may stop such a

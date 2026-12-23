@@ -1,6 +1,7 @@
 #include "windows/filetools.h"
 
 #include "app/commandregistry.h"
+#include "views/diffpanel.h"
 #include "views/fileviewer.h"
 #include "views/pathtext.h"
 
@@ -35,6 +36,14 @@ FileTools::Selection::Selection(const TreeFile &file)
     : stored(storedFile(file))
     , workingPath(file.path)
 {
+}
+
+FileTools::Selection::Selection(const DiffPanel *panel)
+{
+    const std::optional<FileList::Entry> selected = panel->fileList()->selectedFile();
+    if (const std::optional<Comparison> comparison = panel->selectedComparison(); selected && comparison) {
+        *this = Selection(*comparison, selected->file);
+    }
 }
 
 FileTools::FileTools(QWidget *window, const Context &context)

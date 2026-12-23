@@ -14,7 +14,7 @@ void openActionDialog(MainWindow *window, QDialog *dialog)
     dialog->open();
 }
 
-void confirmAction(MainWindow *window, const Confirmation &confirmation, const std::function<void()> &confirmed)
+void confirmAction(MainWindow *window, const Confirmation &confirmation, const std::function<void()> &confirmed, QWidget *origin)
 {
     constexpr qsizetype maximumItems = 10;
     constexpr int maximumItemCharacters = 80;
@@ -30,7 +30,7 @@ void confirmAction(MainWindow *window, const Confirmation &confirmation, const s
         details += QLatin1Char('\n') + i18np("and %1 more", "and %1 more", more);
     }
 
-    auto *box = new QMessageBox(QMessageBox::Warning, i18nc("@title:window", "Confirm"), confirmation.question, QMessageBox::Cancel, window);
+    auto *box = new QMessageBox(QMessageBox::Warning, i18nc("@title:window", "Confirm"), confirmation.question, QMessageBox::Cancel, origin ? origin : window);
     box->setObjectName(QStringLiteral("confirmation"));
     // A desktop's own message box might choose another default button.
     box->setOption(QMessageBox::Option::DontUseNativeDialog);

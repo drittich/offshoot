@@ -129,7 +129,8 @@ QProcessEnvironment userEnvironment()
                              "GIT_OBJECT_DIRECTORY",
                              "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                              "GIT_NAMESPACE",
-                             "GIT_PREFIX"}) {
+                             "GIT_PREFIX",
+                             "GIT_DIFF_OPTS"}) { // Would override the context that a diff asks for.
         environment.remove(QLatin1String(name));
     }
     return environment;
@@ -231,6 +232,18 @@ QProcess *newProcess(const QString &directory, const QProcessEnvironment &enviro
     return process;
 }
 
+void start(QProcess *process, const QByteArray &input)
+{
+    if (input.isEmpty()) {
+        process->start(QIODevice::ReadOnly);
+        return;
+    }
+    process->setStandardInputFile({}); // No longer the null device.
+    process->start(QIODevice::ReadWrite);
+    process->write(input);
+    process->closeWriteChannel();
+}
+
 /// Calls @p finish once, whether the process ran, crashed or couldn't be started.
 void reportResult(QProcess *process, const GitArguments &arguments, const GitRunner::Finished &finish)
 {
@@ -289,7 +302,7 @@ std::shared_ptr<Request::State> GitRunner::newRequest()
     return std::make_shared<Request::State>();
 }
 
-void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output) const
+void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output, const QByteArray &input) const
 {
     if (request->isCancelled()) {
         return;
@@ -317,7 +330,7 @@ void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArg
     });
 
     request->setProcess(process);
-    process->start(QIODevice::ReadOnly);
+    start(process, input);
 }
 
 void GitRunner::runChange(const GitArguments &arguments, Finished finished, const QByteArray &input) const
@@ -331,14 +344,7 @@ void GitRunner::runChange(const GitArguments &arguments, Finished finished, cons
         }
         finished(result);
     });
-    if (input.isEmpty()) {
-        process->start(QIODevice::ReadOnly);
-        return;
-    }
-    process->setStandardInputFile({}); // No longer the null device.
-    process->start(QIODevice::ReadWrite);
-    process->write(input);
-    process->closeWriteChannel();
+    start(process, input);
 }
 
 void GitRunner::runTransfer(const std::shared_ptr<Transfer> &transfer, const GitArguments &arguments, Finished finished) const

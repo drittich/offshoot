@@ -23,6 +23,16 @@ public:
     struct Group {
         QString title;
         Comparison comparison;
+        /// Shows only the file with this path. All files if empty.
+        QByteArray path = {};
+    };
+
+    /// Where a diff that is shown came from.
+    struct ShownDiff {
+        Comparison comparison;
+        ChangedFile file;
+        /// How it was read. The viewer's own options may already be different while it is read again.
+        DiffOptions options;
     };
 
     explicit DiffPanel(QWidget *parent = nullptr);
@@ -40,9 +50,14 @@ public:
     /// Puts a bar above the files and the diff.
     void addBar(QWidget *bar);
 
+    /// Describes the diff in the viewer's text. Nothing if there is none, or if it is known to be outdated.
+    std::optional<ShownDiff> shownDiff() const;
+    /// Says that the diff shown is about to change. It stays until it has been read again, but shownDiff() is empty.
+    void markOutdated();
+
     FileList *fileList() const;
-    /// The selected file and the comparison that lists it.
-    std::optional<std::pair<Comparison, ChangedFile>> selectedChange() const;
+    /// What the selected file is compared in, or nothing if no file is selected.
+    std::optional<Comparison> selectedComparison() const;
     FileViewer *viewer() const;
     /// The border between the list and the diff, whose position the owner may want to remember.
     QSplitter *splitter() const;
@@ -80,4 +95,5 @@ private:
     std::optional<std::pair<QByteArray, Comparison>> m_shown;
     /// The size limit for it. 0 once the user has asked for it whatever its size.
     qsizetype m_sizeLimit = 0;
+    std::optional<ShownDiff> m_shownDiff;
 };

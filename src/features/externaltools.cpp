@@ -20,8 +20,7 @@ FileTools::Selection selectedFile(const MainWindow *window)
         const std::optional<TreeFile> file = window->fileTree()->selectedFile();
         return file ? FileTools::Selection(*file) : FileTools::Selection();
     }
-    const auto change = window->diffPanel()->selectedChange();
-    return change ? FileTools::Selection(change->first, change->second) : FileTools::Selection();
+    return FileTools::Selection(window->diffPanel());
 }
 }
 

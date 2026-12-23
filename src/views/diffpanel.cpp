@@ -44,7 +44,9 @@ DiffPanel::DiffPanel(QWidget *parent)
 
 void DiffPanel::showComparisons(const std::shared_ptr<Repository> &repository, const QList<Group> &groups)
 {
-    const bool isSame = repository == m_repository && std::ranges::equal(groups, m_groups, {}, &Group::comparison, &Group::comparison);
+    const bool isSame = repository == m_repository && std::ranges::equal(groups, m_groups, [](const Group &a, const Group &b) {
+        return a.comparison == b.comparison && a.path == b.path;
+    });
     const bool canChange = std::ranges::any_of(groups, &Comparison::canChange, &Group::comparison);
     if (isSame && !m_needsLoading && !canChange) {
         return;
@@ -77,6 +79,16 @@ void DiffPanel::clear()
     m_files->clear();
 }
 
+std::optional<DiffPanel::ShownDiff> DiffPanel::shownDiff() const
+{
+    return m_viewer->showsText() ? m_shownDiff : std::nullopt;
+}
+
+void DiffPanel::markOutdated()
+{
+    m_shownDiff.reset();
+}
+
 void DiffPanel::showMessage(const QString &text)
 {
     clear();
@@ -93,13 +105,11 @@ FileList *DiffPanel::fileList() const
     return m_files;
 }
 
-std::optional<std::pair<Comparison, ChangedFile>> DiffPanel::selectedChange() const
+std::optional<Comparison> DiffPanel::selectedComparison() const
 {
-    const std::optional<FileList::Entry> selected = m_files->selectedFile();
-    if (!selected || selected->group >= m_groups.size()) {
-        return {};
-    }
-    return std::pair(m_groups[selected->group].comparison, selected->file);
+    return m_files->selectedFile().transform([this](const FileList::Entry &selected) {
+        return m_groups[selected.group].comparison;
+    });
 }
 
 FileViewer *DiffPanel::viewer() const
@@ -115,7 +125,8 @@ QSplitter *DiffPanel::splitter() const
 void DiffPanel::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
-    if (m_needsLoading && !m_files->isHidden()) {
+    const bool hasGivenFile = m_files->isHidden() && std::ranges::all_of(m_groups, &QByteArray::isEmpty, &Group::path); // From showFile().
+    if (m_needsLoading && !hasGivenFile) {
         load();
     }
 }
@@ -134,13 +145,19 @@ void DiffPanel::loadNextGroup()
         return;
     }
     const Group &group = m_groups[m_loaded.size()];
-    m_loadingFiles = m_repository->loadChanges(group.comparison, [this, title = group.title](const std::expected<QList<ChangedFile>, GitError> &result) {
+    m_loadingFiles = m_repository->loadChanges(group.comparison, [this, title = group.title, path = group.path](const std::expected<QList<ChangedFile>, GitError> &result) {
         if (!result) {
             m_needsLoading = true;
             Q_EMIT loadFailed(result.error());
             return;
         }
-        m_loaded.append({title, *result});
+        QList<ChangedFile> files = *result;
+        if (!path.isEmpty()) {
+            files.removeIf([&path](const ChangedFile &file) {
+                return file.path != path;
+            });
+        }
+        m_loaded.append({title, files});
         loadNextGroup();
     });
 }
@@ -157,6 +174,7 @@ void DiffPanel::showSelectedFile()
     if (!shown || shown != m_shown) {
         m_shown = shown;
         m_sizeLimit = automaticSizeLimit;
+        m_shownDiff.reset();
         m_viewer->clear();
     }
     readDiff();
@@ -169,16 +187,20 @@ void DiffPanel::readDiff()
         return;
     }
     const Comparison &comparison = m_groups[selected->group].comparison;
-    const auto show = [this, comparison, file = selected->file](const std::expected<FileDiff, GitError> &result) {
+    const DiffOptions options = m_viewer->diffOptions();
+    const auto show = [this, comparison, file = selected->file, options](const std::expected<FileDiff, GitError> &result) {
         if (!result) {
             readFailed(result.error());
-        } else if (result->isBinary && ImageView::canShow(file.path)) {
+            return;
+        }
+        m_shownDiff = {.comparison = comparison, .file = file, .options = options};
+        if (result->isBinary && ImageView::canShow(file.path)) {
             readImages(comparison, file, *result);
         } else {
             m_viewer->showDiff(file, *result);
         }
     };
-    m_loadingDiff = m_repository->loadFileDiff(comparison, selected->file, m_viewer->diffOptions(), m_sizeLimit, show);
+    m_loadingDiff = m_repository->loadFileDiff(comparison, selected->file, options, m_sizeLimit, show);
 }
 
 void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file, const FileDiff &diff)
@@ -222,6 +244,7 @@ void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file
 
 void DiffPanel::readFailed(const GitError &error)
 {
+    m_shownDiff.reset();
     m_viewer->clear();
     m_needsLoading = true;
     Q_EMIT loadFailed(error);

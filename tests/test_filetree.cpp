@@ -789,7 +789,7 @@ void TestFileTree::showInTreeNeedsAChangedFile()
     AppDriver app({repository.path()});
     QTRY_VERIFY(!app.selectedSubjects().isEmpty());
     clickChangedFile(app, u"Commit 1.txt, added"_s, Qt::RightButton);
-    QCOMPARE(app.enabledEntries(u"changedFileMenu"_s), QStringList(u"Show in File Tree"_s));
+    QVERIFY(app.enabledEntries(u"changedFileMenu"_s).contains(u"Show in File Tree"_s));
     app.press(Qt::Key_Escape);
 
     // T is a letter while the list is being filtered.
@@ -802,7 +802,7 @@ void TestFileTree::showInTreeNeedsAChangedFile()
     // Uncommitted work has no tree.
     app.clickCommit(u"Working directory"_s);
     clickChangedFile(app, u"Commit 1.txt, modified"_s, Qt::RightButton);
-    QCOMPARE(app.disabledEntries(u"changedFileMenu"_s), QStringList(u"Show in File Tree"_s));
+    QVERIFY(app.disabledEntries(u"changedFileMenu"_s).contains(u"Show in File Tree"_s));
 }
 
 void TestFileTree::treeHasAContextMenu()
@@ -825,7 +825,7 @@ void TestFileTree::treeHasAContextMenu()
 
     QTest::keyClicks(search, u"commit"_s);
     openMenu(app.find<QTreeView>(u"fileMatches"_s));
-    QCOMPARE(app.enabledEntries(u"treeFileMenu"_s), QStringList(u"Find File…"_s));
+    QVERIFY(app.enabledEntries(u"treeFileMenu"_s).contains(u"Find File…"_s));
 }
 
 APP_TEST_MAIN(TestFileTree)

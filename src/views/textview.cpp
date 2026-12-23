@@ -273,6 +273,60 @@ const FileDiff &TextView::diff() const
     return m_diff;
 }
 
+QList<int> TextView::changesBetween(int first, int last) const
+{
+    QList<int> changes;
+    // While the text is being replaced, there are no lines.
+    for (int line = first; line <= last && line < m_lines.size(); ++line) {
+        if (m_lines[line].kind == DiffLine::Kind::Added || m_lines[line].kind == DiffLine::Kind::Removed) {
+            changes.append(line);
+        }
+    }
+    return changes;
+}
+
+QList<int> TextView::selectedChanges() const
+{
+    const QTextCursor cursor = textCursor();
+    if (!cursor.hasSelection()) {
+        return changesBetween(cursor.blockNumber(), cursor.blockNumber());
+    }
+    // A line counts if one of its characters is selected, so not if the selection only reaches its edge.
+    const QTextBlock first = document()->findBlock(cursor.selectionStart());
+    const QTextBlock last = document()->findBlock(cursor.selectionEnd());
+    const bool skipsFirst = cursor.selectionStart() == first.position() + first.length() - 1;
+    const bool skipsLast = cursor.selectionEnd() == last.position();
+    return changesBetween(first.blockNumber() + skipsFirst, last.blockNumber() - skipsLast);
+}
+
+QList<int> TextView::hunkChanges() const
+{
+    const auto isHunk = [this](int line) { return m_lines[line].kind == DiffLine::Kind::Hunk; };
+    int first = std::min(textCursor().blockNumber(), int(m_lines.size()) - 1);
+    while (first >= 0 && !isHunk(first)) {
+        --first;
+    }
+    if (first < 0) {
+        return {};
+    }
+    int last = first;
+    while (last + 1 < m_lines.size() && !isHunk(last + 1)) {
+        ++last;
+    }
+    return changesBetween(first, last);
+}
+
+void TextView::moveCursorForMenu(const QPoint &globalPosition)
+{
+    const QPoint position = viewport()->mapFromGlobal(globalPosition);
+    const QTextCursor clicked = cursorForPosition(position);
+    const QTextCursor current = textCursor();
+    const bool isInSelection = current.hasSelection() && clicked.position() >= current.selectionStart() && clicked.position() <= current.selectionEnd();
+    if (viewport()->rect().contains(position) && !isInSelection) {
+        setTextCursor(clicked);
+    }
+}
+
 void TextView::updateGutterWidth()
 {
     // A whole file has only one side.

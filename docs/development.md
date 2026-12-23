@@ -51,6 +51,7 @@ commands->add({.id = u"viewer.toggleSyntax"_s, .text = …, .shortcuts = {Qt::Ke
 - Arguments are `QByteArray`. Keep file paths as the bytes git printed; converting them to `QString` and back can corrupt them.
 - Capture `m_git` by value and the request as a `std::weak_ptr`, never `this`. A read may outlive the `Repository`.
 - For several commands in a row, call `run` again from `finished` with the same request (see `loadHead`).
+- To use a read inside a change, wrap it in `readWithinChange`, which keeps it from being stopped (see `discard`).
 
 The caller keeps the `Request` in a member. Starting the next read by assigning over it cancels the old one, and none of the old callbacks run. Don't add your own staleness checks.
 
@@ -96,7 +97,7 @@ If a change can succeed in several ways, use `runWithResult` and report the resu
 
 ### Add a confirmation
 
-Ask with `confirmAction(window, {...}, confirmed)` before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
+Ask with `confirmAction(window, {...}, confirmed)`, or in a second window `confirmAction(mainWindow(), {...}, confirmed, this)`, before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
 
 If you have to read something first, use `prepare`. It keeps other changes disabled meanwhile:
 
@@ -155,6 +156,17 @@ Then:
 - `message()` is the message as it will be committed, without the comment lines that came from the template.
 - `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
 - `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
+- `Repository::changeLines` stages, unstages or discards lines of a diff. It reads the diff again with the entire file, refuses if that doesn't agree with the diff shown, and builds a patch from it (`partialpatch.cpp`). Because the patch holds the whole file, Git can't apply it anywhere else or to another version.
+- `Repository::discard` takes whole files. It refuses if one has changed since `m_stamps` were taken, which is before the diffs are read, and never deletes anything that is in the way of a file.
+- After starting a change to lines, call `m_diff->markOutdated()`, so that the next key press waits for the new diff.
+
+### The File History window
+
+- `Repository::loadFileHistory` takes a `FileRevision` and gives the commits that changed the file, with its path in each of them. A `git log` with one path isn't enough, because it misses renames.
+- If the revision is in the history of HEAD, later changes are included. Otherwise the history ends at the revision.
+- `RevisionGrid::showCommits` shows a given list of commits instead of reading the history.
+- To add a tab, use `m_tabs` in `createContents()`, and update it in `showSelectedCommit()` and when the tab changes, as `showFile()` does. `pathInSelectedCommit()` is the file's path there; never use the path that the window was opened with.
+- `selectedFile` in `features/filehistory.cpp` gives the file selected in the Diff or File tree tab, with a commit that has it in its history. For a deleted file, that commit doesn't have the file itself.
 
 ## Add a panel
 
@@ -169,7 +181,10 @@ Then:
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - `Repository::loadRemotes` reads the remotes' addresses, and `Remotes::defaultFor(branch)` gives the one to use for a branch.
-- A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
+- A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't. Never give Git a number that was read earlier: `applyStash`, `popStash` and `dropStash` find the stash by its commit first.
+- To stash as part of a larger change, use `pushStash` from `repository/stash.h`. It says whether there was anything to stash. Check first that no merge or similar is unfinished, because stashing cancels it.
+- `git stash apply --index` unstages whatever is staged when it fails, so it is used only while nothing is staged.
+- `ShownStash` says whether the Diff tab shows a stash instead of the selected commit. The grid then has the commit the stash was made on selected, and commands about commits use that one.
 
 ## Move around the grid
 
@@ -219,6 +234,8 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 
 - `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again. `showFile` shows one file's diff without the list, for a window with lists of its own.
 - `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`. With `setMultipleSelection(true)`, use `selectedFiles()` and `selectionChanged`; `selectedFile()` is then the one selected last. Connect to `contextMenuRequested` to offer a menu.
+- A group's `path` limits it to one file, which is read with its status and modes, as the File History window does.
+- `FileContents` reads a commit's file and shows it in a `FileViewer`, including large files, links and submodules. `Repository::loadTreeFile` finds the file by its path.
 - `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way. If the file is large, it offers a button instead: on `loadLargeRequested`, call `showFile` again with `evenIfLarge`.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 
@@ -234,7 +251,8 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 - Pass every `FileViewer` to `window->viewerCommands()->addViewer(viewer)`, which gives it the keys and context menu for reading. A window of its own needs its own `ViewerCommands`.
 - To add a viewer command, add it in `ViewerCommands::addCommands` and list its id in `commandIds()`. It runs for the viewer that has, or last had, the focus. F3 is `viewer.findNext`: `FindBar::hasSearch()` says whether there is a search to continue.
 - `diffOptions()` holds the user's choice of context and whitespace. Read diffs with it. On `diffOptionsChanged`, read the diff again and call `showDiff` without clearing first, so that the reader keeps their place. `DiffPanel` does all this.
-- A diff read with `ignoreWhitespace` leaves changes out, so never build a patch from it. One with no context lines needs `git apply --unidiff-zero`.
+- A diff read with `ignoreWhitespace` leaves changes out, so never build a patch from it.
+- `TextView::selectedChanges()` and `hunkChanges()` give the changed lines at the selection or the cursor. `DiffPanel::shownDiff()` says what the diff shown compares and how it was read, and is empty while the diff is outdated. A right click moves the cursor to the clicked line.
 - For contents, `Repository::loadBlob` reads a blob, and `readWorkingFile` a file on disk.
 - `TextColors` sets the syntax and changed-word formats in short steps after the text appears, so wait for them in tests.
 
@@ -258,7 +276,6 @@ In tests, `TextView`'s accessible description gives the kind and numbers of the 
 - For a git command that opens a program, use `GitRunner::runTool`. It has no `Request`, so nothing stops it.
 - Both let the program outlive the app. Never give such a process a parent or a pipe for its output: the program would end with the app, and with it the user's unsaved work.
 - `storedFile(file)` gives the version of a file that Git has, if it isn't only on disk, and `Repository::saveVersion` writes it as a checkout would.
-- `DiffPanel::selectedChange()` gives the selected file with its comparison.
 - Tests must never start a real program. Put stubs for `xdg-open` and `konsole` first on `PATH`, as `tests/test_externaltools.cpp` does.
 
 ## Filter the grid

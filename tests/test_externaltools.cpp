@@ -312,6 +312,7 @@ private Q_SLOTS:
     void terminalOpensAtTheRoot();
     void chosenTerminalIsUsed();
     void toolsWorkInTheCommitWindow();
+    void toolsWorkInTheHistoryWindow();
     void gridCanBeFilteredByFile();
 };
 
@@ -701,7 +702,7 @@ void TestExternalTools::failedSaveIsReported()
     const TestRepository repository = story();
     AppDriver app({repository.path()});
     openInTree(app, u"story"_s);
-    QTRY_COMPARE(shownText(app), u"two\n"_s);
+    QTRY_COMPARE(shownText(app), u"two"_s);
     const QString id = repository.id(u"HEAD:story"_s);
     QVERIFY(QFile::remove(repository.path(u".git/objects/%1/%2"_s.arg(id.first(2), id.sliced(2)))));
 
@@ -791,6 +792,30 @@ void TestExternalTools::toolsWorkInTheCommitWindow()
     app.press(Qt::Key_F3);
     QTRY_VERIFY(tool.wasStarted());
     QCOMPARE(tool.contents(), "two\nstaged\n");
+
+    app.press(Qt::Key_F4);
+    QTRY_VERIFY(editor.wasStarted());
+    QCOMPARE(editor.arguments(), QStringList{repository.path(u"story"_s)});
+}
+
+void TestExternalTools::toolsWorkInTheHistoryWindow()
+{
+    const TestRepository repository = story();
+    const Stub tool;
+    const Stub editor;
+    useDifftool(repository, tool);
+    useApplication(u"editor"_s, editor.program(), {u"text/plain"_s});
+    AppDriver app({repository.path()});
+    openDiff(app);
+    app.press(Qt::Key_H);
+    QTRY_VERIFY(app.shows(u"fileHistoryWindow"_s));
+    QVERIFY(QTest::qWaitForWindowActive(app.find(u"fileHistoryWindow"_s)));
+    QTRY_VERIFY(shownText(app).contains(u"+two"_s) && app.find(u"diffText"_s)->window()->objectName() == u"fileHistoryWindow"_s);
+
+    app.press(Qt::CTRL | Qt::Key_3);
+    app.press(Qt::Key_F3);
+    QTRY_VERIFY(tool.wasStarted());
+    QCOMPARE(tool.contents(), "one\ntwo\n");
 
     app.press(Qt::Key_F4);
     QTRY_VERIFY(editor.wasStarted());

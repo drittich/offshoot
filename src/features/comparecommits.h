@@ -35,6 +35,9 @@ public:
     QAction *swapAction() const;
     QAction *stopAction() const;
 
+    /// Goes back to showing the selected commit.
+    void stop();
+
 Q_SIGNALS:
     /// The sides or the grid's selection have changed, or may have after a refresh.
     void changed();
@@ -48,7 +51,6 @@ private:
     void compare(const Side &base, const Side &target);
     void toggleBase();
     void swap();
-    void stop();
     void update();
     Side sideFor(const Revision &revision) const;
 

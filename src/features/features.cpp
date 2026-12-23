@@ -8,6 +8,7 @@ void addFeatures(MainWindow *window)
     addDiff(window);
     addFileTree(window);
     addExternalTools(window);
+    addFileHistory(window);
     addRefs(window);
     addBranchAndTagCommands(window);
     addCheckout(window);
@@ -19,4 +20,5 @@ void addFeatures(MainWindow *window)
     addRemoteCommands(window);
     addWorkingTree(window);
     addCommit(window);
+    addStash(window);
 }
