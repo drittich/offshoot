@@ -105,7 +105,8 @@ void openCommitWindow(const AppDriver &app)
     app.press(Qt::CTRL | Qt::Key_Space);
     QTRY_VERIFY(app.shows(u"commitWindow"_s));
     QVERIFY(QTest::qWaitForWindowActive(app.find(u"commitWindow"_s)));
-    QTRY_VERIFY(!unstaged(app).isEmpty() || !staged(app).isEmpty() || !labelText(app, u"commitHint"_s).isEmpty());
+    QTRY_VERIFY(!unstaged(app).isEmpty() || !staged(app).isEmpty() || !labelText(app, u"commitHint"_s).isEmpty()
+                || isEnabled(app, u"commit"_s));
 }
 
 void typeMessage(const AppDriver &app, const QString &text)
@@ -327,6 +328,7 @@ void TestCommitWindow::stageAllLeavesConflictsAndFilteredFiles()
     QVERIFY(!isEnabled(app, u"stageAll"_s));
 
     // Staging the file itself says that the conflict is resolved.
+    repository.write(u"both"_s, "both\n");
     clickFile(app, unstagedList, u"both"_s);
     app.press(Qt::Key_S);
     QTRY_COMPARE(unstaged(app), QStringList());

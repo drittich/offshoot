@@ -6,7 +6,7 @@
 #include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
-#include "repository/committemplate.h"
+#include "repository/conflict.h"
 #include "repository/diff.h"
 #include "repository/filehistory.h"
 #include "repository/filestamp.h"
@@ -17,6 +17,7 @@
 #include "repository/ref.h"
 #include "repository/remote.h"
 #include "repository/reset.h"
+#include "repository/startingmessage.h"
 #include "repository/status.h"
 #include "repository/tree.h"
 
@@ -43,6 +44,14 @@ struct Head {
     {
         return branch.isEmpty();
     }
+};
+
+/// How a correction is melted into the commit it is for.
+enum class CorrectionKind {
+    /// The commit keeps its message.
+    Fixup,
+    /// The messages are combined.
+    Squash,
 };
 
 /// What Repository::findCommit() found.
@@ -187,6 +196,18 @@ public:
     /// Returns to the state before an operation that canBeFinished(). Fails if another commit is being merged by now.
     void abortOperation(const Operation &operation, Callback<void> done) const;
 
+    /**
+     * Settles conflicts by taking one side's version of each file, in the index and on disk. That deletes a file the
+     * side doesn't have. Each has to allow it, see Conflict::canUse(). Whatever else the file on disk contained is lost. Fails if the conflicts aren't the same any more.
+     */
+    void useSide(const QList<Conflict> &conflicts, ConflictSide side, Callback<void> done) const;
+    /// Reads which merge tool is configured. Empty if none is.
+    Request loadMergeTool(Callback<QString> done) const;
+    /// Opens a file in the configured merge tool and waits until it closes. Git settles the conflict if that succeeded.
+    void runMergeTool(const Conflict &conflict, Callback<MergeToolResult> done) const;
+    /// Finds out which of these files, all in conflict, still contain conflict markers.
+    Request loadConflictMarkers(const QList<QByteArray> &paths, Callback<QList<QByteArray>> done) const;
+
     /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
     void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;
 
@@ -211,12 +232,20 @@ public:
     /// Adds untracked files to the .gitignore in the root folder.
     void ignore(const QList<ChangedFile> &files, Callback<void> done) const;
 
-    /// Reads the configured template for commit messages.
-    Request loadCommitTemplate(Callback<CommitTemplate> done) const;
+    /// Reads the message Git prepared for the next commit, such as for a merge, or else the user's template.
+    Request loadStartingMessage(Callback<StartingMessage> done) const;
+    /// Reads the messages of the latest commits that @p commit reaches, except merges, without repetitions.
+    Request loadRecentMessages(const QString &commit, Callback<QStringList> done) const;
     /// Finds out whether the next commit will conclude a merge.
     Request loadIsMerging(Callback<bool> done) const;
     /// Commits what is staged, with the user's hooks and signing settings. The message must not be empty.
     void commit(const QString &message, Callback<void> done) const;
+    /// Replaces the last commit by one with this message and what is staged. Fails if it isn't @p commit any more.
+    void amend(const QString &commit, const QString &message, Callback<void> done) const;
+    /// Commits what is staged as a correction, which a rebase with autosquash later melts into @p target.
+    void commitCorrection(CorrectionKind kind, const QString &target, Callback<void> done) const;
+    /// Lists the remote branches that contain a commit, such as "origin/main".
+    Request loadRemoteBranchesWith(const QString &commit, Callback<QStringList> done) const;
 
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
@@ -246,6 +275,8 @@ private:
     void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Commits with a message given on standard input.
+    void commitWith(const GitArguments &options, const QString &message, Callback<void> done) const;
     /// Runs a read as part of a change. Unlike other reads, nothing can stop it, so @p done is always called.
     template<typename T>
     static void readWithinChange(const std::function<Request(const Callback<T> &)> &read, const Callback<T> &done)

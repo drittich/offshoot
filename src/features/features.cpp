@@ -19,5 +19,6 @@ void addFeatures(MainWindow *window)
     addRemoteCommands(window);
     addWorkingTree(window);
     addCommit(window);
+    addCorrections(window);
     addStash(window);
 }
