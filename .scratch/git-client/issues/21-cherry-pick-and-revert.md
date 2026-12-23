@@ -1,6 +1,6 @@
 # 21: Cherry-pick and revert
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 19
 Spec: ../spec.md (user stories 93, 95)
 
