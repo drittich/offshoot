@@ -1,3 +1,4 @@
+#include "features/remotes.h"
 #include "features/features.h"
 
 #include "app/commandregistry.h"
@@ -11,6 +12,16 @@
 
 namespace
 {
+void openFetchDialog(MainWindow *window, const Remotes &remotes)
+{
+    auto *dialog = new FetchDialog(remotes, remotes.defaultFor(window->head().branch), window);
+    QObject::connect(dialog, &QDialog::accepted, window, [window, dialog] {
+        fetch(window, dialog->options());
+    });
+    openActionDialog(window, dialog);
+}
+}
+
 void fetch(MainWindow *window, const FetchOptions &options)
 {
     const bool all = options.remote.isEmpty();
@@ -21,16 +32,6 @@ void fetch(MainWindow *window, const FetchOptions &options)
                                   });
 }
 
-void openFetchDialog(MainWindow *window, const Remotes &remotes)
-{
-    auto *dialog = new FetchDialog(remotes, remotes.defaultFor(window->head().branch), window);
-    QObject::connect(dialog, &QDialog::accepted, window, [window, dialog] {
-        fetch(window, dialog->options());
-    });
-    openActionDialog(window, dialog);
-}
-
-/// Reads the remotes, which may have changed since the last refresh.
 void withRemotes(MainWindow *window, const std::function<void(const Remotes &)> &then)
 {
     window->actions()->prepare<Remotes>(
@@ -39,7 +40,6 @@ void withRemotes(MainWindow *window, const std::function<void(const Remotes &)> 
             return repository.loadRemotes(done);
         },
         then);
-}
 }
 
 void addRemoteCommands(MainWindow *window)

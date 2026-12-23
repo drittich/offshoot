@@ -11,5 +11,6 @@ class RebaseDialog : public QDialog
     Q_OBJECT
 
 public:
-    RebaseDialog(const QString &branch, const Commit &onto, const RebasePlan &plan, QWidget *parent);
+    /// @p rewrittenBranch is the remote branch at @p onto if commits were removed from it that the branch still has, or else empty.
+    RebaseDialog(const QString &branch, const Commit &onto, const RebasePlan &plan, const QString &rewrittenBranch, QWidget *parent);
 };

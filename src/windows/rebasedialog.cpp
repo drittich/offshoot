@@ -22,7 +22,7 @@ QStringList describe(const QList<Commit> &commits)
 }
 }
 
-RebaseDialog::RebaseDialog(const QString &branch, const Commit &onto, const RebasePlan &plan, QWidget *parent)
+RebaseDialog::RebaseDialog(const QString &branch, const Commit &onto, const RebasePlan &plan, const QString &rewrittenBranch, QWidget *parent)
     : QDialog(parent)
 {
     setObjectName(QStringLiteral("rebaseDialog"));
@@ -37,6 +37,13 @@ RebaseDialog::RebaseDialog(const QString &branch, const Commit &onto, const Reba
                     QStringLiteral("movedCommits"),
                     i18np("%1 commit is moved:", "%1 commits are moved, in this order:", plan.moved.size()),
                     describe(plan.moved));
+    }
+    if (!rewrittenBranch.isEmpty()) {
+        QLabel *warning = createText(i18n("Commits have been removed from “%1” that this branch still has. If they are among those above, the rebase "
+                                          "brings them back.",
+                                          rewrittenBranch));
+        warning->setObjectName(QStringLiteral("rewrittenWarning"));
+        layout->addWidget(warning);
     }
     if (!plan.alreadyThere.isEmpty()) {
         addItemList(layout,

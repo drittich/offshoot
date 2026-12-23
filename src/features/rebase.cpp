@@ -76,6 +76,10 @@ struct Rebase {
     Commit onto;
     /// How messages call it.
     QString ontoName;
+    /// Whether to show the preview even if there is nothing unusual in it.
+    bool alwaysPreview = true;
+    /// The remote branch at @p onto, if commits were removed from it that the current branch still has.
+    QString rewrittenBranch = {};
     RebasePlan plan = {};
 };
 
@@ -98,7 +102,7 @@ void start(MainWindow *window, const Rebase &rebase)
 
 void showPreview(MainWindow *window, const Rebase &rebase)
 {
-    auto *dialog = new RebaseDialog(rebase.head.branch, rebase.onto, rebase.plan, window);
+    auto *dialog = new RebaseDialog(rebase.head.branch, rebase.onto, rebase.plan, rebase.rewrittenBranch, window);
     QObject::connect(dialog, &QDialog::accepted, window, [=] {
         start(window, rebase);
     });
@@ -120,7 +124,12 @@ void loadUncommitted(MainWindow *window, Rebase rebase)
             rebase.plan.uncommitted.removeIf([](const ChangedFile &file) {
                 return file.oldMode == ChangedFile::submoduleMode && file.newMode == ChangedFile::submoduleMode;
             });
-            showPreview(window, rebase);
+            const bool isUnusual = !rebase.plan.uncommitted.isEmpty() || rebase.plan.mergeCount > 0 || !rebase.rewrittenBranch.isEmpty();
+            if (rebase.alwaysPreview || isUnusual) {
+                showPreview(window, rebase);
+            } else {
+                start(window, rebase);
+            }
         });
 }
 
@@ -147,6 +156,18 @@ bool canRebase(const MainWindow *window)
     return window->repository() && window->repository()->hasWorkTree() && !window->head().isDetached() && !window->head().commit.isEmpty() && onto
         && onto->id != window->head().commit && window->operationNotice()->operation().kind == Operation::Kind::None;
 }
+}
+
+void rebaseOntoFetched(MainWindow *window, const Head &head, const FetchedBranch &fetched, const QString &name)
+{
+    loadPlan(window,
+             {
+                 .head = head,
+                 .onto = fetched.commit,
+                 .ontoName = i18nc("name of a branch or tag", "“%1”", name),
+                 .alwaysPreview = false,
+                 .rewrittenBranch = fetched.wasRewritten ? name : QString(),
+             });
 }
 
 void continueRebase(MainWindow *window)

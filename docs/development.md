@@ -95,6 +95,13 @@ If a change can succeed in several ways, use `runWithResult` and report the resu
 - Every git command asks for passwords through `SSH_ASKPASS`, `ksshaskpass` or another `ssh-askpass`, in that order. A cancelled prompt makes git fail.
 - `GitError` and the live output never contain credentials. `GitResult::output` can, so don't show it. Show a remote's address with `shownAddress`.
 
+### Pull
+
+- `features/pull.cpp` fetches with `Repository::fetchForPull`, then calls `merge` (`features/merge.h`) or `rebaseOntoFetched` (`features/rebase.h`) as a second change. If the first of two changes uses the network, start it with `runNetworkWithResult`. Its `then` isn't called after a failure, a cancel or a switch to another repository, but check `window->isVisible()`, because the user may have closed the window.
+- `fetchForPull` reads the fetched commit from `FETCH_HEAD`, as `git pull` does. The remote-tracking branch may be missing, or be left over from a branch deleted on the remote.
+- `Remotes::upstreamOf(branch)` gives a branch's upstream. `withRemotes` and `fetch` are in `features/remotes.h`.
+- `RemoteBranchFields` is the part of a dialog that asks for a remote and one of its branches.
+
 ### Add a confirmation
 
 Ask with `confirmAction(window, {...}, confirmed)`, or in a second window `confirmAction(mainWindow(), {...}, confirmed, this)`, before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
