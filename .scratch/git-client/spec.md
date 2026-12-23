@@ -198,6 +198,15 @@ The reference images in the repo's examples folder are the guide for layout. The
 131. As a developer, I want to open a terminal at the repository (Ctrl+G), so that I can do anything the app doesn't cover.
 132. As a Fedora user, I want to install the app as an RPM with a launcher entry and icon, so that it behaves like any other application.
 
+### Worktrees
+
+133. As a developer, I want the left panel to list the repository's worktrees with their folder and branch, so that I can see where each branch is checked out.
+134. As a developer, I want to see which worktree I'm in, and which are locked or have lost their folder, so that I know what state they are in.
+135. As a developer, I want to open another worktree from the left panel or from the message that a branch is in use there, so that I can switch to it without looking for its folder.
+136. As a developer, I want to create a worktree from a branch or commit, so that I can work on something else without disturbing my current files.
+137. As a developer, I want to remove a worktree after being warned about anything I would lose, so that I can clean up safely.
+138. As a developer, I want to clean up entries of worktrees whose folders are gone, so that their branches can be used again.
+
 ## Implementation Decisions
 
 ### Platform
@@ -310,7 +319,8 @@ Defaults follow the current Git Extensions source. The same key can have differe
 - Interactive rebase, including editing, reordering or automatically squashing commits.
 - A built-in merge editor or side-by-side diff editor; external tools handle these.
 - Submodule management beyond showing that a submodule changed.
-- Creating or managing worktrees, bisect, reflog browsing, Git notes, patches and archives.
+- Moving, locking and repairing worktrees.
+- Bisect, reflog browsing, Git notes, patches and archives.
 - GitHub or other hosting integration, including pull requests.
 - Plugins, custom scripts and avatars downloaded from the internet.
 - Other platforms, and packaging formats other than RPM.

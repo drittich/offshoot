@@ -1,7 +1,7 @@
 # 30: Shortcut editor, keyboard audit and theme pass
 
 Status: ready-for-agent
-Blocked by: 02, 09, 10, 11, 13, 15, 17, 21, 22, 24, 25, 26, 29
+Blocked by: 02, 09, 10, 11, 13, 15, 17, 21, 22, 24, 25, 26, 29, 34, 35, 36
 Spec: ../spec.md (user stories 18, 125, 126, 127)
 
 ## What to build
