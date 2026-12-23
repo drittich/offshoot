@@ -188,13 +188,11 @@ void FileList::setGroups(const QList<Group> &groups)
     }
     filter();
     QList<QTreeWidgetItem *> stillThere;
-    if (m_tree->selectionMode() == QAbstractItemView::ExtendedSelection) {
-        const QList<QTreeWidgetItem *> items = shownItems(false);
-        std::ranges::copy_if(items, std::back_inserter(stillThere), [&](const QTreeWidgetItem *item) {
-            const Entry entry = *entryOf(item);
-            return selectedBefore.contains(std::pair(entry.group, entry.file.path));
-        });
-    }
+    const QList<QTreeWidgetItem *> items = shownItems(false);
+    std::ranges::copy_if(items, std::back_inserter(stillThere), [&](const QTreeWidgetItem *item) {
+        const Entry entry = *entryOf(item);
+        return selectedBefore.contains(std::pair(entry.group, entry.file.path));
+    });
     ensureSelection(stillThere.isEmpty() || stillThere.contains(sameFile) ? sameFile : stillThere.first());
     for (QTreeWidgetItem *item : std::as_const(stillThere)) {
         item->setSelected(true);

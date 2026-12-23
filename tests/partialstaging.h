@@ -111,9 +111,9 @@ inline void showFile(const AppDriver &app, const QString &list, const QString &n
 /// Without a second text, only puts the cursor on the line.
 inline void select(const AppDriver &app, const QString &from, const QString &to = {})
 {
-    app.press(Qt::CTRL | Qt::Key_2);
     auto *view = app.find<QPlainTextEdit>(u"diffText"_s);
     QVERIFY(view);
+    view->setFocus();
     QTextBlock block = view->document()->begin();
     while (block.isValid() && !block.text().startsWith(u"@@"_s)) {
         block = block.next();
@@ -154,9 +154,10 @@ inline QByteArray onDisk(const TestRepository &repository, const QString &path)
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("missing");
 }
 
+/// This can run again and again while the app changes the index: Git would otherwise lock that to refresh it.
 inline QString status(const TestRepository &repository)
 {
-    return repository.git({u"status"_s, u"--porcelain"_s, u"--untracked-files=all"_s});
+    return repository.git({u"--no-optional-locks"_s, u"status"_s, u"--porcelain"_s, u"--untracked-files=all"_s});
 }
 
 /// The added and removed lines between two states, in alphabetical order.
@@ -221,8 +222,8 @@ inline void closeMenu(const AppDriver &app)
     // Offscreen, the menu becomes the active window a moment later, and nothing makes the one below active again.
     QVERIFY(QTest::qWaitForWindowActive(menu));
     QTest::keyClick(menu, Qt::Key_Escape);
-    app.find(u"commitWindow"_s)->activateWindow();
-    QVERIFY(QTest::qWaitForWindowActive(app.find(u"commitWindow"_s)));
+    menu->parentWidget()->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(menu->parentWidget()));
 }
 
 inline const QStringList lineCommands{u"Stage Lines"_s, u"Unstage Lines"_s, u"Discard Lines…"_s, u"Stage Hunk"_s, u"Unstage Hunk"_s, u"Discard Hunk…"_s};

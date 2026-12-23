@@ -24,15 +24,6 @@ const QList<WindowCommand> &windowCommands()
         {u"commitWindow.commitAndPush"_s, i18nc("@action", "Commit && &Push"), {}, commit},
         {u"commitWindow.recentMessages"_s, i18nc("@action", "&Recent Messages…"), {}, commit},
         {u"commitWindow.refresh"_s, i18nc("@action", "&Refresh"), {Qt::Key_F5}, commit},
-        {u"commitWindow.stage"_s, i18nc("@action", "&Stage"), {Qt::Key_S}, commitUnstaged},
-        {u"commitWindow.discard"_s, i18nc("@action", "&Discard Changes…"), {Qt::Key_R}, commitUnstaged},
-        {u"commitWindow.unstage"_s, i18nc("@action", "&Unstage"), {Qt::Key_U}, commitStaged},
-        {u"commitWindow.stageLines"_s, i18nc("@action", "&Stage Lines"), {Qt::Key_S}, commitViewer},
-        {u"commitWindow.unstageLines"_s, i18nc("@action", "&Unstage Lines"), {Qt::Key_U}, commitViewer},
-        {u"commitWindow.discardLines"_s, i18nc("@action", "Disca&rd Lines…"), {Qt::Key_R}, commitViewer},
-        {u"commitWindow.stageHunk"_s, i18nc("@action", "Stage Hunk"), {Qt::SHIFT | Qt::Key_S}, commitViewer},
-        {u"commitWindow.unstageHunk"_s, i18nc("@action", "Unstage Hunk"), {Qt::SHIFT | Qt::Key_U}, commitViewer},
-        {u"commitWindow.discardHunk"_s, i18nc("@action", "Discard Hunk…"), {Qt::SHIFT | Qt::Key_R}, commitViewer},
 
         {u"fileHistory.goToGrid"_s, i18nc("@action", "Go to Commits"), {Qt::CTRL | Qt::Key_1}, history},
         {u"fileHistory.goToCommit"_s, i18nc("@action", "Go to Commit Details"), {Qt::CTRL | Qt::Key_2}, history},
@@ -76,6 +67,11 @@ QStringList otherScopes(const QString &mainWindowCommand)
     // The commands of FileTools.
     if (QStringList{u"file.difftool"_s, u"file.edit"_s, u"file.openTemporary"_s, u"file.saveAs"_s}.contains(mainWindowCommand)) {
         return {commitUnstaged, commitStaged, historyDiff};
+    }
+    // The commands of StagingCommands.
+    if (mainWindowCommand.startsWith("staging."_L1)) {
+        const bool isForLines = mainWindowCommand.endsWith("Lines"_L1) || mainWindowCommand.endsWith("Hunk"_L1);
+        return {isForLines ? commitViewer : mainWindowCommand == "staging.unstage"_L1 ? commitStaged : commitUnstaged};
     }
     return {};
 }

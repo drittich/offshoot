@@ -266,6 +266,7 @@ void TestDefaultShortcuts::fileListKeys()
     };
     if (tab == 1) {
         keys << Key{Qt::Key_T, u"file.showInTree"_s};
+        keys << Key{Qt::Key_S, u"staging.stage"_s} << Key{Qt::Key_U, u"staging.unstage"_s} << Key{Qt::Key_R, u"staging.discard"_s};
     }
     check(keys);
 }
@@ -290,6 +291,20 @@ const QList<Key> &readingKeys()
     };
     return keys;
 }
+
+/// Those for lines and hunks of uncommitted changes.
+const QList<Key> &stagingKeys()
+{
+    static const QList<Key> keys{
+        {Qt::Key_S, u"staging.stageLines"_s},
+        {Qt::Key_U, u"staging.unstageLines"_s},
+        {Qt::Key_R, u"staging.discardLines"_s},
+        {Qt::SHIFT | Qt::Key_S, u"staging.stageHunk"_s},
+        {Qt::SHIFT | Qt::Key_U, u"staging.unstageHunk"_s},
+        {Qt::SHIFT | Qt::Key_R, u"staging.discardHunk"_s},
+    };
+    return keys;
+}
 }
 
 void TestDefaultShortcuts::viewerKeys_data()
@@ -310,7 +325,7 @@ void TestDefaultShortcuts::viewerKeys()
     }
     focus(u"diffText"_s, tab);
     record(m_app->window()->commands(), m_app->window());
-    check(readingKeys());
+    check(tab == 1 ? readingKeys() + stagingKeys() : readingKeys());
 }
 
 void TestDefaultShortcuts::commitWindowKeys_data()
@@ -350,20 +365,12 @@ void TestDefaultShortcuts::commitWindowPanelKeys()
         {Qt::CTRL | Qt::Key_F3, u"file.openTemporary"_s},
     };
     m_app->find(u"unstagedFiles"_s)->setFocus();
-    check(tools + QList<Key>{{Qt::Key_S, u"commitWindow.stage"_s}, {Qt::Key_R, u"commitWindow.discard"_s}});
+    check(tools + QList<Key>{{Qt::Key_S, u"staging.stage"_s}, {Qt::Key_R, u"staging.discard"_s}});
     m_app->find(u"stagedFiles"_s)->setFocus();
-    check(tools + QList<Key>{{Qt::Key_U, u"commitWindow.unstage"_s}});
+    check(tools + QList<Key>{{Qt::Key_U, u"staging.unstage"_s}});
     QTRY_VERIFY(m_app->shows(u"diffText"_s)); // The other list's file is being read.
     m_app->find(u"diffText"_s)->setFocus();
-    check(readingKeys()
-          + QList<Key>{
-              {Qt::Key_S, u"commitWindow.stageLines"_s},
-              {Qt::Key_U, u"commitWindow.unstageLines"_s},
-              {Qt::Key_R, u"commitWindow.discardLines"_s},
-              {Qt::SHIFT | Qt::Key_S, u"commitWindow.stageHunk"_s},
-              {Qt::SHIFT | Qt::Key_U, u"commitWindow.unstageHunk"_s},
-              {Qt::SHIFT | Qt::Key_R, u"commitWindow.discardHunk"_s},
-          });
+    check(readingKeys() + stagingKeys());
 }
 
 void TestDefaultShortcuts::lettersAreTypedInTextFields_data()

@@ -5,8 +5,10 @@
 #include "features/comparecommits.h"
 #include "views/comparisonbar.h"
 #include "views/diffpanel.h"
+#include "views/filelist.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
+#include "windows/stagingcommands.h"
 #include "windows/viewercommands.h"
 #include "windows/windowsizes.h"
 
@@ -98,6 +100,30 @@ void rememberSplitter(QSplitter *splitter)
         settings.writeEntry(key, splitter->saveState());
     });
 }
+
+/// Lets the user stage and unstage while the panel shows uncommitted work.
+void addStaging(MainWindow *window, DiffPanel *panel)
+{
+    FileList *files = panel->fileList();
+    auto *staging = new StagingCommands({
+        .mainWindow = window,
+        .window = window,
+        .commands = window->commands(),
+        .unstaged = files,
+        .staged = files,
+        .diff = panel,
+    });
+    const QStringList ids = StagingCommands::unstagedFileCommandIds() + StagingCommands::stagedFileCommandIds();
+    for (const QString &id : ids) {
+        window->commands()->addToMenu(id, MenuId::ChangedFile, 0);
+    }
+    // The file's diff is read again each time.
+    QObject::connect(files, &FileList::selectedFileChanged, staging, [files, staging] {
+        if (const QList<ChangedFile> selected = files->selectedFiles(); !selected.isEmpty()) {
+            staging->noteShownFiles(selected);
+        }
+    });
+}
 }
 
 void addDiff(MainWindow *window)
@@ -107,6 +133,7 @@ void addDiff(MainWindow *window)
     panel->splitter()->setObjectName(QStringLiteral("diffSplitter"));
     rememberSplitter(panel->splitter());
     window->viewerCommands()->addViewer(panel->viewer());
+    addStaging(window, panel);
     window->detailTabs()->addTab(panel, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));
 
     auto *shownStash = new ShownStash(window);

@@ -20,6 +20,7 @@ In the Commit window I can stage, unstage or discard exactly the hunks or lines 
 ## Comments
 
 - The commands are in the diff's context menu; whole files are discarded with R or the context menu of the unstaged list. Without a selection, the line commands act on the cursor's line. A selected line counts if at least one of its characters is selected, so Shift+Down from the start of a line selects only that line.
+- The same commands are in the main window's Diff tab for uncommitted changes, with the same questions. (Added after the final review.) There, one file can be selected at a time.
 - R works on unstaged changes only. To discard a staged change, unstage it first.
 - A right click in any diff now moves the cursor to the clicked line, unless it is in the selection, so that the menu acts on that line.
 - If a line without a final newline gets another line after it, it gains a newline in the file's style.

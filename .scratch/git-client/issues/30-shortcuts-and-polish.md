@@ -23,7 +23,7 @@ All the Git Extensions keys in the spec work where I expect, I can change any of
 
 - Tools > Settings holds only the shortcut editor for now. It lists the commands of every window, also those without a default key. Two keys can be set for each command, each a single key press: keys in a row can't mean one thing in a panel and another in its window.
 - A clash is the same key in the same window or the same panel. A key that a panel has and its window too is no clash, because the panel's wins. The dialog can't be accepted while there is a clash. Recent repositories aren't listed.
-- S, U and R stage, unstage and discard in the Commit window only, where the spec's stories put staging. They do nothing in the main window's Diff tab.
+- S, U and R stage, unstage and discard in the Commit window and, for the Working directory and Commit index rows, in the main window's Diff tab, as the spec's table of keys says. A key changed in Settings changes in both. (Corrected after the final review: they used to work in the Commit window only.)
 - The editor uses a part of KXmlGui that needs KDE Frameworks 6.12, so the build and the package now ask for that.
 - Window sizes, panels and columns now start in proportion to the font. Sizes that the user has set are still remembered.
 - Syntax colours are moved towards the text colour where they would be hard to read on an added or removed line.

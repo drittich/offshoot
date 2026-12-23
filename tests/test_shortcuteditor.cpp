@@ -153,11 +153,11 @@ void TestShortcutEditor::showsTheKeysOfEveryWindow()
     QCOMPARE(keys(u"Left panel"_s, u"Open Worktree"_s), u"Return, Enter"_s);
     QCOMPARE(keys(u"File lists"_s, u"File History"_s), u"H"_s);
     QCOMPARE(keys(u"Text and diff viewer"_s, u"Syntax Colors"_s), u"X"_s);
+    // The Commit window has these too.
+    QCOMPARE(keys(u"File lists"_s, u"Stage"_s), u"S"_s);
+    QCOMPARE(keys(u"Text and diff viewer"_s, u"Stage Hunk"_s), u"Shift+S"_s);
     // These windows aren't open.
     QCOMPARE(keys(u"Commit window"_s, u"Stage All"_s), u"Ctrl+S"_s);
-    QCOMPARE(keys(u"Commit window: unstaged files"_s, u"Stage"_s), u"S"_s);
-    QCOMPARE(keys(u"Commit window: staged files"_s, u"Unstage"_s), u"U"_s);
-    QCOMPARE(keys(u"Commit window: diff"_s, u"Stage Hunk"_s), u"Shift+S"_s);
     QCOMPARE(keys(u"File History window"_s, u"Go to Blame"_s), u"Ctrl+5"_s);
     QCOMPARE(keys(u"File History window: blame"_s, u"Blame Previous Revision"_s), u"B"_s);
     // A command without a key can be given one.
@@ -232,8 +232,8 @@ void TestShortcutEditor::allowsTheSameKeyInDifferentPlaces()
     // The Commit window has Ctrl+S.
     record(u"Main window"_s, u"Show Left Panel"_s, Qt::CTRL | Qt::Key_S);
     QCOMPARE(clash(), QString());
-    // And there, S means something else in each panel.
-    record(u"File lists"_s, u"File History"_s, Qt::Key_S);
+    // The viewer beside the list has X.
+    record(u"File lists"_s, u"File History"_s, Qt::Key_X);
     QCOMPARE(clash(), QString());
     press(QDialogButtonBox::Ok);
     QTRY_VERIFY(!m_app->shows(u"settingsDialog"_s));
@@ -247,9 +247,8 @@ void TestShortcutEditor::allowsTheSameKeyInDifferentPlaces()
 void TestShortcutEditor::reportsAClashInAWindowThatIsClosed()
 {
     open();
-    // The viewer's commands are the same in the Commit window, whose diff has S for staging.
     record(u"Text and diff viewer"_s, u"Syntax Colors"_s, Qt::Key_S);
-    QVERIFY2(clash().contains(u"“Stage Lines” (Commit window: diff)"_s), qPrintable(clash()));
+    QVERIFY2(clash().contains(u"“Stage Lines” (Text and diff viewer)"_s), qPrintable(clash()));
     record(u"Text and diff viewer"_s, u"Syntax Colors"_s, Qt::Key_X);
     QCOMPARE(clash(), QString());
 
@@ -359,7 +358,7 @@ void TestShortcutEditor::searchFindsCommandsAndKeys()
     open();
     auto *search = m_app->find<QLineEdit>(u"shortcutSearch"_s);
     search->setText(u"stage hunk"_s);
-    QCOMPARE(rows(), QStringList({u"Commit window: diff: Stage Hunk"_s, u"Commit window: diff: Unstage Hunk"_s}));
+    QCOMPARE(rows(), QStringList({u"Text and diff viewer: Stage Hunk"_s, u"Text and diff viewer: Unstage Hunk"_s}));
     search->setText(u"ctrl+alt+c"_s);
     QCOMPARE(rows(), QStringList({u"Main window: Show Left Panel"_s}));
     search->setText(u"no such command"_s);

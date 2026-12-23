@@ -43,7 +43,7 @@ commands->add({.id = u"viewer.toggleSyntax"_s, .text = …, .shortcuts = {Qt::Ke
 
 The user can change every shortcut in Tools > Settings (Ctrl+,), also those of commands that have none by default. `.shortcuts` is only the default, so don't write a key in a message or label: read it from the action.
 
-- The editor lists the main window's commands from its registry. The other windows aren't open then, so their commands are listed in `app/windowcommands.cpp`, with text, default shortcuts and scope. Add yours there, and leave `text` and `shortcuts` out of `add`.
+- The editor lists the main window's commands from its registry. The other windows aren't open then, so their commands are listed in `app/windowcommands.cpp`, with text, default shortcuts and scope. Add yours there, and leave `text` and `shortcuts` out of `add`. A command that the main window has too, such as those of `FileTools` and `StagingCommands`, is registered with both in every window; add its other scopes to `otherScopes`.
 - Set `description` if the text is clear only in its menu, such as "Commit Hash" under Copy to Clipboard.
 - Two commands clash if they have a key in common in the same scope, which is a whole window or one panel. `ShortcutEditor` reports that, and the dialog can't be accepted until it is resolved.
 - `tests/test_defaultshortcuts.cpp` presses every key of the spec's table in every panel.
@@ -168,7 +168,7 @@ Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never 
 
 `CommitWindow`, opened by `features/commit.cpp`, is the example. Derive from `SecondaryWindow` and pass it the main window. That gives it:
 
-- **`commands()`**, a `CommandRegistry` of its own. Shortcuts for the whole window work only while that window is active, and panel shortcuts work as in the main window. Commands with `changesRepository` are disabled in every window while a change runs. Prefix ids with the window, as in `commitWindow.stage`. There is no menu bar unless a command names a menu; `action(id)` gives a button or your own `QMenu` its entry.
+- **`commands()`**, a `CommandRegistry` of its own. Shortcuts for the whole window work only while that window is active, and panel shortcuts work as in the main window. Commands with `changesRepository` are disabled in every window while a change runs. Prefix ids with the window, as in `commitWindow.commit`. There is no menu bar unless a command names a menu; `action(id)` gives a button or your own `QMenu` its entry.
 - **`viewerCommands()`**, for the window's file viewers.
 - **`repository()`**, which never changes. The window closes when another repository is opened or this one is closed.
 - **`showMessage` and `showError`**, the banner above the contents. Pass the contents to `setContents`.
@@ -193,8 +193,8 @@ Then:
 - `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
 - `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
 - `Repository::changeLines` stages, unstages or discards lines of a diff. It reads the diff again with the entire file, refuses if that doesn't agree with the diff shown, and builds a patch from it (`partialpatch.cpp`). Because the patch holds the whole file, Git can't apply it anywhere else or to another version.
-- `Repository::discard` takes whole files. It refuses if one has changed since `m_stamps` were taken, which is before the diffs are read, and never deletes anything that is in the way of a file.
-- After starting a change to lines, call `m_diff->markOutdated()`, so that the next key press waits for the new diff.
+- `StagingCommands` has the commands `staging.*`, which stage, unstage and discard files, lines and hunks, for this window and for the main window's Diff tab. The Diff tab has one list for both kinds of changes, so the commands look at the comparison it shows.
+- `Repository::discard` takes whole files. It refuses if one has changed since `StagingCommands::noteShownFiles` was called, which is before the diffs are read, and never deletes anything that is in the way of a file.
 
 ### The File History window
 
@@ -397,7 +397,7 @@ APP_TEST_MAIN(TestThing)
 
 It also needs these includes: `app/application.h`, `harness/appdriver.h`, `harness/environment.h`, `harness/fixtures.h` and `<QApplication>`.
 
-Tests go through the main window, and check only what a user sees or what `git` reports. Git runs in the background, so wait with `QTRY_COMPARE` or `QTRY_VERIFY`, never a fixed delay. Run one test with `./build/bin/test_<feature> <function>`.
+Tests go through the main window, and check only what a user sees or what `git` reports. Git runs in the background, so wait with `QTRY_COMPARE` or `QTRY_VERIFY`, never a fixed delay. Don't wait for a change to the index with `git status` or `git diff`: they lock the index to refresh it, and the app's own command can then fail. Add `--no-optional-locks`. Run one test with `./build/bin/test_<feature> <function>`.
 
 A slow test holds up the whole suite. If its time goes into many data rows, let CTest run it in several parts at once, as `tests/test_lineselections.cpp` does: add the rows for which `isInThisPart` is true, and set the number of parts in `tests/CMakeLists.txt`. Run by hand, the program does everything.
 

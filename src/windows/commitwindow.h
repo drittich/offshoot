@@ -14,6 +14,7 @@ class QCheckBox;
 class QLabel;
 class QMenu;
 class QSplitter;
+class StagingCommands;
 
 /**
  * Where a commit is prepared: the unstaged and staged files, the diff of the selected one, and the message.
@@ -35,25 +36,12 @@ private:
     QWidget *createContents();
     void addCommands();
     void addFileCommands();
-    /// The commands for lines and hunks, which are in the diff's context menu.
-    void addLineCommands();
     QWidget *createButtons(const QStringList &commandIds);
     void restoreLayout();
 
     /// The files that Stage All takes: those shown, except files in conflict, which are staged only one by one.
     QList<ChangedFile> stageableFiles() const;
-    void stage(const QList<ChangedFile> &files);
-    void unstage(const QList<ChangedFile> &files);
     void ignoreSelected();
-    /// Asks first.
-    void discardFiles(const QList<ChangedFile> &files);
-
-    /// Whether the diff shown lets the action change some of its lines.
-    bool canChangeLines(LineAction action) const;
-    /// Stages, unstages or, after asking, discards lines of the diff shown.
-    void changeLines(LineAction action, const QList<int> &lines);
-    /// Notices when lines are selected or no longer are.
-    void updateLineSelection();
 
     /// Reads the message that the commit starts with, then calls @p done, whether it could be read or not.
     void loadMessage(const std::function<void()> &done);
@@ -88,6 +76,7 @@ private:
     QLabel *m_diffTitle;
     DiffPanel *m_diff;
     FileTools *m_tools;
+    StagingCommands *m_staging;
     MessageEditor *m_message;
     QCheckBox *m_amend;
     QLabel *m_hint;
@@ -110,10 +99,6 @@ private:
     QString m_messageError;
     /// The user has switched Amend since the message was last read.
     bool m_isSwitchingAmend = false;
-    /// The state of the unstaged files on disk before their diffs were read.
-    FileStamps m_stamps;
-    bool m_hasSelectedChanges = false;
-    bool m_hasHunkChanges = false;
     bool m_isMerging = false;
     bool m_isCommitting = false;
 };

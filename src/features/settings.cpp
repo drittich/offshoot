@@ -42,9 +42,6 @@ QString windowGroup(const QString &scope)
     static const QHash<QString, QString> names{
         {WindowScope::all, i18nc("@title:group", "Commit, File History and Resolve Conflicts windows")},
         {WindowScope::commit, i18nc("@title:group", "Commit window")},
-        {WindowScope::commitUnstaged, i18nc("@title:group", "Commit window: unstaged files")},
-        {WindowScope::commitStaged, i18nc("@title:group", "Commit window: staged files")},
-        {WindowScope::commitViewer, i18nc("@title:group", "Commit window: diff")},
         {WindowScope::history, i18nc("@title:group", "File History window")},
         {WindowScope::historyBlame, i18nc("@title:group", "File History window: blame")},
         {WindowScope::conflicts, i18nc("@title:group", "Resolve Conflicts window")},
