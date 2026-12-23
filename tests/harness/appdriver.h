@@ -49,6 +49,9 @@ public:
     /// The text of the message banner, or empty when it isn't shown.
     QString message() const;
 
+    /// Everything in the open confirmation: the question, the consequences and each item of its lists after a bullet. Empty if there is none.
+    QString confirmation() const;
+
     /// The text of every commit in one of the revision grid's columns, found by its heading.
     QStringList gridColumn(const QString &heading) const;
     /// The Message column.

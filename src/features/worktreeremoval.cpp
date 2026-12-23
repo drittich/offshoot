@@ -5,7 +5,6 @@
 #include "views/refstree.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
-#include "windows/listconfirmation.h"
 #include "windows/mainwindow.h"
 
 #include <KLocalizedString>
@@ -42,9 +41,9 @@ QStringList pathTexts(const QList<QByteArray> &paths)
     return texts;
 }
 
-ListConfirmation::Items lostCommitList(const QList<Commit> &lost)
+Confirmation::Items lostCommitList(const QList<Commit> &lost)
 {
-    ListConfirmation::Items list{
+    Confirmation::Items list{
         .name = QStringLiteral("lostCommits"),
         .heading = i18np("%1 commit is on no branch or tag, and will be lost:", "%1 commits are on no branch or tag, and will be lost:", lost.size()),
         .items = {},
@@ -56,7 +55,7 @@ ListConfirmation::Items lostCommitList(const QList<Commit> &lost)
 }
 
 /// Everything that will be lost, by kind.
-QList<ListConfirmation::Items> lossLists(const WorktreeRemoval &removal, const QList<Commit> &lost)
+QList<Confirmation::Items> lossLists(const WorktreeRemoval &removal, const QList<Commit> &lost)
 {
     const QList<QByteArray> &repositories = removal.contents.repositories;
     QList<QByteArray> uncommitted;
@@ -144,24 +143,24 @@ void withLostCommits(MainWindow *window, const QString &failure, const QList<Wor
 
 void confirmRemoval(MainWindow *window, const QString &failure, const WorktreeRemoval &removal, const QList<Commit> &lost)
 {
-    const QList<ListConfirmation::Items> lists = lossLists(removal, lost);
-    const bool losesFiles = std::ranges::any_of(lists.sliced(1), [](const ListConfirmation::Items &list) {
+    const QList<Confirmation::Items> lists = lossLists(removal, lost);
+    const bool losesFiles = std::ranges::any_of(lists.sliced(1), [](const Confirmation::Items &list) {
         return !list.items.isEmpty();
     });
-    confirmLists(window,
-                 {
-                     .title = i18nc("@title:window", "Remove Worktree"),
-                     .question = i18n("Remove the worktree “%1”?", pathText(removal.worktree.name())),
-                     .consequences = consequences(removal, lost, losesFiles),
-                     .lists = lists,
-                     .button = i18nc("@action:button", "Remove Worktree"),
-                     .icon = QStringLiteral("edit-delete"),
-                 },
-                 [=] {
-                     window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
-                         repository.removeWorktree(removal, lost, done);
-                     });
-                 });
+    confirmAction(window,
+                  {
+                      .title = i18nc("@title:window", "Remove Worktree"),
+                      .question = i18n("Remove the worktree “%1”?", pathText(removal.worktree.name())),
+                      .consequences = consequences(removal, lost, losesFiles),
+                      .lists = lists,
+                      .button = i18nc("@action:button", "Remove Worktree"),
+                      .icon = QStringLiteral("edit-delete"),
+                  },
+                  [=] {
+                      window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
+                          repository.removeWorktree(removal, lost, done);
+                      });
+                  });
 }
 
 void confirmCleanUp(MainWindow *window, const QList<Worktree> &missing)
@@ -174,29 +173,29 @@ void confirmCleanUp(MainWindow *window, const QList<Worktree> &missing)
             items << (worktree.branch.isEmpty() ? i18nc("@item path of a worktree, short commit hash", "%1 (detached at %2)", path, worktree.shortCommit)
                                                 : i18nc("@item path of a worktree, its branch", "%1 (branch %2)", path, branchName(worktree)));
         }
-        confirmLists(window,
-                     {
-                         .title = i18nc("@title:window", "Clean Up Missing Worktrees"),
-                         .question = i18np("Remove the entry of %1 worktree whose folder is missing?",
-                                           "Remove the entries of %1 worktrees whose folders are missing?",
-                                           missing.size()),
-                         .consequences = i18n("Branches and their commits stay. What Git still has only for these worktrees will be lost: changes that were "
-                                              "staged, unfinished merges or rebases, and commits in submodules that were never pushed.\n"
-                                              "If a folder is only on a drive that isn’t connected now, cancel and connect it first."),
-                         .lists = {{
-                                       .name = QStringLiteral("missingWorktrees"),
-                                       .heading = i18nc("@label list of worktrees", "Folders that are missing:"),
-                                       .items = items,
-                                   },
-                                   lostCommitList(lost)},
-                         .button = i18nc("@action:button", "Clean Up"),
-                         .icon = QStringLiteral("edit-clear-all"),
-                     },
-                     [=] {
-                         window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
-                             repository.removeMissingWorktrees(missing, lost, done);
-                         });
-                     });
+        confirmAction(window,
+                      {
+                          .title = i18nc("@title:window", "Clean Up Missing Worktrees"),
+                          .question = i18np("Remove the entry of %1 worktree whose folder is missing?",
+                                            "Remove the entries of %1 worktrees whose folders are missing?",
+                                            missing.size()),
+                          .consequences = i18n("Branches and their commits stay. What Git still has only for these worktrees will be lost: changes that were "
+                                               "staged, unfinished merges or rebases, and commits in submodules that were never pushed.\n"
+                                               "If a folder is only on a drive that isn’t connected now, cancel and connect it first."),
+                          .lists = {{
+                                        .name = QStringLiteral("missingWorktrees"),
+                                        .heading = i18nc("@label list of worktrees", "Folders that are missing:"),
+                                        .items = items,
+                                    },
+                                    lostCommitList(lost)},
+                          .button = i18nc("@action:button", "Clean Up"),
+                          .icon = QStringLiteral("edit-clear-all"),
+                      },
+                      [=] {
+                          window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
+                              repository.removeMissingWorktrees(missing, lost, done);
+                          });
+                      });
     });
 }
 

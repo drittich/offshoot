@@ -13,7 +13,6 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -153,15 +152,9 @@ void closeMenu(const AppDriver &app)
     app.find<QMenu>(u"commitMenu"_s)->close();
 }
 
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
-
 void confirm(const AppDriver &app)
 {
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     app.find<QPushButton>(u"confirmButton"_s)->click();
 }
 
@@ -332,12 +325,12 @@ void TestCherryPick::leavingNeedsConfirmation()
     const QString before = state(repository);
 
     press(app, button);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    QVERIFY2(confirmation(app).contains(u"cherry-pick"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"• shared.txt"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    QVERIFY2(app.confirmation().contains(u"cherry-pick"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"• shared.txt"_s), qPrintable(app.confirmation()));
     app.press(Qt::Key(key));
 
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QTRY_VERIFY(isButtonEnabled(app, u"Continue"_s));
     QCOMPARE(state(repository), before);
 }
@@ -357,7 +350,7 @@ void TestCherryPick::leavingStopsIfReplaced()
     AppDriver app({repository.path()});
     waitUntilLoaded(app);
     press(app, button);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     repository.git({u"cherry-pick"_s, u"--abort"_s});
     gitThatStops(repository, {u"revert"_s, u"topic"_s});
@@ -393,9 +386,9 @@ void TestCherryPick::abortsSeries()
     const TestRepository repository = series();
     AppDriver app({repository.path()});
     press(app, u"Abort…"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     // Unlike for a single commit, there is one that would be lost.
-    QVERIFY2(confirmation(app).contains(u"commits already created from this series will be removed"_s), qPrintable(confirmation(app)));
+    QVERIFY2(app.confirmation().contains(u"commits already created from this series will be removed"_s), qPrintable(app.confirmation()));
     confirm(app);
 
     QTRY_COMPARE(notice(app), QString());
@@ -434,8 +427,8 @@ void TestCherryPick::finishesSeriesBetweenCommits()
 
     press(app, button);
     if (button == u"Abort…"_s) {
-        QTRY_VERIFY(!confirmation(app).isEmpty());
-        QVERIFY2(confirmation(app).contains(u"stay"_s), qPrintable(confirmation(app)));
+        QTRY_VERIFY(!app.confirmation().isEmpty());
+        QVERIFY2(app.confirmation().contains(u"stay"_s), qPrintable(app.confirmation()));
         confirm(app);
     }
 

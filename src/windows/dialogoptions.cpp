@@ -1,5 +1,7 @@
 #include "windows/dialogoptions.h"
 
+#include <KLocalizedString>
+
 #include <QLabel>
 #include <QListWidget>
 #include <QRadioButton>
@@ -32,12 +34,15 @@ void addItemList(QVBoxLayout *layout, const QString &name, const QString &headin
 {
     auto *list = new QListWidget;
     list->setObjectName(name);
-    list->setAccessibleName(heading);
-    list->setUniformItemSizes(true);
+    list->setAccessibleName(heading.isEmpty() ? i18n("What is affected") : heading);
+    // Long names and subjects can be scrolled to their end.
+    list->setTextElideMode(Qt::ElideNone);
     list->addItems(items);
     // Room for a few lines. Longer lists scroll.
     const qsizetype lines = std::clamp<qsizetype>(items.size(), 2, 6);
     list->setMinimumHeight(int(lines + 1) * list->fontMetrics().lineSpacing());
-    layout->addWidget(createText(heading));
+    if (!heading.isEmpty()) {
+        layout->addWidget(createText(heading));
+    }
     layout->addWidget(list, 1);
 }

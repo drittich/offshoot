@@ -178,7 +178,7 @@ void TestDialogKeys::everyControlCanBeReached_data()
     QTest::newRow("detached") << u"Main work"_s << none << u"commit.checkOut"_s << u"detachedDialog"_s << none;
     QTest::newRow("stash") << none << none << u"stash.create"_s << u"stashDialog"_s << u"stashMessage"_s;
     QTest::newRow("create worktree") << u"Main work"_s << none << u"commit.createWorktree"_s << u"createWorktreeDialog"_s << u"branchName"_s;
-    QTest::newRow("remove worktree") << none << u"linked: side"_s << u"worktree.remove"_s << u"listConfirmation"_s << none;
+    QTest::newRow("remove worktree") << none << u"linked: side"_s << u"worktree.remove"_s << u"confirmation"_s << none;
 }
 
 QWidget *TestDialogKeys::openDialog()

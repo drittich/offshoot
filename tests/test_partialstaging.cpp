@@ -87,7 +87,7 @@ void TestPartialStaging::hunkAtTheCursor()
     QTRY_COMPARE(changes(app).size(), 5);
     select(app, u"-1"_s);
     app.press(Qt::SHIFT | Qt::Key_R);
-    QTRY_VERIFY(confirmationText(app).contains(u"Discard 2 changed lines in “file”?"_s));
+    QTRY_VERIFY(app.confirmation().contains(u"Discard 2 changed lines in “file”?"_s));
     confirm(app);
     QTRY_COMPARE(onDisk(repository, u"file"_s), onlySecond);
     QCOMPARE(inIndex(repository, u"file"_s), before);
@@ -179,15 +179,15 @@ void TestPartialStaging::discardsPartOfANewFile()
 
     select(app, u"+b"_s);
     app.press(Qt::Key_R);
-    QTRY_VERIFY(confirmation(app));
-    QVERIFY(!confirmationText(app).contains(u"the file will be deleted"_s));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
+    QVERIFY(!app.confirmation().contains(u"the file will be deleted"_s));
     confirm(app);
     QTRY_COMPARE(onDisk(repository, u"folder/new"_s), "a\nc\n");
     QTRY_COMPARE(changes(app), QStringList({u"+a"_s, u"+c"_s}));
 
     select(app, u"+a"_s, u"+c"_s);
     app.press(Qt::Key_R);
-    QTRY_VERIFY(confirmationText(app).contains(u"the file will be deleted"_s));
+    QTRY_VERIFY(app.confirmation().contains(u"the file will be deleted"_s));
     confirm(app);
     QTRY_COMPARE(status(repository), QString());
     QCOMPARE(onDisk(repository, u"folder/new"_s), "missing");
@@ -331,7 +331,7 @@ void TestPartialStaging::refusesDiscardWhenTheFileChangedWhileAsking()
     showFile(app, unstagedList, u"file"_s);
     select(app, u"+b"_s);
     app.press(Qt::Key_R);
-    QTRY_VERIFY(confirmation(app));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
     repository.write(u"file"_s, "a\nb\nc\nprecious\n");
     confirm(app);
     expectFailure(app, u"has changed since its diff was shown"_s);
@@ -371,7 +371,7 @@ void TestPartialStaging::unavailableWhileWhitespaceIsIgnored()
         app.press(key);
         app.press(Qt::SHIFT | key);
     }
-    QVERIFY(!confirmation(app));
+    QVERIFY(!app.shows(u"confirmation"_s));
     QCOMPARE(inIndex(repository, u"file"_s), "a\nb\n");
 
     app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_W);
@@ -572,7 +572,7 @@ void TestPartialStaging::lettersAreTypedInTheSearchField()
         app.press(key);
     }
     QCOMPARE(field->text(), u"sur"_s);
-    QVERIFY(!confirmation(app));
+    QVERIFY(!app.shows(u"confirmation"_s));
     QCOMPARE(inIndex(repository, u"file"_s), "a\n");
 }
 
@@ -585,9 +585,9 @@ void TestPartialStaging::discardNamesWhatIsLost()
     for (const Qt::Key key : {Qt::Key_Return, Qt::Key_Escape}) {
         select(app, u"-old"_s, u"+new two"_s);
         app.press(Qt::Key_R);
-        QTRY_VERIFY(confirmation(app));
+        QTRY_VERIFY(app.shows(u"confirmation"_s));
         for (const QString &text : {u"Discard 3 changed lines in “file”?"_s, u"2 added lines will be deleted"_s, u"1 removed line will be put back"_s, u"• -old"_s, u"• +new one"_s, u"• +new two"_s}) {
-            QVERIFY2(confirmationText(app).contains(text), qPrintable(confirmationText(app)));
+            QVERIFY2(app.confirmation().contains(text), qPrintable(app.confirmation()));
         }
         app.press(key);
         returnToCommitWindow(app);
@@ -622,7 +622,7 @@ void TestPartialStaging::discardsFiles()
 
     // One file, by its context menu's key.
     app.press(Qt::Key_R);
-    QTRY_VERIFY(confirmationText(app).startsWith(u"Discard the unstaged changes to “changed”?"_s));
+    QTRY_VERIFY(app.confirmation().startsWith(u"Discard the unstaged changes to “changed”?"_s));
     confirm(app);
     QTRY_COMPARE(files(app, unstagedList).size(), 10);
     QCOMPARE(onDisk(repository, u"changed"_s), "committed\r\n");
@@ -632,9 +632,9 @@ void TestPartialStaging::discardsFiles()
     app.press(Qt::CTRL | Qt::Key_A);
     clickFile(app, unstagedList, u"kept"_s, Qt::ControlModifier);
     app.press(Qt::Key_R);
-    QTRY_VERIFY(confirmation(app));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
     for (const QString &text : {u"Discard the unstaged changes to 9 files?"_s, u"5 files that Git has no copy of will be deleted."_s, u"new too (will be deleted)"_s, u"deleted (will be put back)"_s, u"• staged too"_s}) {
-        QVERIFY2(confirmationText(app).contains(text), qPrintable(confirmationText(app)));
+        QVERIFY2(app.confirmation().contains(text), qPrintable(app.confirmation()));
     }
     confirm(app);
     QTRY_COMPARE(files(app, unstagedList), QStringList{u"kept, modified"_s});
@@ -660,7 +660,7 @@ void TestPartialStaging::discardingFilesNeedsConsent()
         clickFile(app, unstagedList, u"file"_s);
         clickFile(app, unstagedList, u"new"_s, Qt::ControlModifier);
         app.press(Qt::Key_R);
-        QTRY_VERIFY(confirmation(app));
+        QTRY_VERIFY(app.shows(u"confirmation"_s));
         app.press(key);
         returnToCommitWindow(app);
         QTest::qWait(50); // Nothing should happen.
@@ -672,7 +672,7 @@ void TestPartialStaging::discardingFilesNeedsConsent()
     app.press(Qt::CTRL | Qt::Key_1);
     app.press(Qt::CTRL | Qt::Key_A);
     app.press(Qt::Key_R);
-    QVERIFY(!confirmation(app));
+    QVERIFY(!app.shows(u"confirmation"_s));
 }
 
 void TestPartialStaging::discardRefusesChangedFiles()

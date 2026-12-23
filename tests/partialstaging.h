@@ -12,7 +12,6 @@
 #include <QFile>
 #include <QLineEdit>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QLabel>
 #include <QPlainTextEdit>
@@ -171,17 +170,6 @@ inline QByteArrayList changedLines(const TestRepository &repository, const QStri
     return lines;
 }
 
-inline QMessageBox *confirmation(const AppDriver &app)
-{
-    return app.find<QMessageBox>(u"confirmation"_s);
-}
-
-inline QString confirmationText(const AppDriver &app)
-{
-    const auto *box = confirmation(app);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
-
 /// Closes the window's dialog by one of its buttons or keys, and goes back to the Commit window.
 inline void returnToCommitWindow(const AppDriver &app)
 {
@@ -192,8 +180,8 @@ inline void returnToCommitWindow(const AppDriver &app)
 
 inline void confirm(const AppDriver &app)
 {
-    QTRY_VERIFY(confirmation(app));
-    QCOMPARE(confirmation(app)->parentWidget(), app.find(u"commitWindow"_s));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
+    QCOMPARE(app.find(u"confirmation"_s)->parentWidget(), app.find(u"commitWindow"_s));
     QTest::mouseClick(app.find<QPushButton>(u"confirmButton"_s), Qt::LeftButton);
     returnToCommitWindow(app);
 }

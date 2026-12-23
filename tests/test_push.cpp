@@ -14,7 +14,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 
@@ -188,11 +187,6 @@ void createFile(const QString &path)
     QVERIFY(QFile(path).open(QIODevice::WriteOnly));
 }
 
-QMessageBox *confirmation(const AppDriver &app)
-{
-    return app.find<QMessageBox>(u"confirmation"_s);
-}
-
 void confirm(const AppDriver &app)
 {
     auto *button = app.find<QPushButton>(u"confirmButton"_s);
@@ -208,7 +202,7 @@ void askForForcePush(const AppDriver &app)
     QVERIFY(force && force->isEnabled() && !force->isChecked());
     force->click();
     accept(app);
-    QTRY_VERIFY(confirmation(app));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
 }
 
 /// Selects a branch of the remote "origin" in the left panel and presses Delete.
@@ -225,7 +219,7 @@ void askToDelete(const AppDriver &app, const QString &branch)
     app.press(Qt::Key_Right);
     app.clickRef(branch);
     app.press(Qt::Key_Delete);
-    QTRY_VERIFY(confirmation(app));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
 }
 
 /// Adds the branch topic with a commit of its own, only on the remote.
@@ -690,12 +684,12 @@ void TestPush::forcePushNeedsConfirmation()
 
     askForForcePush(app);
 
-    QVERIFY2(confirmation(app)->text().contains(u"“main”"_s) && confirmation(app)->text().contains(u"“origin/main”"_s),
-             qPrintable(confirmation(app)->text()));
-    QVERIFY2(confirmation(app)->informativeText().contains(u"1 commit"_s), qPrintable(confirmation(app)->informativeText()));
-    QVERIFY2(confirmation(app)->informativeText().contains(u"From a colleague"_s), qPrintable(confirmation(app)->informativeText()));
+    QVERIFY2(app.confirmation().contains(u"“main”"_s) && app.confirmation().contains(u"“origin/main”"_s),
+             qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"1 commit"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"From a colleague"_s), qPrintable(app.confirmation()));
     app.press(QKeySequence(key));
-    QTRY_VERIFY(!confirmation(app));
+    QTRY_VERIFY(!app.shows(u"confirmation"_s));
     QVERIFY(!app.shows(u"transferDialog"_s));
     QCOMPARE(refsOf(remote), before);
 }
@@ -789,8 +783,8 @@ void TestPush::deletesRemoteBranch()
 
     askToDelete(app, u"topic"_s);
 
-    QVERIFY2(confirmation(app)->text().contains(u"“topic”"_s) && confirmation(app)->text().contains(u"“origin”"_s), qPrintable(confirmation(app)->text()));
-    QVERIFY2(confirmation(app)->informativeText().contains(u"On the topic"_s), qPrintable(confirmation(app)->informativeText()));
+    QVERIFY2(app.confirmation().contains(u"“topic”"_s) && app.confirmation().contains(u"“origin”"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"On the topic"_s), qPrintable(app.confirmation()));
     confirm(app);
     QTRY_VERIFY2(app.message().contains(u"“topic” was deleted on “origin”"_s), qPrintable(app.message() + failure(app)));
     QVERIFY(!hasBranch(shared.remote, u"refs/heads/topic"_s));
@@ -815,7 +809,7 @@ void TestPush::remoteBranchDeletionCanBeDeclined()
     askToDelete(app, u"topic"_s);
     app.press(QKeySequence(key));
 
-    QTRY_VERIFY(!confirmation(app));
+    QTRY_VERIFY(!app.shows(u"confirmation"_s));
     QVERIFY(!app.shows(u"transferDialog"_s));
     QCOMPARE(refsOf(shared.remote), before);
 }
@@ -915,7 +909,7 @@ void TestPush::amendingAndPushingNeverForces()
     QTRY_VERIFY(app.find<QAbstractButton>(u"commitAndPush"_s)->isEnabled());
 
     commitAndPush(app);
-    QTRY_VERIFY(confirmation(app));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
     confirm(app);
 
     QTRY_VERIFY(!failure(app).isEmpty());

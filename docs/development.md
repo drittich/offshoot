@@ -138,7 +138,7 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does. A change that moves the current branch has to go where the user saw it: pass the `Head` that was shown, and use `unlessHeadChanged`.
 
-`confirmAction` cuts a long list short. To show several lists, or all of one, use `confirmLists` from `windows/listconfirmation.h`.
+The dialog shows every item in a list that scrolls, so don't shorten the list or a name in it. For things of several kinds, give `lists` with a heading each instead of `items`.
 
 For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`.
 
@@ -406,7 +406,7 @@ A slow test holds up the whole suite. If its time goes into many data rows, let 
 `tests/test_branchesandtags.cpp` has an example of each.
 
 - **Success:** act through keys or menus, then check the repository with `git`. Wait for the result, since the change runs in the background.
-- **Confirmation:** find the `QMessageBox` called `confirmation` and check that it states the loss. Its go-ahead button is `confirmButton`. Also test that Enter and Escape both leave the repository unchanged.
+- **Confirmation:** check that `app.confirmation()`, which has everything the dialog says, states the loss. The dialog is called `confirmation`. Its go-ahead button is `confirmButton`. Also test that Enter and Escape both leave the repository unchanged.
 - **Failure:** cause a real one, for example with `TestRepository::setHook`, and read the labels `failureMessage` and `failureOutput`.
 - **While it runs:** `hold()` makes git wait before it changes a ref, until `release()`. Wait for `isHolding()` before checking anything.
 

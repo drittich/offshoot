@@ -469,7 +469,7 @@ void CommitWindow::changeLines(LineAction action, const QList<int> &lines)
 void CommitWindow::discardFiles(const QList<ChangedFile> &files)
 {
     using Status = ChangedFile::Status;
-    // Those that will be gone altogether come first, in case the list is cut short.
+    // Those that will be gone altogether come first.
     QStringList deleted;
     QStringList restored;
     for (const ChangedFile &file : files) {

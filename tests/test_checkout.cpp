@@ -12,7 +12,10 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QListWidget>
 #include <QRadioButton>
+#include <QScreen>
+#include <QScrollBar>
 
 using namespace Qt::StringLiterals;
 
@@ -25,6 +28,7 @@ private Q_SLOTS:
     void keepsChanges();
     void stashesChanges();
     void discardsChangesAfterConfirmation();
+    void confirmationNamesEveryFile();
     void cancellingLosesNothing_data();
     void cancellingLosesNothing();
     void keptChangesAreNeverOverwritten();
@@ -108,12 +112,6 @@ void chooseChanges(const AppDriver &app, const QString &option)
     app.find<QPushButton>(u"acceptButton"_s)->click();
 }
 
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
-
 void confirm(const AppDriver &app)
 {
     auto *button = app.find<QPushButton>(u"confirmButton"_s);
@@ -187,9 +185,9 @@ void TestCheckout::discardsChangesAfterConfirmation()
 
     app.doubleClickRef(u"topic"_s);
     chooseChanges(app, u"discardChanges"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     QCOMPARE(currentBranch(repository), u"main"_s);
-    const QString text = confirmation(app);
+    const QString text = app.confirmation();
     QVERIFY2(text.contains(u"2 files"_s) && text.contains(u"shared.txt"_s) && text.contains(u"staged.txt"_s), qPrintable(text));
     QVERIFY2(!text.contains(u"untracked.txt"_s), qPrintable(text));
     confirm(app);
@@ -221,7 +219,7 @@ void TestCheckout::cancellingLosesNothing()
     app.doubleClickRef(u"topic"_s);
     if (atConfirmation) {
         chooseChanges(app, u"discardChanges"_s);
-        QTRY_VERIFY(!confirmation(app).isEmpty());
+        QTRY_VERIFY(!app.confirmation().isEmpty());
     } else {
         QTRY_VERIFY(app.shows(u"localChangesDialog"_s));
     }
@@ -280,7 +278,7 @@ void TestCheckout::untrackedAndIgnoredFilesAreNeverOverwritten()
     app.doubleClickRef(u"topic"_s);
     chooseChanges(app, option);
     if (option == u"discardChanges"_s) {
-        QTRY_VERIFY(!confirmation(app).isEmpty());
+        QTRY_VERIFY(!app.confirmation().isEmpty());
         confirm(app);
     }
 
@@ -302,7 +300,7 @@ void TestCheckout::changesMadeSinceConfirmationAreNotDiscarded()
     waitForBranches(app, 2);
     app.doubleClickRef(u"topic"_s);
     chooseChanges(app, u"discardChanges"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     repository.write(u"other.txt"_s, "written meanwhile\n");
     confirm(app);
@@ -413,14 +411,14 @@ void TestCheckout::warnsBeforeLeavingCommitsBehind()
     waitForBranches(app, 2);
 
     app.doubleClickRef(u"topic"_s);
-    QTRY_VERIFY2(confirmation(app).contains(u"On no branch"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"1 commit "_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"On no branch"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"1 commit "_s), qPrintable(app.confirmation()));
     app.press(Qt::Key_Return);
     QTRY_VERIFY(!QApplication::activeModalWidget());
     QCOMPARE(repository.id(), id);
 
     app.doubleClickRef(u"topic"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     confirm(app);
     QTRY_COMPARE(currentBranch(repository), u"topic"_s);
 }
@@ -603,6 +601,36 @@ void TestCheckout::bareRepositoryHasNothingToCheckOut()
     app.press(Qt::Key_Escape);
     app.openRefMenu(u"topic"_s);
     QVERIFY(app.disabledEntries(u"refMenu"_s).contains(u"Check Out"_s));
+}
+
+void TestCheckout::confirmationNamesEveryFile()
+{
+    const TestRepository repository = withTopic();
+    const QString folder = u"a folder with quite a long name"_s;
+    QStringList files{folder + u'/' + folder + u'/' + folder + u"/file"_s};
+    for (int i = 0; i < 40; ++i) {
+        files << u"file %1"_s.arg(i);
+    }
+    for (const QString &file : files) {
+        repository.write(file, "mine\n");
+    }
+    repository.git({u"add"_s, u"--all"_s});
+    AppDriver app({repository.path()});
+    waitForBranches(app, 2);
+
+    app.doubleClickRef(u"topic"_s);
+    chooseChanges(app, u"discardChanges"_s);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    const QStringList text = app.confirmation().split(u'\n');
+    for (const QString &file : files) {
+        QVERIFY2(text.contains(u"• "_s + file), qPrintable(file));
+    }
+    // The long name can be read to its end.
+    const auto *list = app.find<QListWidget>(u"confirmationItems"_s);
+    QVERIFY(list->textElideMode() == Qt::ElideNone && list->horizontalScrollBar()->maximum() > 0);
+    // The buttons are still in reach.
+    const QWidget *dialog = app.find(u"confirmation"_s);
+    QVERIFY(dialog->screen()->availableGeometry().contains(dialog->frameGeometry()));
 }
 
 APP_TEST_MAIN(TestCheckout)

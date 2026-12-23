@@ -75,14 +75,14 @@ void ask(const AppDriver &app, const QString &row, const QString &entry)
     openMenu(app, row);
     QVERIFY(app.enabledEntries(u"worktreeMenu"_s).contains(entry));
     app.choose(u"worktreeMenu"_s, entry);
-    QTRY_VERIFY(app.shows(u"listConfirmation"_s));
+    QTRY_VERIFY(app.shows(u"confirmation"_s));
 }
 
 /// The confirmation's text, without the lists.
 QString confirmation(const AppDriver &app)
 {
     QStringList text;
-    if (const auto *dialog = app.find(u"listConfirmation"_s)) {
+    if (const auto *dialog = app.find(u"confirmation"_s)) {
         for (const auto *label : dialog->findChildren<QLabel *>()) {
             text << label->text();
         }
@@ -93,7 +93,7 @@ QString confirmation(const AppDriver &app)
 QStringList items(const AppDriver &app, const QString &list)
 {
     QStringList texts;
-    if (const auto *dialog = app.find(u"listConfirmation"_s)) {
+    if (const auto *dialog = app.find(u"confirmation"_s)) {
         if (const auto *widget = dialog->findChild<QListWidget *>(list)) {
             for (int row = 0; row < widget->count(); ++row) {
                 texts << widget->item(row)->text();
@@ -200,7 +200,7 @@ void TestRemoveWorktree::cancellingChangesNothing()
     ask(app, u"linked: side"_s, removeEntry);
     app.press(QKeySequence(key));
 
-    QTRY_VERIFY(!app.shows(u"listConfirmation"_s));
+    QTRY_VERIFY(!app.shows(u"confirmation"_s));
     app.press(Qt::Key_F5);
     QTRY_VERIFY(showsRow(app, u"linked: side"_s));
     QCOMPARE(worktrees(main), before);
@@ -532,7 +532,7 @@ void TestRemoveWorktree::cancellingCleanUpChangesNothing()
     ask(app, u"linked: side (folder missing)"_s, cleanUpEntry);
     app.press(Qt::Key_Return);
 
-    QTRY_VERIFY(!app.shows(u"listConfirmation"_s));
+    QTRY_VERIFY(!app.shows(u"confirmation"_s));
     QCOMPARE(worktrees(main), before);
 }
 

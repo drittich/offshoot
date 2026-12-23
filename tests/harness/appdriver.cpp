@@ -14,7 +14,9 @@
 #include <QContextMenuEvent>
 #include <QFileDialog>
 #include <QItemSelectionModel>
+#include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QTreeView>
@@ -61,6 +63,27 @@ QWidget *AppDriver::findWidget(const QString &objectName) const
         }
     }
     return found;
+}
+
+QString AppDriver::confirmation() const
+{
+    const QWidget *dialog = findWidget(QStringLiteral("confirmation"));
+    if (!dialog) {
+        return {};
+    }
+    QStringList text;
+    const QList<QLabel *> labels = dialog->findChildren<QLabel *>();
+    for (const QLabel *label : labels) {
+        text << label->text();
+    }
+    const QList<QListWidget *> lists = dialog->findChildren<QListWidget *>();
+    for (const QListWidget *list : lists) {
+        for (int row = 0; row < list->count(); ++row) {
+            text << QStringLiteral("• ") + list->item(row)->text();
+        }
+    }
+    text.removeAll(QString());
+    return text.join(QLatin1Char('\n'));
 }
 
 bool AppDriver::shows(const QString &objectName) const

@@ -7,7 +7,6 @@
 #include <QCheckBox>
 #include <QFile>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScopeGuard>
@@ -126,12 +125,6 @@ QStringList files(const AppDriver &app)
         }
     }
     return rows;
-}
-
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
 }
 
 QString failure(const AppDriver &app)
@@ -468,11 +461,11 @@ void TestStash::dropsAfterConfirmation()
     openStashes(app, 2);
 
     chooseForStash(app, u"stash@{1}: On main: Older"_s, u"Drop Stash…"_s);
-    QTRY_VERIFY(confirmation(app).contains(u"Older"_s));
-    QVERIFY2(confirmation(app).contains(u"2 files"_s), qPrintable(confirmation(app)));
-    QVERIFY(confirmation(app).contains(u"a.txt"_s));
-    QVERIFY(confirmation(app).contains(u"new.txt"_s));
-    QVERIFY(!confirmation(app).contains(u"b.txt"_s));
+    QTRY_VERIFY(app.confirmation().contains(u"Older"_s));
+    QVERIFY2(app.confirmation().contains(u"2 files"_s), qPrintable(app.confirmation()));
+    QVERIFY(app.confirmation().contains(u"a.txt"_s));
+    QVERIFY(app.confirmation().contains(u"new.txt"_s));
+    QVERIFY(!app.confirmation().contains(u"b.txt"_s));
     QCOMPARE(::stashes(repository).size(), 2);
     app.find<QPushButton>(u"confirmButton"_s)->click();
 

@@ -9,7 +9,6 @@
 #include <QFile>
 #include <QLabel>
 #include <QListWidget>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
@@ -120,12 +119,6 @@ QStringList items(const AppDriver &app, const QString &list)
     return texts;
 }
 
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
-
 void confirm(const AppDriver &app)
 {
     auto *button = app.find<QPushButton>(u"confirmButton"_s);
@@ -233,9 +226,9 @@ void TestReset::detachedHeadMovesNoBranch()
     QVERIFY2(!text.contains(u"leave the branch"_s) && text.contains(u"3 commits leave HEAD"_s), qPrintable(text));
     QVERIFY2(text.contains(u"1 of them is on no branch or tag"_s), qPrintable(text));
     choose(app, u"hardReset"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    QVERIFY2(confirmation(app).contains(u"No branch is moved"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"1 commit is on no branch or tag"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    QVERIFY2(app.confirmation().contains(u"No branch is moved"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"1 commit is on no branch or tag"_s), qPrintable(app.confirmation()));
     confirm(app);
 
     QTRY_COMPARE(repository.id(), target);
@@ -255,9 +248,9 @@ void TestReset::hardResetSaysWhatIsLost()
 
     openReset(app, u"Commit 1"_s);
     choose(app, u"hardReset"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     QVERIFY(repository.id(u"main"_s) != target);
-    const QString text = confirmation(app);
+    const QString text = app.confirmation();
     QVERIFY2(text.contains(u"“main”"_s), qPrintable(text));
     QVERIFY2(text.contains(u"2 files"_s) && text.contains(u"shared.txt"_s) && text.contains(u"staged.txt"_s), qPrintable(text));
     QVERIFY2(!text.contains(u"untracked.txt"_s), qPrintable(text));
@@ -281,7 +274,7 @@ void TestReset::hardResetAsksEvenIfNothingIsLost()
     openReset(app, u"Commit 1"_s);
     choose(app, u"hardReset"_s);
 
-    QTRY_VERIFY2(confirmation(app).contains(u"No uncommitted changes and no commits will be lost"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"No uncommitted changes and no commits will be lost"_s), qPrintable(app.confirmation()));
 }
 
 void TestReset::cancellingChangesNothing_data()
@@ -308,7 +301,7 @@ void TestReset::cancellingChangesNothing()
     openReset(app, u"Commit 1"_s);
     if (atConfirmation) {
         choose(app, u"hardReset"_s);
-        QTRY_VERIFY(!confirmation(app).isEmpty());
+        QTRY_VERIFY(!app.confirmation().isEmpty());
     }
     app.press(Qt::Key(key));
 
@@ -343,8 +336,8 @@ void TestReset::namesUntrackedFilesInTheWay()
     const QStringList files = items(app, u"lostFiles"_s);
     QCOMPARE(files.size(), 4);
     choose(app, u"hardReset"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    const QString text = confirmation(app);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    const QString text = app.confirmation();
     for (const auto &file : {u"added.txt"_s, u"built.ignored"_s, u"folder"_s, u"file/inside.txt"_s}) {
         QVERIFY2(files.join(u'\n').contains(file + u" (untracked"_s), qPrintable(files.join(u'\n')));
         QVERIFY2(text.contains(file + u" (untracked"_s), qPrintable(text));
@@ -373,7 +366,7 @@ void TestReset::leavesSubmoduleContentsAlone()
     openReset(app, u"Add submodule"_s);
     QCOMPARE(items(app, u"lostFiles"_s), QStringList(u"kept.txt"_s));
     choose(app, u"hardReset"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     confirm(app);
 
     QTRY_COMPARE(content(repository, u"kept.txt"_s), "base\n");
@@ -401,7 +394,7 @@ void TestReset::changesMadeSinceConfirmationAreNotLost()
 
     openReset(app, u"Has file"_s);
     choose(app, u"hardReset"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     repository.write(file, "written meanwhile\n");
     confirm(app);
 

@@ -1,13 +1,22 @@
 #include "windows/actiondialogs.h"
 
+#include "windows/dialogoptions.h"
 #include "windows/mainwindow.h"
 #include "windows/windowsizes.h"
 
 #include <KLocalizedString>
 
+#include <QDialogButtonBox>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
+#include <QStyle>
+#include <QVBoxLayout>
+
+#include <utility>
 
 namespace
 {
@@ -48,31 +57,62 @@ void openActionDialog(MainWindow *window, QDialog *dialog)
 
 void confirmAction(MainWindow *window, const Confirmation &confirmation, const std::function<void()> &confirmed, QWidget *origin)
 {
-    constexpr qsizetype maximumItems = 10;
-    constexpr int maximumItemCharacters = 80;
+    auto *dialog = new QDialog(origin ? origin : window);
+    dialog->setObjectName(QStringLiteral("confirmation"));
+    dialog->setWindowTitle(confirmation.title.isEmpty() ? i18nc("@title:window", "Confirm") : confirmation.title);
 
-    QString details = confirmation.consequences;
-    if (!confirmation.items.isEmpty()) {
-        details += QLatin1Char('\n');
-    }
-    for (const QString &item : confirmation.items.first(qMin(maximumItems, confirmation.items.size()))) {
-        details += QStringLiteral("\n• ") + (item.size() > maximumItemCharacters ? item.first(maximumItemCharacters) + QStringLiteral("…") : item);
-    }
-    if (const qsizetype more = confirmation.items.size() - maximumItems; more > 0) {
-        details += QLatin1Char('\n') + i18np("and %1 more", "and %1 more", more);
-    }
+    auto *layout = new QVBoxLayout(dialog);
+    auto *top = new QHBoxLayout;
+    auto *symbol = new QLabel;
+    const int symbolSize = dialog->style()->pixelMetric(QStyle::PM_LargeIconSize);
+    symbol->setPixmap(dialog->style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(symbolSize));
+    top->addWidget(symbol, 0, Qt::AlignTop);
+    auto *text = new QVBoxLayout;
+    QLabel *question = createText(confirmation.question);
+    QFont font = question->font();
+    font.setBold(true);
+    question->setFont(font);
+    text->addWidget(question);
+    text->addWidget(createText(confirmation.consequences));
+    top->addLayout(text, 1);
+    layout->addLayout(top);
 
-    auto *box = new QMessageBox(QMessageBox::Warning, i18nc("@title:window", "Confirm"), confirmation.question, QMessageBox::Cancel, origin ? origin : window);
-    box->setObjectName(QStringLiteral("confirmation"));
-    // A desktop's own message box might choose another default button.
-    box->setOption(QMessageBox::Option::DontUseNativeDialog);
-    box->setTextFormat(Qt::PlainText);
-    box->setInformativeText(details);
-    QPushButton *proceed = box->addButton(confirmation.button, QMessageBox::AcceptRole);
+    QList<Confirmation::Items> lists = confirmation.lists;
+    lists.prepend({.name = QStringLiteral("confirmationItems"), .heading = {}, .items = confirmation.items});
+    lists.removeIf([](const Confirmation::Items &list) {
+        return list.items.isEmpty();
+    });
+    QVBoxLayout *listLayout = layout;
+    // The buttons must stay on the screen.
+    if (constexpr qsizetype maximumLists = 3; lists.size() > maximumLists) {
+        auto *area = new QScrollArea;
+        auto *content = new QWidget;
+        listLayout = new QVBoxLayout(content);
+        listLayout->setContentsMargins({});
+        area->setWidget(content);
+        area->setWidgetResizable(true);
+        area->setFrameShape(QFrame::NoFrame);
+        area->setMinimumHeight(20 * dialog->fontMetrics().lineSpacing());
+        layout->addWidget(area, 1);
+    }
+    for (const Confirmation::Items &list : std::as_const(lists)) {
+        addItemList(listLayout, list.name, list.heading, list.items);
+    }
+    layout->addStretch();
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
+    QPushButton *proceed = buttons->addButton(confirmation.button, QDialogButtonBox::AcceptRole);
     proceed->setObjectName(QStringLiteral("confirmButton"));
     proceed->setIcon(QIcon::fromTheme(confirmation.icon));
-    box->setDefaultButton(QMessageBox::Cancel);
-    box->setEscapeButton(QMessageBox::Cancel);
-    QObject::connect(proceed, &QPushButton::clicked, window, confirmed);
-    openActionDialog(window, box);
+    proceed->setAutoDefault(false);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    QObject::connect(dialog, &QDialog::accepted, window, confirmed);
+    layout->addWidget(buttons);
+
+    dialog->setMinimumWidth(textWidth(dialog, 80));
+    QPushButton *cancel = buttons->button(QDialogButtonBox::Cancel);
+    cancel->setDefault(true);
+    cancel->setFocus();
+    openActionDialog(window, dialog);
 }

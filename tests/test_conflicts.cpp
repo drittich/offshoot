@@ -12,7 +12,6 @@
 #include <QApplication>
 #include <QFile>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -177,15 +176,9 @@ void press(const AppDriver &app, const QString &button)
     app.find<QToolButton>(button)->click();
 }
 
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
-
 void confirm(const AppDriver &app)
 {
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     app.find<QPushButton>(u"confirmButton"_s)->click();
 }
 
@@ -308,8 +301,8 @@ void TestConflicts::usesOneSide()
 
     selectFile(app, file);
     press(app, button);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    const QString text = confirmation(app);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    const QString text = app.confirmation();
     QVERIFY2(text.contains(u"• "_s + file), qPrintable(text));
     QVERIFY2(text.contains(button == u"useOurs"_s ? u"Use “main”"_s : u"Use “topic”"_s), qPrintable(text));
     QCOMPARE(text.contains(u"will be deleted"_s), result == "(no file)");
@@ -357,10 +350,10 @@ void TestConflicts::useCanBeCancelled()
     openConflicts(app);
 
     press(app, u"useTheirs"_s);
-    QTRY_VERIFY(confirmation(app).contains(u"any edits of yours"_s));
+    QTRY_VERIFY(app.confirmation().contains(u"any edits of yours"_s));
     app.press(Qt::Key(key));
 
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QVERIFY(isEnabled(app, u"useTheirs"_s));
     QCOMPARE(state(repository), before);
     QCOMPARE(contents(repository, u"shared.txt"_s), "edited\n");
@@ -373,7 +366,7 @@ void TestConflicts::useStopsIfConflictsChanged()
     AppDriver app({repository.path()});
     openConflicts(app);
     press(app, u"useTheirs"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     // Meanwhile, the user resolves it in a terminal.
     repository.write(u"shared.txt"_s, "resolved\n");
@@ -440,10 +433,10 @@ void TestConflicts::resolvesUnusualNames()
         item->setSelected(false);
     }
     press(app, u"markResolved"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    QCOMPARE(confirmation(app).count(u"• "_s), 1);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    QCOMPARE(app.confirmation().count(u"• "_s), 1);
     app.press(Qt::Key_Escape);
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
 
     press(app, u"useTheirs"_s);
     confirm(app);
@@ -549,16 +542,16 @@ void TestConflicts::markingWarnsAboutMarkers()
     openConflicts(app);
 
     press(app, u"markResolved"_s);
-    QTRY_VERIFY2(confirmation(app).contains(u"• shared.txt"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"• shared.txt"_s), qPrintable(app.confirmation()));
     app.press(Qt::Key_Return);
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QVERIFY(!unmerged(repository).isEmpty());
 
     // Trailing spaces are nothing to warn about.
     repository.write(u"shared.txt"_s, "both  \n");
     press(app, u"markResolved"_s);
     QTRY_VERIFY(hint(app).contains(u"All conflicts are resolved"_s));
-    QCOMPARE(confirmation(app), QString());
+    QCOMPARE(app.confirmation(), QString());
     QCOMPARE(repository.git({u"show"_s, u":shared.txt"_s}), u"both  "_s);
 
     // The user can insist.
@@ -603,7 +596,7 @@ void TestConflicts::markingWarnsAfterRenames()
     files(app)->selectAll();
     press(app, u"markResolved"_s);
 
-    QTRY_VERIFY2(confirmation(app).contains(u"• here\n• there"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"• here\n• there"_s), qPrintable(app.confirmation()));
 }
 
 void TestConflicts::commitWindowWarnsAboutMarkers()
@@ -616,9 +609,9 @@ void TestConflicts::commitWindowWarnsAboutMarkers()
     QTRY_VERIFY(isEnabled(app, u"stage"_s));
 
     press(app, u"stage"_s);
-    QTRY_VERIFY2(confirmation(app).contains(u"• shared.txt"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"• shared.txt"_s), qPrintable(app.confirmation()));
     app.press(Qt::Key_Escape);
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QVERIFY(!unmerged(repository).isEmpty());
 
     repository.write(u"shared.txt"_s, "both\n");

@@ -7,7 +7,6 @@
 #include <QApplication>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTreeWidget>
@@ -97,11 +96,6 @@ void enter(const AppDriver &app, const QString &field, const QString &text)
     edit->setText(text);
 }
 
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
 }
 
 void TestRemotes::addsRemote()
@@ -249,7 +243,7 @@ void TestRemotes::removes()
     list->setCurrentItem(list->topLevelItem(1));
 
     click(app, u"removeRemote"_s);
-    const QString text = confirmation(app);
+    const QString text = app.confirmation();
     QVERIFY2(text.contains(u"Remove the remote “origin”?"_s), qPrintable(text));
     QVERIFY2(text.contains(config(repository, u"remote.origin.url"_s)), qPrintable(text));
     QVERIFY2(text.contains(u"upstream: main"_s), qPrintable(text));
@@ -277,11 +271,11 @@ void TestRemotes::cancelIsDefaultWhenRemoving()
     AppDriver app({repository.path()});
     openRemotes(app, 1);
     click(app, u"removeRemote"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     app.press(Qt::Key(key));
 
-    QTRY_VERIFY(confirmation(app).isEmpty());
+    QTRY_VERIFY(app.confirmation().isEmpty());
     // Had removing started, this would be disabled until it finished.
     QVERIFY(app.find<QPushButton>(u"removeRemote"_s)->isEnabled());
     QCOMPARE(allConfig(repository) + repository.git({u"for-each-ref"_s}), before);
@@ -306,8 +300,8 @@ void TestRemotes::hidesStoredPassword()
     QTRY_COMPARE(config(repository, u"remote.other.url"_s), url);
     QTRY_VERIFY(rows(app).value(0).startsWith(u"other "_s));
     click(app, u"removeRemote"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    QVERIFY(!confirmation(app).contains(u"s3cret"_s));
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    QVERIFY(!app.confirmation().contains(u"s3cret"_s));
 }
 
 void TestRemotes::failureHidesPassword()

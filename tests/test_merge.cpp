@@ -13,7 +13,6 @@
 #include <QComboBox>
 #include <QFile>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -170,12 +169,6 @@ void merge(const AppDriver &app, const QString &commit, const QString &way = {})
         app.find<QRadioButton>(way)->click();
     }
     app.press(Qt::Key_Return);
-}
-
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
 }
 
 QString failure(const AppDriver &app)
@@ -610,7 +603,7 @@ void TestMerge::abortRestoresPreviousState()
     QTRY_VERIFY(isButtonEnabled(app, u"Abort…"_s));
 
     noticeButton(app, u"Abort…"_s)->click();
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     app.find<QPushButton>(u"confirmButton"_s)->click();
 
     QTRY_COMPARE(notice(app), QString());
@@ -640,12 +633,12 @@ void TestMerge::abortNeedsConfirmation()
     QTRY_VERIFY(isButtonEnabled(app, u"Abort…"_s));
 
     noticeButton(app, u"Abort…"_s)->click();
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     // The resolved conflict is work that would be lost.
-    QVERIFY2(confirmation(app).contains(u"• shared.txt"_s), qPrintable(confirmation(app)));
+    QVERIFY2(app.confirmation().contains(u"• shared.txt"_s), qPrintable(app.confirmation()));
     app.press(Qt::Key(key));
 
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QTRY_VERIFY(isButtonEnabled(app, u"Continue"_s));
     QCOMPARE(state(repository), before);
     QCOMPARE(contents(repository, u"shared.txt"_s), "both\n");
@@ -661,7 +654,7 @@ void TestMerge::abortStopsIfMergeWasReplaced()
     AppDriver app({repository.path()});
     QTRY_VERIFY(isButtonEnabled(app, u"Abort…"_s));
     noticeButton(app, u"Abort…"_s)->click();
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     repository.git({u"merge"_s, u"--abort"_s});
     gitThatStops(repository, {u"merge"_s, u"other"_s});

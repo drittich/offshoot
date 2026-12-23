@@ -13,7 +13,6 @@
 #include <QFile>
 #include <QLabel>
 #include <QListWidget>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -224,15 +223,9 @@ void pressInNotice(const AppDriver &app, const QString &button)
     noticeButton(app, button)->click();
 }
 
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
-}
-
 void confirm(const AppDriver &app)
 {
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     app.find<QPushButton>(u"confirmButton"_s)->click();
 }
 }
@@ -578,12 +571,12 @@ void TestRebase::abortNeedsConfirmation()
     AppDriver app({repository.path()});
 
     pressInNotice(app, u"Abort…"_s);
-    QTRY_VERIFY2(confirmation(app).contains(u"Abort the rebase?"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"“topic” goes back"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"• shared.txt"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"Abort the rebase?"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"“topic” goes back"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"• shared.txt"_s), qPrintable(app.confirmation()));
     app.press(Qt::Key(key));
 
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QTRY_VERIFY(isButtonEnabled(app, u"Continue"_s));
     QCOMPARE(state(repository), before);
 }
@@ -596,7 +589,7 @@ void TestRebase::abortStopsIfRebaseWentOn()
     gitThatStops(repository, {u"rebase"_s, u"main"_s});
     AppDriver app({repository.path()});
     pressInNotice(app, u"Abort…"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     resolve(repository, "both\n");
     gitThatStops(repository, {u"rebase"_s, u"--continue"_s});
@@ -616,7 +609,7 @@ void TestRebase::skipsCommit()
     rebase(app, u"Main work"_s);
 
     pressInNotice(app, u"Skip…"_s);
-    QTRY_VERIFY2(confirmation(app).contains(u"“Topic work”"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"“Topic work”"_s), qPrintable(app.confirmation()));
     confirm(app);
 
     QTRY_COMPARE(notice(app), QString());
@@ -640,10 +633,10 @@ void TestRebase::skipNeedsConfirmation()
     AppDriver app({repository.path()});
 
     pressInNotice(app, u"Skip…"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     app.press(Qt::Key(key));
 
-    QTRY_COMPARE(confirmation(app), QString());
+    QTRY_COMPARE(app.confirmation(), QString());
     QTRY_VERIFY(isButtonEnabled(app, u"Skip…"_s));
     QCOMPARE(state(repository), before);
 }
@@ -656,7 +649,7 @@ void TestRebase::skipStopsIfRebaseWentOn()
     gitThatStops(repository, {u"rebase"_s, u"main"_s});
     AppDriver app({repository.path()});
     pressInNotice(app, u"Skip…"_s);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     resolve(repository, "both\n");
     gitThatStops(repository, {u"rebase"_s, u"--continue"_s});

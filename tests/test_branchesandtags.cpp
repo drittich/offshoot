@@ -12,7 +12,6 @@
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 
@@ -99,12 +98,6 @@ QString problem(const AppDriver &app)
 QPushButton *acceptButton(const AppDriver &app)
 {
     return app.find<QPushButton>(u"acceptButton"_s);
-}
-
-QString confirmation(const AppDriver &app)
-{
-    const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-    return box ? box->text() + u'\n' + box->informativeText() : QString();
 }
 
 void confirm(const AppDriver &app)
@@ -352,8 +345,8 @@ void TestBranchesAndTags::deletesBranchWithNothingToLose()
     app.clickCommit(u"Feature work"_s);
 
     app.press(Qt::Key_Delete);
-    QTRY_VERIFY2(confirmation(app).contains(u"“feature”"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"No commits will be lost"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"“feature”"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"No commits will be lost"_s), qPrintable(app.confirmation()));
     confirm(app);
 
     QTRY_COMPARE(branches(repository), QStringList{u"main"_s});
@@ -374,8 +367,8 @@ void TestBranchesAndTags::deletingUnmergedBranchStatesLoss()
     app.clickRef(u"topic"_s);
 
     app.press(Qt::Key_Delete);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
-    const QString text = confirmation(app);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+    const QString text = app.confirmation();
     QVERIFY2(text.contains(u"2 commits"_s), qPrintable(text));
     QVERIFY2(text.contains(u"Lost <b>one</b>"_s), qPrintable(text));
     QVERIFY2(text.contains(u"Lost two"_s), qPrintable(text));
@@ -412,10 +405,10 @@ void TestBranchesAndTags::cancelIsDefault()
     app.clickRef(ref);
 
     app.press(Qt::Key_Delete);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     app.press(Qt::Key(key));
 
-    QTRY_VERIFY(confirmation(app).isEmpty());
+    QTRY_VERIFY(app.confirmation().isEmpty());
     // Had deleting started, this would stay disabled until it finished.
     QTRY_VERIFY(isEnabled(app, u"Create Branch…"_s));
     QCOMPARE(state(repository), before);
@@ -463,7 +456,7 @@ void TestBranchesAndTags::choosesBetweenSeveralRefs()
     QCOMPARE(app.enabledEntries(u"deleteMenu"_s), QStringList({u"one"_s, u"two&half"_s, u"v1"_s}));
     QCOMPARE(app.disabledEntries(u"deleteMenu"_s), QStringList{u"main"_s});
     app.choose(u"deleteMenu"_s, u"two&half"_s);
-    QTRY_VERIFY(confirmation(app).contains(u"“two&half”"_s));
+    QTRY_VERIFY(app.confirmation().contains(u"“two&half”"_s));
     confirm(app);
 
     QTRY_COMPARE(branches(repository), QStringList({u"main"_s, u"one"_s}));
@@ -481,8 +474,8 @@ void TestBranchesAndTags::deletesTags()
     app.clickCommit(u"Commit 2"_s);
 
     app.press(Qt::Key_Delete);
-    QTRY_VERIFY2(confirmation(app).contains(u"tag “v1”"_s), qPrintable(confirmation(app)));
-    QVERIFY2(confirmation(app).contains(u"message"_s), qPrintable(confirmation(app)));
+    QTRY_VERIFY2(app.confirmation().contains(u"tag “v1”"_s), qPrintable(app.confirmation()));
+    QVERIFY2(app.confirmation().contains(u"message"_s), qPrintable(app.confirmation()));
     confirm(app);
 
     QTRY_COMPARE(tags(repository), QStringList());
@@ -502,8 +495,8 @@ void TestBranchesAndTags::deletingLastRefToCommitsStatesLoss()
 
     app.press(Qt::Key_Delete);
 
-    QTRY_VERIFY2(confirmation(app).contains(u"1 commit "_s), qPrintable(confirmation(app)));
-    QVERIFY(confirmation(app).contains(u"Only tagged"_s));
+    QTRY_VERIFY2(app.confirmation().contains(u"1 commit "_s), qPrintable(app.confirmation()));
+    QVERIFY(app.confirmation().contains(u"Only tagged"_s));
 }
 
 void TestBranchesAndTags::branchThatMovedIsNotDeleted()
@@ -514,7 +507,7 @@ void TestBranchesAndTags::branchThatMovedIsNotDeleted()
     waitForRefs(app, repository);
     app.clickRef(u"topic"_s);
     app.press(Qt::Key_Delete);
-    QTRY_VERIFY(!confirmation(app).isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     // Someone else moves it while the confirmation is open.
     repository.git({u"branch"_s, u"--force"_s, u"topic"_s, u"HEAD~1"_s});

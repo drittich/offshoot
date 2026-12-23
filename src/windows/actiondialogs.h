@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -15,12 +16,25 @@ void openActionDialog(MainWindow *window, QDialog *dialog);
 
 /// What to ask before something that can lose work.
 struct Confirmation {
+    /// Things of one kind, such as commits or files.
+    struct Items {
+        /// The list's object name.
+        QString name;
+        /// Says what the items are and what happens to them.
+        QString heading;
+        QStringList items;
+    };
+
+    /// The window's title. The usual one says "Confirm".
+    QString title = {};
     /// The question, naming what is affected: "Delete the branch “topic”?"
     QString question;
     /// What exactly will be lost.
     QString consequences;
-    /// What will be lost, one per line, such as commits or files. A long list is cut short, with a count.
+    /// What will be lost, one per line, such as commits or files. All of it can be seen, however much it is.
     QStringList items = {};
+    /// The same for several kinds, each with a heading. Those without items aren't shown.
+    QList<Items> lists = {};
     /// The button that goes ahead, such as "Delete".
     QString button;
     /// Its Freedesktop icon name; may be empty.

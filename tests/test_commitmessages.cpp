@@ -8,7 +8,6 @@
 #include <QApplication>
 #include <QFile>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QTreeWidget>
 
@@ -314,9 +313,8 @@ void TestCommitMessages::amendingWarnsIfTheCommitIsOnARemote()
     for (const Qt::Key key : {Qt::Key_Return, Qt::Key_Escape}) {
         app.press(Qt::CTRL | Qt::Key_Return);
         QTRY_VERIFY(app.shows(u"confirmation"_s));
-        const auto *box = app.find<QMessageBox>(u"confirmation"_s);
-        QVERIFY2(box->informativeText().contains(u"origin/main"_s), qPrintable(box->informativeText()));
-        QCOMPARE(box->parentWidget(), app.find(u"commitWindow"_s));
+        QVERIFY2(app.confirmation().contains(u"origin/main"_s), qPrintable(app.confirmation()));
+        QCOMPARE(app.find(u"confirmation"_s)->parentWidget(), app.find(u"commitWindow"_s));
         activate(app.find(u"confirmation"_s));
         app.press(key);
         QTRY_VERIFY(!app.shows(u"confirmation"_s));
