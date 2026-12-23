@@ -1,5 +1,6 @@
 #include "views/revisiongrid.h"
 
+#include "views/graphcolumn.h"
 #include "views/revisionmodel.h"
 
 #include <KLocalizedString>
@@ -34,6 +35,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     header->resizeSection(RevisionModel::AuthorColumn, 24 * characterWidth);
     header->resizeSection(RevisionModel::DateColumn, 22 * characterWidth);
     header->resizeSection(RevisionModel::ShaColumn, 14 * characterWidth);
+    new GraphColumn(m_view);
 
     m_emptyMessage->setObjectName(QStringLiteral("emptyRepositoryMessage"));
     m_emptyMessage->setAlignment(Qt::AlignCenter);
@@ -64,6 +66,9 @@ void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Hea
             m_layout->setCurrentWidget(m_view);
         },
         [this](const std::expected<void, GitError> &result) {
+            if (!m_rowsAreOld) {
+                m_model->finish();
+            }
             if (!result) {
                 Q_EMIT loadFailed(result.error());
                 return;

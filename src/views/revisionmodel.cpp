@@ -4,21 +4,65 @@
 
 #include <QLocale>
 
+#include <chrono>
+#include <utility>
+
+namespace
+{
+/// Views lay out all their rows again after each insertion, so inserting every piece of a large
+/// history separately would keep them busy with that alone.
+constexpr std::chrono::milliseconds insertInterval{100};
+}
+
+RevisionModel::RevisionModel(QObject *parent)
+    : QAbstractTableModel(parent)
+{
+    m_insertTimer.setSingleShot(true);
+    m_insertTimer.setInterval(insertInterval);
+    connect(&m_insertTimer, &QTimer::timeout, this, &RevisionModel::insertWaiting);
+}
+
 void RevisionModel::clear()
 {
+    m_waiting.clear();
+    m_insertTimer.stop();
     beginResetModel();
     m_commits.clear();
+    m_graph.clear();
     endResetModel();
 }
 
 void RevisionModel::append(const QList<Commit> &commits)
 {
-    if (commits.isEmpty()) {
+    m_waiting += commits;
+    if (m_commits.isEmpty()) {
+        insertWaiting(); // The first rows are wanted at once.
+    } else if (!m_insertTimer.isActive()) {
+        m_insertTimer.start();
+    }
+}
+
+void RevisionModel::insertWaiting()
+{
+    m_insertTimer.stop();
+    if (m_waiting.isEmpty()) {
         return;
     }
-    beginInsertRows({}, m_commits.size(), m_commits.size() + commits.size() - 1);
-    m_commits += commits;
+    beginInsertRows({}, m_commits.size(), m_commits.size() + m_waiting.size() - 1);
+    for (const Commit &commit : std::as_const(m_waiting)) {
+        m_graph.append(commit.id, commit.parents);
+    }
+    m_commits += std::exchange(m_waiting, {});
     endInsertRows();
+}
+
+void RevisionModel::finish()
+{
+    insertWaiting();
+    m_graph.finish();
+    if (!m_commits.isEmpty()) {
+        Q_EMIT dataChanged(index(0, GraphColumn), index(m_commits.size() - 1, GraphColumn));
+    }
 }
 
 int RevisionModel::rowCount(const QModelIndex &parent) const
@@ -33,7 +77,19 @@ int RevisionModel::columnCount(const QModelIndex &parent) const
 
 QVariant RevisionModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || role != Qt::DisplayRole) {
+    if (!index.isValid()) {
+        return {};
+    }
+    if (role == GraphRole) {
+        return QVariant::fromValue(m_graph.row(index.row()));
+    }
+    if (role == Qt::AccessibleDescriptionRole) {
+        return describeGraph(index.row());
+    }
+    if (role == Qt::AccessibleTextRole && index.column() == GraphColumn) {
+        return m_commits.at(index.row()).subject;
+    }
+    if (role != Qt::DisplayRole) {
         return {};
     }
     const Commit &commit = m_commits.at(index.row());
@@ -52,6 +108,9 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
 
 QVariant RevisionModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
+    if (orientation == Qt::Horizontal && role == Qt::AccessibleTextRole && section == GraphColumn) {
+        return i18nc("@title:column", "Graph"); // The column is too narrow to show a heading.
+    }
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole) {
         return {};
     }
@@ -66,4 +125,37 @@ QVariant RevisionModel::headerData(int section, Qt::Orientation orientation, int
         return i18nc("@title:column", "SHA");
     }
     return {};
+}
+
+QString RevisionModel::describeGraph(int row) const
+{
+    const GraphRow graph = m_graph.row(row);
+    QStringList sentences{i18nc("@info:whatsthis position in the commit graph", "Lane %1.", graph.lane + 1)};
+    if (graph.parents.isEmpty()) {
+        sentences << i18n("No parents.");
+    }
+    for (const GraphParent &parent : graph.parents) {
+        const QString id = parent.id.first(m_commits.at(row).shortId.size());
+        if (parent.state == GraphParent::Omitted) {
+            sentences << i18n("Parent %1 is not shown.", id);
+        } else if (parent.state == GraphParent::Pending) {
+            sentences << i18n("Parent %1 is not loaded yet.", id);
+        } else if (parent.through != parent.lane) {
+            sentences << i18n("Parent %1 in lane %2, through lane %3.", m_commits.at(parent.row).shortId, parent.lane + 1, parent.through + 1);
+        } else {
+            sentences << i18n("Parent %1 in lane %2.", m_commits.at(parent.row).shortId, parent.lane + 1);
+        }
+    }
+    QStringList passing;
+    for (const GraphLine &line : graph.below) {
+        if (line.from == graph.lane) {
+            continue;
+        }
+        passing << (line.from == line.to ? i18nc("a line of the commit graph", "lane %1", line.from + 1)
+                                         : i18nc("a line of the commit graph changing lanes", "lane %1 into lane %2", line.from + 1, line.to + 1));
+    }
+    if (!passing.isEmpty()) {
+        sentences << i18nc("%1 is a list of lanes", "Passing: %1.", passing.join(i18nc("separates lanes in a list", ", ")));
+    }
+    return sentences.join(QLatin1Char(' '));
 }
