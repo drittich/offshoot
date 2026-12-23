@@ -163,6 +163,7 @@ private Q_SLOTS:
     void searchFollowsTheSelection();
     void findNeedsACommit();
     void largeTreeDoesNotFreezeTheWindow();
+    void unreadableFileIsReadAgainOnRefresh();
     void changedFileIsShownInTheTree();
     void missingFileIsExplained_data();
     void missingFileIsExplained();
@@ -702,6 +703,24 @@ void clickChangedFile(const AppDriver &app, const QString &description, Qt::Mous
         QApplication::sendEvent(list->viewport(), &event);
     }
 }
+}
+
+void TestFileTree::unreadableFileIsReadAgainOnRefresh()
+{
+    const TestRepository repository = Fixtures::linear(1);
+    const QString id = repository.id(u"HEAD:Commit 1.txt"_s);
+    const QString object = repository.path(u".git/objects/"_s + id.first(2) + u'/' + id.sliced(2));
+    AppDriver app({repository.path()});
+    openTree(app);
+    QVERIFY(QFile::rename(object, object + u"-moved"_s));
+
+    clickRow(app, u"Commit 1.txt"_s);
+    QTRY_VERIFY(app.message().startsWith(u"The files of the commit could not be read."_s));
+
+    QVERIFY(QFile::rename(object + u"-moved"_s, object));
+    app.press(Qt::Key_F5);
+    QTRY_COMPARE(text(app), u"Commit 1"_s);
+    QCOMPARE(selectedRow(app), u"Commit 1.txt"_s);
 }
 
 void TestFileTree::changedFileIsShownInTheTree()

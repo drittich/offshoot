@@ -33,6 +33,10 @@ enum class MenuId {
     Ref,
     /// The context menu of the text and diff viewers.
     Viewer,
+    /// The context menu of the Diff tab's changed files.
+    ChangedFile,
+    /// The context menu of the File tree tab's files and folders.
+    TreeFile,
 };
 
 /// Everything there is to know about one user action.

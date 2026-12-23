@@ -36,6 +36,8 @@ QString menuTitle(MenuId id)
     case MenuId::Commit:
     case MenuId::Ref:
     case MenuId::Viewer:
+    case MenuId::ChangedFile:
+    case MenuId::TreeFile:
     case MenuId::None:
         break;
     }
@@ -213,11 +215,16 @@ QMenu *CommandRegistry::menu(MenuId id)
 
 QMenu *CommandRegistry::createMenu(MenuId id)
 {
-    if (id == MenuId::Commit || id == MenuId::Ref || id == MenuId::Viewer) {
+    static const QHash<MenuId, QString> contextMenuNames{
+        {MenuId::Commit, QStringLiteral("commitMenu")},
+        {MenuId::Ref, QStringLiteral("refMenu")},
+        {MenuId::Viewer, QStringLiteral("viewerMenu")},
+        {MenuId::ChangedFile, QStringLiteral("changedFileMenu")},
+        {MenuId::TreeFile, QStringLiteral("treeFileMenu")},
+    };
+    if (const QString name = contextMenuNames.value(id); !name.isEmpty()) {
         auto *contextMenu = new QMenu(m_window);
-        contextMenu->setObjectName(id == MenuId::Commit ? QStringLiteral("commitMenu")
-                                       : id == MenuId::Ref ? QStringLiteral("refMenu")
-                                                           : QStringLiteral("viewerMenu"));
+        contextMenu->setObjectName(name);
         return contextMenu;
     }
     if (id == MenuId::CopyCommit) {

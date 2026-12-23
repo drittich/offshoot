@@ -39,6 +39,9 @@ public:
     /// The selected file, whether in the tree or among the matches of a search.
     std::optional<TreeFile> selectedFile() const;
 
+    /// Selects a file and opens the folders it is in, once the commit is loaded. If the commit doesn't have the file, says so.
+    void revealFile(const QByteArray &path);
+
     /// Lets the user type part of a file's name or path. The files that match take the place of the tree.
     void startSearch();
 
@@ -50,9 +53,12 @@ Q_SIGNALS:
     void loadFailed(const GitError &error);
     /// Another file, or none, is selected.
     void selectedFileChanged();
+    /// The user asked for the menu of the selected file or folder.
+    void contextMenuRequested(const QPoint &globalPosition);
 
 protected:
     void showEvent(QShowEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:

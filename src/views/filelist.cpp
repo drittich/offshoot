@@ -4,6 +4,7 @@
 
 #include <KLocalizedString>
 
+#include <QContextMenuEvent>
 #include <QIcon>
 #include <QLineEdit>
 #include <QMouseEvent>
@@ -183,6 +184,20 @@ void FileList::clear()
 std::optional<FileList::Entry> FileList::selectedFile() const
 {
     return m_selected;
+}
+
+void FileList::contextMenuEvent(QContextMenuEvent *event)
+{
+    const QTreeWidgetItem *item = m_tree->selectedItems().value(0);
+    if (!item || !m_selected) {
+        return;
+    }
+    const QWidget *viewport = m_tree->viewport();
+    if (event->reason() == QContextMenuEvent::Keyboard) {
+        Q_EMIT contextMenuRequested(viewport->mapToGlobal(m_tree->visualItemRect(item).center()));
+    } else if (m_tree->itemAt(viewport->mapFromGlobal(event->globalPos())) == item) {
+        Q_EMIT contextMenuRequested(event->globalPos());
+    }
 }
 
 void FileList::filter()

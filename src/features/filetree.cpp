@@ -1,6 +1,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "views/diffpanel.h"
 #include "views/filetree.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
@@ -11,6 +12,7 @@
 #include <KSharedConfig>
 
 #include <QIcon>
+#include <QMenu>
 #include <QSplitter>
 #include <QTabWidget>
 
@@ -78,5 +80,32 @@ void addFileTree(MainWindow *window)
                 tree->startSearch();
             },
         .isAvailable = [window] { return window->revisionGrid()->selectedCommit().has_value(); },
+    });
+    window->commands()->addToMenu(QStringLiteral("navigate.findFile"), MenuId::TreeFile, 100);
+    QObject::connect(tree, &FileTree::contextMenuRequested, window, [window](const QPoint &position) {
+        window->commands()->menu(MenuId::TreeFile)->popup(position);
+    });
+
+    FileList *changedFiles = window->diffPanel()->fileList();
+    window->commands()->add({
+        .id = QStringLiteral("file.showInTree"),
+        .text = i18nc("@action", "Show in File &Tree"),
+        .icon = QStringLiteral("view-list-tree"),
+        .shortcuts = {Qt::Key_T},
+        .panel = changedFiles,
+        .menu = MenuId::ChangedFile,
+        .section = 50,
+        .run =
+            [window, tree, changedFiles] {
+                const QByteArray path = changedFiles->selectedFile()->file.path;
+                window->showDetailTab(tree);
+                tree->revealFile(path);
+            },
+        // Uncommitted work has no tree.
+        .isAvailable = [window, changedFiles] { return changedFiles->selectedFile() && window->revisionGrid()->selectedCommit(); },
+    });
+    QObject::connect(changedFiles, &FileList::selectedFileChanged, window->commands(), &CommandRegistry::updateAvailability);
+    QObject::connect(changedFiles, &FileList::contextMenuRequested, window, [window](const QPoint &position) {
+        window->commands()->menu(MenuId::ChangedFile)->popup(position);
     });
 }

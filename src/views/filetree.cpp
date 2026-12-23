@@ -4,10 +4,12 @@
 #include "views/filetreemodel.h"
 #include "views/fileviewer.h"
 #include "views/pathtext.h"
+#include "views/textview.h"
 
 #include <KLocalizedString>
 
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -69,6 +71,7 @@ FileTree::FileTree(QWidget *parent)
     m_pages->addWidget(m_tree);
     m_pages->addWidget(m_matchesView);
     m_pages->addWidget(m_message);
+    m_viewer->textView()->setAccessibleName(i18n("Contents of the file"));
     auto *files = new QWidget;
     auto *filesLayout = new QVBoxLayout(files);
     filesLayout->setContentsMargins({});
@@ -158,6 +161,11 @@ void FileTree::showEvent(QShowEvent *event)
 void FileTree::load()
 {
     m_needsLoading = false;
+    if (m_isLoaded) {
+        // The selected file couldn't be read. Start afresh, so that it is read again.
+        m_isLoaded = false;
+        setFiles({});
+    }
     m_loadingFiles = m_repository->loadTree(m_commit, [this](const std::expected<QList<TreeFile>, GitError> &result) {
         if (!result) {
             readFailed(result.error());
@@ -209,6 +217,28 @@ void FileTree::updatePage()
 QTreeView *FileTree::currentView() const
 {
     return qobject_cast<QTreeView *>(m_pages->currentWidget());
+}
+
+void FileTree::revealFile(const QByteArray &path)
+{
+    m_search->clear();
+    m_wanted = path;
+    selectWanted();
+}
+
+void FileTree::contextMenuEvent(QContextMenuEvent *event)
+{
+    const QTreeView *view = currentView();
+    const QModelIndex row = view ? view->selectionModel()->selectedIndexes().value(0) : QModelIndex();
+    if (!row.isValid()) {
+        return;
+    }
+    const QWidget *viewport = view->viewport();
+    if (event->reason() == QContextMenuEvent::Keyboard) {
+        Q_EMIT contextMenuRequested(viewport->mapToGlobal(view->visualRect(row).center()));
+    } else if (view->indexAt(viewport->mapFromGlobal(event->globalPos())) == row) {
+        Q_EMIT contextMenuRequested(event->globalPos());
+    }
 }
 
 void FileTree::startSearch()
@@ -350,6 +380,5 @@ void FileTree::readFailed(const GitError &error)
 {
     // Refreshing tries again.
     m_needsLoading = true;
-    m_isLoaded = false;
     Q_EMIT loadFailed(error);
 }

@@ -39,6 +39,11 @@ public:
 Q_SIGNALS:
     /// Another file, or none, is selected. Setting groups always emits this once.
     void selectedFileChanged();
+    /// The user asked for the menu of the selected file.
+    void contextMenuRequested(const QPoint &globalPosition);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void filter();

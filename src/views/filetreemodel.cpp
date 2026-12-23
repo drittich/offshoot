@@ -144,7 +144,8 @@ QVariant FileTreeModel::fileData(const TreeFile &file, const QString &name, int 
             return QIcon::fromTheme(QStringLiteral("folder-git"), QIcon::fromTheme(QStringLiteral("folder")));
         }
         const QMimeType type = QMimeDatabase().mimeTypeForFile(name, QMimeDatabase::MatchExtension);
-        return QIcon::fromTheme(type.iconName(), QIcon::fromTheme(QStringLiteral("text-x-generic")));
+        const QIcon plain = QIcon::fromTheme(QStringLiteral("text-x-generic"));
+        return type.isDefault() ? plain : QIcon::fromTheme(type.iconName(), plain);
     }
     default:
         return {};
