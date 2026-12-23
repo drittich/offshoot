@@ -6,4 +6,5 @@ void addFeatures(MainWindow *window)
     addLayoutCommands(window);
     addCommitDetails(window);
     addRefs(window);
+    addGridFilters(window);
 }

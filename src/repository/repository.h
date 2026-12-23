@@ -4,6 +4,7 @@
 #include "git/request.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/historyfilter.h"
 #include "repository/ref.h"
 
 #include <QList>
@@ -52,10 +53,11 @@ public:
     Request loadRefs(Callback<Refs> done) const;
 
     /**
-     * Streams the commits reachable from branches, tags and @p head, children before parents.
+     * Streams the commits reachable from branches, tags and @p head that @p filter lets through,
+     * children before parents. A commit keeps its real parents, even those the filter leaves out.
      * @p commits is called with each batch, then @p done once.
      */
-    Request loadHistory(const Head &head, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
+    Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
 
     /// Reads the parts of a commit that the history leaves out.
     Request loadCommitDetails(const QString &id, Callback<CommitDetails> done) const;

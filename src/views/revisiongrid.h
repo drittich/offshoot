@@ -10,8 +10,8 @@
 #include <optional>
 
 class QLabel;
-class QStackedLayout;
 class QTreeView;
+class QVBoxLayout;
 class RevisionModel;
 
 /// Lists commits, or explains why there are none.
@@ -22,11 +22,20 @@ class RevisionGrid : public QWidget
 public:
     explicit RevisionGrid(QWidget *parent = nullptr);
 
-    /// Empties the grid and stops any loading.
+    /// Puts a bar above the commits, inside the grid, so that the grid's shortcuts work in it too.
+    void addBar(QWidget *bar);
+
+    /// Empties the grid, drops the filter and stops any loading.
     void clear();
 
     /// Loads the history. The rows already shown stay until the first new ones arrive.
     void load(const std::shared_ptr<Repository> &repository, const Head &head);
+
+    /// What part of the history is shown.
+    const HistoryFilter &filter() const;
+    /// Shows another part of the history, reading it again. Before the first load this only sets what to
+    /// load. The selected commit stays selected if it is still shown.
+    void setFilter(const HistoryFilter &filter);
 
     /// The selected commit; of several, the one selected last.
     std::optional<Commit> selectedCommit() const;
@@ -37,11 +46,18 @@ public:
     void setRefs(const Refs &refs);
 
     /// Selects a commit by its full id and scrolls to it. If the history is still loading, that
-    /// happens once the commit arrives, unless something else is selected first.
+    /// happens once the commit arrives, unless something else is selected first. If the filter leaves
+    /// it out, it becomes the missingCommit().
     void selectCommit(const QString &id);
+
+    /// The commit that selectCommit() couldn't find because of the filter, or empty. It is selected if
+    /// another filter shows it.
+    const QString &missingCommit() const;
 
 Q_SIGNALS:
     void loadFailed(const GitError &error);
+    void filterChanged();
+    void missingCommitChanged();
     /// selectedCommit() is another commit, or the same one after a refresh.
     void selectedCommitChanged();
     /// The user asked for the menu of the selected commits.
@@ -52,18 +68,35 @@ protected:
 
 private:
     void updateSelectedCommit();
+    void startLoading();
+    void showRows(const QList<Commit> &commits);
+    void showRefs();
+    /// Shows a text in place of the commits. An empty one removes it.
+    void showMessage(const QString &name, const QString &text);
+    void setMissingCommit(const QString &id);
     /// Selects the wanted commit if it is in row @p from or below.
     void selectWanted(int from);
 
     RevisionModel *m_model;
     QTreeView *m_view;
+    /// Covers the empty view, which stays visible beneath it and so keeps the focus.
     QLabel *m_emptyMessage;
-    QStackedLayout *m_layout;
+    QVBoxLayout *m_layout;
+    std::shared_ptr<Repository> m_repository;
+    Head m_head;
+    HistoryFilter m_filter;
+    Refs m_refs;
     /// The rows shown are from before the current load.
     bool m_rowsAreOld = false;
     bool m_isLoading = false;
     /// The commit to select when it arrives, or empty.
     QString m_wanted;
+    /// The wanted commit was asked for, so not finding it needs an explanation.
+    bool m_wantedByUser = false;
+    QString m_missing;
+    /// Filtered commits found so far. They are laid out together at the end: until then each missing
+    /// parent would take up a lane.
+    QList<Commit> m_found;
     Request m_history;
     QPersistentModelIndex m_selected;
 };

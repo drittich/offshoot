@@ -94,6 +94,15 @@ For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Reco
 - `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
 - `APP_ID` and `APP_LICENSE` are placeholders. Once a licence is chosen, set its SPDX id, add the licence text with `%license` in the spec, and remove the filter in `packaging/rpmlint.toml`.
 
+## Filter the grid
+
+- `HistoryFilter` says which part of the history a `RevisionGrid` shows. To change one condition, copy `grid->filter()`, change it and pass it to `grid->setFilter()`, which reads the history again.
+- `path` takes the bytes Git printed and matches them literally. It doesn't follow renames.
+- Clearing the grid, which happens when another repository opens, also drops the filter.
+- `selectCommit(id)` handles a commit the filter leaves out: it becomes `missingCommit()`, `FilterBar` explains it, and clearing the filter selects it.
+- `childrenOf(id)` finds only children that are shown, so a filter can shorten the list.
+- `RevisionGrid::addBar()` puts a widget above the commits. Use `.panel = grid` for grid commands; they then work in its bars too.
+
 ## Add a test
 
 Create `tests/test_<feature>.cpp`:
