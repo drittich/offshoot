@@ -1,6 +1,6 @@
 # 10: Navigate the revision grid
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 05
 Spec: ../spec.md (user stories 17, 24, 25, 28, 29, 30, 31, 32)
 
