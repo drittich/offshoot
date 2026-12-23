@@ -3,6 +3,7 @@
 # install, open a repository, uninstall. Nothing is installed on this machine.
 #
 # Usage: packaging/check-rpm.sh [fedora-release]     (needs podman; tests the last commit)
+# Set RPM_BUILD_NCPUS to limit how many processors the build and tests use.
 set -euo pipefail
 
 if [[ ${1:-} != --in-container ]]; then
@@ -14,7 +15,7 @@ if [[ ${1:-} != --in-container ]]; then
     # Two containers, so that a missing runtime dependency isn't hidden by the build dependencies.
     for step in build install; do
         echo "== $step"
-        podman run --rm --init -v "$work:/work:Z" "$image" /work/checkout/packaging/check-rpm.sh --in-container "$step"
+        podman run --rm --init --env RPM_BUILD_NCPUS="${RPM_BUILD_NCPUS:-}" -v "$work:/work:Z" "$image" /work/checkout/packaging/check-rpm.sh --in-container "$step"
     done
     echo "== all checks passed"
     exit

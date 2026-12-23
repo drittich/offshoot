@@ -43,7 +43,8 @@ repository and shows its history.
 %autosetup
 
 %build
-%cmake_kf6
+# The macro turns tests off unless told otherwise.
+%cmake_kf6 -DBUILD_TESTING:BOOL=ON
 %cmake_build
 
 %install
@@ -53,7 +54,7 @@ repository and shows its history.
 desktop-file-validate %{buildroot}%{_datadir}/applications/@APP_ID@.desktop
 # The app has no website yet, so a missing homepage is not treated as a warning.
 appstreamcli validate --no-net --override=url-homepage-missing=info %{buildroot}%{_metainfodir}/@APP_ID@.metainfo.xml
-%ctest
+%ctest --no-tests=error
 
 %files
 %doc README.md
