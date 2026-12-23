@@ -30,7 +30,7 @@ All the Git Extensions keys in the spec work where I expect, I can change any of
 
 ### Checklist: checked
 
-By pictures made without a display, with KDE's platform theme and the Breeze style, each looked at: Breeze Light and Breeze Dark, at the usual size, with a 16 point font, and at scales of 1.5 and 2 (all eight combinations of theme with these). They show the main window with each tab, find, a comparison, an unfinished merge and an error; the Commit, Resolve Conflicts and File History windows with blame; the commit menu; and 24 dialogs, including pull, push, rebase, the worktree dialogs and the list confirmation.
+By pictures made without a display, with KDE's platform theme and the Breeze style, each looked at: Breeze Light and Breeze Dark, at the usual size, with a 16 point font, and at scales of 1.5 and 2 (eight variants). They show the main window with each tab, find, a comparison, an unfinished merge and an error; the Commit, Resolve Conflicts and File History windows with blame; the commit menu; and 22 dialogs, including pull, push, rebase, the worktree dialogs and the list confirmation.
 
 - [x] Text, graph, labels, diffs and blame are readable. Fixed: dim symbols and comments on changed lines, and line numbers slightly lower than their lines.
 - [x] Nothing overlaps or is cut off. Fixed: overlapping text in the Reset dialog and cut off text in others with a large font or a small screen, a very narrow Message column, and cut off keys in the shortcut editor.
@@ -39,7 +39,7 @@ By pictures made without a display, with KDE's platform theme and the Breeze sty
 
 Seen but left alone: on a selected row without the focus, Breeze Light draws some icons white on pale blue. The icons come from the theme.
 
-Not in the pictures: the progress dialog during a transfer, adding or editing a remote, the branch filter and the question before a detached checkout. The last three are in the keyboard and large font tests. The progress dialog is in neither.
+Not in the pictures: the progress dialog during a transfer, adding or editing a remote, the branch filter and the question before a detached checkout. The last three are in the keyboard and large font tests. The progress dialog is in neither. The failure dialog is in the pictures but not in those tests. Both have only a button or two, and the focus starts on Cancel or Close.
 
 ### Checklist: not checked, needs a person
 
@@ -49,7 +49,7 @@ Run the installed app in a Plasma Wayland session:
 - [ ] Windows: open the Commit and File History windows, close the app and start it again. Sizes are kept, and dialogs open over their window.
 - [ ] Scaling: set 150% in System Settings > Display, and drag the window between screens with different scales. Text and graph stay sharp.
 - [ ] Theme and fonts: switch between Breeze Light and Dark, then change the general and fixed width fonts, while the app is open with a diff showing. Everything follows, including the diff.
-- [ ] Keys that Plasma may take first: try Ctrl+Space in the Commit window, Ctrl+Tab and the Menu key.
+- [ ] Keys that Plasma may take first: try Ctrl+Space in the main window, which opens the Commit window, Ctrl+Tab and the Menu key.
 - [ ] Shortcut editor: in Settings, click a shortcut and press a new key. It is recorded, works after OK, and still works after a restart.
 - [ ] SSH: fetch from a remote whose key has a passphrase that isn't in the agent. A prompt appears, and cancelling it ends the fetch.
 - [ ] HTTPS: fetch from a private remote without stored credentials. A prompt appears, and the password is shown nowhere.
