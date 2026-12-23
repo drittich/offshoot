@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QLineEdit>
 #include <QScrollBar>
 #include <QTimer>
 #include <QTreeView>
@@ -21,7 +22,25 @@ class BenchmarkHistory : public QObject
 
 private Q_SLOTS:
     void firstRowsAndScrolling();
+    void filtering_data();
+    void filtering();
 };
+
+namespace
+{
+/// Unoptimised builds take about half as long again to load everything, so say which kind this is.
+#ifdef __OPTIMIZE__
+constexpr char buildKind[] = "optimised";
+#else
+constexpr char buildKind[] = "UNOPTIMISED";
+#endif
+
+QByteArray loadAverage()
+{
+    QFile file(u"/proc/loadavg"_s);
+    return file.open(QIODevice::ReadOnly) ? file.readAll().simplified() : QByteArray("unknown");
+}
+}
 
 void BenchmarkHistory::firstRowsAndScrolling()
 {
@@ -65,9 +84,7 @@ void BenchmarkHistory::firstRowsAndScrolling()
         std::ranges::sort(frames);
 
         QCOMPARE(loaded(), count);
-        QFile loadFile(u"/proc/loadavg"_s);
-        const QByteArray load = loadFile.open(QIODevice::ReadOnly) ? loadFile.readAll().simplified() : QByteArray("unknown");
-        qInfo("Run %d: first rows %lld ms, all %d rows %lld ms; while loading, %lld frames, median %lld ms, longest %lld ms; load average %s",
+        qInfo("Run %d: first rows %lld ms, all %d rows %lld ms; while loading, %lld frames, median %lld ms, longest %lld ms; %s build, load average %s",
               run,
               firstRows,
               count,
@@ -75,8 +92,72 @@ void BenchmarkHistory::firstRowsAndScrolling()
               qint64(frames.size()),
               frames.isEmpty() ? 0 : frames[frames.size() / 2],
               frames.isEmpty() ? 0 : frames.last(),
-              load.constData());
+              buildKind,
+              loadAverage().constData());
         QVERIFY2(firstRows < 1000, "The first rows took longer than the one-second target");
+    }
+}
+
+void BenchmarkHistory::filtering_data()
+{
+    QTest::addColumn<QString>("field");
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<int>("matches");
+    QTest::newRow("message, few matches") << u"filterMessage"_s << u"change 123"_s << 111;
+    QTest::newRow("message, all match") << u"filterMessage"_s << u"change"_s << 100'000;
+    QTest::newRow("path") << u"filterPath"_s << u"folder7"_s << 4'000; // Half are merges.
+}
+
+void BenchmarkHistory::filtering()
+{
+    QFETCH(const QString, field);
+    QFETCH(const QString, text);
+    QFETCH(const int, matches);
+    constexpr int count = 100'000;
+    static const TestRepository repository = Fixtures::large(count, true);
+    AppDriver app({repository.path()});
+    const auto rows = [&app] {
+        const auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
+        return grid ? grid->model()->rowCount() : 0;
+    };
+    QTRY_COMPARE_WITH_TIMEOUT(rows(), count, 60'000);
+
+    for (int run = 1; run <= 3; ++run) {
+        app.press(Qt::CTRL | Qt::Key_I);
+        auto *edit = app.find<QLineEdit>(field);
+        QVERIFY(edit);
+        edit->setText(text);
+        QElapsedTimer timer;
+        timer.start();
+        QTest::keyClick(edit, Qt::Key_Return);
+
+        // Longer gaps between ticks are times when the window didn't respond.
+        qint64 longestGap = 0;
+        QElapsedTimer gap;
+        gap.start();
+        QTimer tick;
+        connect(&tick, &QTimer::timeout, &tick, [&] {
+            longestGap = std::max(longestGap, gap.restart());
+        });
+        tick.start(1);
+        while (rows() < matches && timer.elapsed() < 60'000) {
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        }
+        app.find<QTreeView>(u"revisionGrid"_s)->viewport()->repaint();
+        const qint64 shown = timer.elapsed();
+        longestGap = std::max(longestGap, gap.elapsed());
+
+        QCOMPARE(rows(), matches);
+        qInfo("Run %d: %d of %d commits shown after %lld ms, longest freeze %lld ms; %s build, load average %s",
+              run,
+              matches,
+              count,
+              shown,
+              longestGap,
+              buildKind,
+              loadAverage().constData());
+        app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_I);
+        QTRY_COMPARE_WITH_TIMEOUT(rows(), count, 60'000);
     }
 }
 

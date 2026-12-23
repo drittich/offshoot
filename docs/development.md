@@ -60,7 +60,7 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 
 - To add a tab, call `window->detailTabs()->addTab(...)` from your feature function. Its focus command calls `window->showDetailTab(widget)`; `layoutcommands.cpp` has the others.
 - To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
-- After loading, the grid selects the commit selected before, or else HEAD.
+- After loading, the grid selects the commits selected before, in the same order, or else HEAD. A refresh keeps the old rows until the new ones reach the place the user is at, so rows don't jump. Scrolled to the top, the grid stays there and shows new commits.
 
 ## Add a panel
 
@@ -75,6 +75,13 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
+
+## Move around the grid
+
+- To go to a commit, call `RevisionGrid::selectCommit(id)`. If the grid can't show it, the user is told: by the filter's notice, or by `commitNotFound`, which `gridnavigation.cpp` turns into a message.
+- `Repository::findCommit` turns a SHA or ref name that the user typed into a commit.
+- Every selected commit is added to the Back and Forward history, whatever selected it.
+- `QuickSearch` takes the letters typed in the grid. A single-letter shortcut with `.panel = grid` would win over it, so don't add one.
 
 ## Filter the grid
 
@@ -124,6 +131,9 @@ Harness, in `tests/harness/`:
 cmake --build build --target benchmark
 ```
 
-This opens a generated repository of 100,000 commits, and fails if the first rows take a second or more. It isn't part of the normal test run, and its result depends on what else the machine is doing.
+This opens a generated repository of 100,000 commits, and fails if the first rows take a second or more. It also times filters. It isn't part of the normal test run.
+
+- Compare only results of the same kind of build; the benchmark prints which kind it is. The default is an unoptimised Debug build. For figures close to the installed application, configure a second folder with `-DCMAKE_BUILD_TYPE=RelWithDebInfo`.
+- Results depend on what else the machine is doing. To compare two versions, run them alternately several times.
 
 `RevisionModel` inserts rows in batches, because a view lays out all its rows again after each insertion. After `append` a commit may not have a row yet, so react to `rowsInserted` instead.
