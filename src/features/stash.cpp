@@ -106,7 +106,7 @@ void addStash(MainWindow *window)
         .icon = QStringLiteral("vcs-stash"),
         .shortcuts = {Qt::CTRL | Qt::ALT | Qt::Key_Up},
         .menu = MenuId::Commands,
-        .section = 40,
+        .section = 50,
         .changesRepository = true,
         .run = [window] { stashChanges(window); },
         // A stash is based on a commit.
@@ -118,7 +118,7 @@ void addStash(MainWindow *window)
         .icon = QStringLiteral("vcs-stash-pop"),
         .shortcuts = {Qt::CTRL | Qt::ALT | Qt::Key_Down},
         .menu = MenuId::Commands,
-        .section = 40,
+        .section = 50,
         .changesRepository = true,
         .run = [window] { pop(window, *latestStash(window), true); },
         .isAvailable = [window] { return hasWorkTree(window) && latestStash(window); },

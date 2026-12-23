@@ -26,8 +26,9 @@ public:
     void showDiff(const ChangedFile &file, const FileDiff &diff);
     /// Shows the two versions of a changed image. A version that is not set doesn't exist.
     void showImageDiff(const ChangedFile &file, const FileDiff &diff, const std::optional<QByteArray> &before, const std::optional<QByteArray> &after);
-    /// Shows a whole file.
-    void showFile(const QByteArray &path, const QByteArray &contents);
+    /// Shows a whole file. One that would be slow to display is only shown with @p evenIfLarge. Otherwise the user can ask for
+    /// it: see loadLargeRequested().
+    void showFile(const QByteArray &path, const QByteArray &contents, bool evenIfLarge = false);
     /// Shows only this text, for anything else.
     void showNotice(const QString &text);
     void clear();
@@ -50,7 +51,7 @@ public:
     void startGoToLine();
 
 Q_SIGNALS:
-    /// The user wants to see a diff that was too large to load by itself.
+    /// The user wants to see a diff or file that was too large to be shown by itself.
     void loadLargeRequested();
     /// The user changed diffOptions(). The owner should read the diff again and show it, without clearing this first.
     void diffOptionsChanged();

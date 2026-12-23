@@ -20,21 +20,21 @@ class ShownStash : public QObject
     Q_OBJECT
 
 public:
-    /// Create it before connecting to RevisionGrid::selectedCommitChanged, so that stash() is up to date there.
     explicit ShownStash(MainWindow *window);
 
     /// Its number may be out of date.
     std::optional<Ref> stash() const;
+    /// Goes back to showing what is selected in the grid.
+    void clear();
 
 Q_SIGNALS:
     /// The user chose a stash.
     void chosen();
-    /// stash() is another one or none. If that is because another row was selected, only the grid says so.
+    /// stash() is another one or none.
     void changed();
 
 private:
     void choose(const Ref &stash);
-    void clear();
     /// Ends showing the stash if another row than before is selected.
     void checkSelection();
     /// Ends showing a stash that a refresh no longer found.

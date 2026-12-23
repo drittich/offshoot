@@ -12,6 +12,7 @@
 
 class FileViewer;
 class QSplitter;
+class QVBoxLayout;
 
 /// The files that differ in one or more comparisons, beside the diff of the selected one.
 class DiffPanel : public QWidget
@@ -33,6 +34,11 @@ public:
     /// Shows how one file differs, without the list. If that involves uncommitted work, the diff is read again each time.
     void showFile(const std::shared_ptr<Repository> &repository, const Comparison &comparison, const ChangedFile &file);
     void clear();
+    /// Shows a text in place of any comparisons.
+    void showMessage(const QString &text);
+
+    /// Puts a bar above the files and the diff.
+    void addBar(QWidget *bar);
 
     FileList *fileList() const;
     FileViewer *viewer() const;
@@ -58,6 +64,7 @@ private:
     FileList *m_files;
     FileViewer *m_viewer;
     QSplitter *m_splitter;
+    QVBoxLayout *m_layout;
 
     std::shared_ptr<Repository> m_repository;
     QList<Group> m_groups;

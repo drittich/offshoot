@@ -5,6 +5,9 @@
 #include "app/recentrepositories.h"
 #include "features/features.h"
 #include "views/commitview.h"
+#include "views/diffpanel.h"
+#include "views/filetree.h"
+#include "views/operationnotice.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
@@ -36,11 +39,14 @@ MainWindow::MainWindow(QWidget *parent)
     , m_actions(new ActionRunner(this))
     , m_viewerCommands(new ViewerCommands(m_commands))
     , m_message(new KMessageWidget)
+    , m_operationNotice(new OperationNotice)
     , m_pages(new QStackedWidget)
     , m_startPage(new StartView)
     , m_grid(new RevisionGrid)
     , m_refsTree(new RefsTree)
     , m_commitView(new CommitView)
+    , m_diffPanel(new DiffPanel)
+    , m_fileTree(new FileTree)
     , m_detailTabs(new QTabWidget)
     , m_mainSplitter(new QSplitter(Qt::Horizontal))
     , m_detailSplitter(new QSplitter(Qt::Vertical))
@@ -63,6 +69,7 @@ MainWindow::MainWindow(QWidget *parent)
     layout->setContentsMargins({});
     layout->setSpacing(0);
     layout->addWidget(m_message);
+    layout->addWidget(m_operationNotice);
     layout->addWidget(m_pages, 1);
     setCentralWidget(central);
 
@@ -314,6 +321,16 @@ CommitView *MainWindow::commitView() const
     return m_commitView;
 }
 
+DiffPanel *MainWindow::diffPanel() const
+{
+    return m_diffPanel;
+}
+
+FileTree *MainWindow::fileTree() const
+{
+    return m_fileTree;
+}
+
 bool MainWindow::isLeftPanelShown() const
 {
     return !m_refsTree->isHidden();
@@ -342,6 +359,11 @@ void MainWindow::showDetailTab(QWidget *tab)
     tab->setFocus(Qt::ShortcutFocusReason);
 }
 
+OperationNotice *MainWindow::operationNotice() const
+{
+    return m_operationNotice;
+}
+
 RefsTree *MainWindow::refsTree() const
 {
     return m_refsTree;
@@ -367,6 +389,12 @@ void MainWindow::showError(const QString &message, const GitError &error, QActio
     m_message->setMessageType(KMessageWidget::Error);
     m_message->setText(lines.join(QLatin1Char('\n')));
     m_message->show();
+}
+
+void MainWindow::showSuccess(const QString &message)
+{
+    showError(message);
+    m_message->setMessageType(KMessageWidget::Positive);
 }
 
 void MainWindow::updateTitle()

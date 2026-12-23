@@ -23,14 +23,15 @@ DiffPanel::DiffPanel(QWidget *parent)
     , m_files(new FileList)
     , m_viewer(new FileViewer)
     , m_splitter(new QSplitter(Qt::Horizontal))
+    , m_layout(new QVBoxLayout(this))
 {
     m_splitter->setChildrenCollapsible(false);
     m_splitter->addWidget(m_files);
     m_splitter->addWidget(m_viewer);
     m_splitter->setStretchFactor(1, 1);
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins({});
-    layout->addWidget(m_splitter);
+    m_layout->setContentsMargins({});
+    m_layout->setSpacing(0);
+    m_layout->addWidget(m_splitter, 1);
     setFocusProxy(m_files);
 
     connect(m_files, &FileList::selectedFileChanged, this, &DiffPanel::showSelectedFile);
@@ -74,6 +75,17 @@ void DiffPanel::clear()
     m_groups.clear();
     m_needsLoading = false;
     m_files->clear();
+}
+
+void DiffPanel::showMessage(const QString &text)
+{
+    clear();
+    m_viewer->showNotice(text);
+}
+
+void DiffPanel::addBar(QWidget *bar)
+{
+    m_layout->insertWidget(m_layout->count() - 1, bar);
 }
 
 FileList *DiffPanel::fileList() const
@@ -167,7 +179,17 @@ void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file
         m_viewer->showDiff(file, diff);
     };
     // Calls back with nothing if the file doesn't exist on that side.
-    const auto readBlob = [this, describe](int mode, const QByteArray &id, const std::function<void(const Contents &)> &done) {
+    const auto readSide = [this, describe, file](const Revision &side, int mode, const QByteArray &id, const std::function<void(const Contents &)> &done) {
+        const bool isOnDisk = side.kind == Revision::Kind::WorkingDirectory;
+        if (isOnDisk && (mode != 0 || file.status == ChangedFile::Status::Untracked)) {
+            const QByteArray &path = file.isFromDisk && !file.oldPath.isEmpty() ? file.oldPath : file.path;
+            if (const Contents contents = m_repository->readWorkingFile(path, imageSizeLimit)) {
+                done(contents);
+            } else {
+                describe();
+            }
+            return;
+        }
         if (mode == 0) {
             done({});
             return;
@@ -182,18 +204,10 @@ void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file
             }
         });
     };
-    readBlob(file.oldMode, file.oldId, [=, this](const Contents &before) {
-        const auto show = [=, this](const Contents &after) {
+    readSide(comparison.from, file.oldMode, file.oldId, [=, this](const Contents &before) {
+        readSide(comparison.to, file.newMode, file.newId, [=, this](const Contents &after) {
             m_viewer->showImageDiff(file, diff, before, after);
-        };
-        const bool exists = file.newMode != 0 || file.status == ChangedFile::Status::Untracked;
-        if (comparison.to.kind != Revision::Kind::WorkingDirectory || !exists) {
-            readBlob(file.newMode, file.newId, show);
-        } else if (const Contents after = m_repository->readWorkingFile(file.path, imageSizeLimit)) {
-            show(after);
-        } else {
-            describe();
-        }
+        });
     });
 }
 

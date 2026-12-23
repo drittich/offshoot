@@ -1,4 +1,5 @@
 #include "repository/checkout.h"
+#include "repository/confirmedfiles.h"
 #include "repository/repository.h"
 #include "repository/stash.h"
 
@@ -193,18 +194,8 @@ void Repository::discardAndCheckOut(const CheckoutTarget &target, const QList<Ch
                 done(std::unexpected(status.error()));
                 return;
             }
-            QStringList unconfirmed;
-            for (const ChangedFile &file : status->tracked()) {
-                if (!std::ranges::contains(discarded, file.path, &ChangedFile::path)) {
-                    unconfirmed << QString::fromUtf8(file.path);
-                }
-            }
-            if (!unconfirmed.isEmpty()) {
-                done(std::unexpected(GitError{
-                    .command = {},
-                    .output = i18n("These files have changed since the confirmation was shown, so nothing was discarded:\n%1",
-                                   unconfirmed.join(QLatin1Char('\n'))),
-                }));
+            if (const auto error = unconfirmedFilesError(status->tracked(), discarded)) {
+                done(std::unexpected(*error));
                 return;
             }
             GitArguments arguments = switchArguments(target);

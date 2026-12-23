@@ -50,10 +50,10 @@ void ShownStash::checkSelection()
     if (!selected) {
         return;
     }
-    if (m_stash && selected != m_selected && *selected != Revision(m_stash->base)) {
-        m_stash.reset(); // Whoever shows the selected row hears of it from the grid.
+    const bool isOther = std::exchange(m_selected, selected) != selected;
+    if (m_stash && isOther && *selected != Revision(m_stash->base)) {
+        clear();
     }
-    m_selected = selected;
 }
 
 void ShownStash::checkExists(const Refs &refs)

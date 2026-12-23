@@ -25,5 +25,6 @@ I can set work aside, look at what a stash holds, and restore or drop it.
 - What was staged is restored as staged, unless something else is staged now or it no longer fits. Then everything comes back unstaged, except new files.
 - Nothing is restored if an untracked file from the stash already exists, or while there are unresolved conflicts.
 - Like a checkout, stashing refuses while a merge, rebase, cherry-pick or revert is unfinished, because it would cancel a merge.
-- A conflict is reported in the failure dialog, with the files. The conflicted files are then listed under Working directory. Git has no "operation in progress" after this, so ticket 18's notice can't detect it from the repository's state, and there is nothing to abort.
+- A conflict is reported in the failure dialog, with the files. They are then listed under Working directory, and ticket 18's notice stays until they are resolved. There is nothing to continue or abort.
+- Choosing a stash ends a comparison made with a command, and comparing ends showing the stash.
 - Delete in the left panel doesn't drop a stash; the menu entry does.

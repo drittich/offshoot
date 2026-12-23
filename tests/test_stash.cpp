@@ -24,6 +24,7 @@ class TestStash : public QObject
 private Q_SLOTS:
     void selectingShowsChanges();
     void selectingAnythingElseEndsShowing();
+    void comparingEndsShowing();
     void showingSurvivesRefresh();
     void stashOnLostCommitIsShown();
     void stashes_data();
@@ -192,6 +193,28 @@ void TestStash::selectingAnythingElseEndsShowing()
     app.clickCommit(u"First"_s);
     QTRY_COMPARE(files(app).size(), 4);
     QCOMPARE(files(app).value(1), u"  First.txt, added"_s);
+}
+
+void TestStash::comparingEndsShowing()
+{
+    const TestRepository repository = withFiles();
+    stashChange(repository, u"a.txt"_s, "changed\n", u"Work"_s);
+    AppDriver app({repository.path()});
+    openStashes(app, 1);
+    const QString stash = u"stash@{0}: On main: Work"_s;
+    app.clickCommit(u"Second"_s);
+    app.press(Qt::CTRL | Qt::Key_D);
+    QTRY_VERIFY(app.shows(u"stopComparing"_s));
+
+    // The stash was made on the selected commit, so the selection stays the same.
+    app.clickRef(stash);
+    QTRY_COMPARE(files(app).value(0), u"Stash: On main: Work"_s);
+    QVERIFY(!app.shows(u"stopComparing"_s));
+
+    app.press(Qt::CTRL | Qt::Key_1);
+    app.press(Qt::CTRL | Qt::Key_D);
+    QTRY_VERIFY(app.shows(u"stopComparing"_s));
+    QTRY_VERIFY(files(app).value(0).startsWith(u"Diff with"_s));
 }
 
 void TestStash::showingSurvivesRefresh()
@@ -511,6 +534,7 @@ void TestStash::conflictKeepsStash()
     app.press(Qt::Key_Escape);
     QCOMPARE(::stashes(repository), QStringList{u"On main: Work"_s});
     QVERIFY(content(repository, u"a.txt"_s).contains("<<<<<<<"));
+    QTRY_VERIFY(app.shows(u"operationNotice"_s));
     QTRY_VERIFY2(app.workingRows().first().contains(u"1 conflicted"_s), qPrintable(app.workingRows().first()));
     app.clickCommit(u"Working directory"_s);
     app.press(Qt::CTRL | Qt::Key_3);
