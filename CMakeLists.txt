@@ -6,7 +6,7 @@ set(APP_NAME "offshoot")            # executable, config file and translation do
 set(APP_DISPLAY_NAME "Offshoot")    # what the user sees
 set(APP_VERSION "0.1.0")
 set(APP_ID "org.example.offshoot") # names the launcher entry and icon; a placeholder domain
-set(APP_LICENSE "LicenseRef-proprietary") # an SPDX id, once a licence is chosen
+set(APP_LICENSE "MIT") # an SPDX id; the text is in LICENSE, and src/app/application.cpp names it too
 
 project(${APP_NAME} VERSION ${APP_VERSION} LANGUAGES CXX)
 

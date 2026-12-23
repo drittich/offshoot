@@ -320,7 +320,7 @@ For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Reco
 - Packages are built with link-time optimisation. `tests/CMakeLists.txt` turns it off for the test programs, because linking each would optimise the whole application again.
 - `data/` holds the launcher entry, software-centre metadata and icon. They install under `APP_ID`, which the app also sets as its desktop file name so that Plasma matches windows to the launcher entry.
 - `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
-- `APP_ID` and `APP_LICENSE` are placeholders. Once a licence is chosen, set its SPDX id, add the licence text with `%license` in the spec, and remove the filter in `packaging/rpmlint.toml`.
+- `APP_ID` is a placeholder. The licence is MIT: `LICENSE` has the text, `APP_LICENSE` its SPDX id, and `setUpApplication` tells KDE.
 
 ## File lists and diffs
 

@@ -1,7 +1,5 @@
 # Known and accepted rpmlint findings. Everything else fails packaging/check-rpm.sh.
 Filters = [
-    # No licence has been chosen. Remove this once APP_LICENSE names a real one.
-    "invalid-license LicenseRef-proprietary",
     # The app has no website or published source archive yet.
     "no-url-tag",
     "invalid-url Source0",

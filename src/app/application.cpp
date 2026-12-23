@@ -16,6 +16,7 @@ void setUpApplication()
     KLocalizedString::setApplicationDomain(AppInfo::name);
     KAboutData about(QString::fromLatin1(AppInfo::name), QString::fromLatin1(AppInfo::displayName), QString::fromLatin1(AppInfo::version));
     about.setShortDescription(i18n("Browse and manage Git repositories"));
+    about.setLicense(KAboutLicense::MIT);
     // Lets the desktop match windows to the launcher entry, and so find their icon.
     about.setDesktopFileName(QString::fromLatin1(AppInfo::id));
     KAboutData::setApplicationData(about);

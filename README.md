@@ -62,3 +62,7 @@ ctest --test-dir build --output-on-failure
 The tests drive the real window without a display. They use temporary repositories, and never your own configuration.
 
 See [docs/development.md](docs/development.md) for how the code is organised.
+
+## Licence
+
+[MIT](LICENSE). The screenshots in `examples/` show other programs, and are not covered by it.

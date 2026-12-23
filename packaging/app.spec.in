@@ -73,6 +73,7 @@ appstreamcli validate --no-net --override=url-homepage-missing=info %{buildroot}
 %endif
 
 %files
+%license LICENSE
 %doc README.md
 %{_bindir}/%{name}
 %{_datadir}/applications/@APP_ID@.desktop
