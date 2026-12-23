@@ -9,22 +9,14 @@ QByteArray branchName(const Ref &branch)
 {
     return branch.fullName.sliced(qstrlen("refs/heads/"));
 }
-}
 
-Request Repository::loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const
+/// Reads the ids and subjects of the commits that "git log" selects.
+Request loadSubjects(const GitRunner &git, const GitArguments &revisions, const Repository::Callback<QList<Commit>> &done)
 {
-    GitArguments arguments{"log", "-z", "--format=%H%x00%h%x00%s", "--no-show-signature", "--no-color", "--encoding=UTF-8", ref.fullName, "--not"};
-    for (const char *kind : {"refs/heads", "refs/remotes", "refs/tags"}) {
-        // An exclusion only applies to the next pattern.
-        arguments << "--exclude=" + ref.fullName << QByteArray("--glob=") + kind;
-    }
-    if (!head.commit.isEmpty()) {
-        arguments << head.commit.toLatin1();
-    }
-    arguments << "--";
-
+    const GitArguments arguments =
+        GitArguments{"log", "-z", "--format=%H%x00%h%x00%s", "--no-show-signature", "--no-color", "--encoding=UTF-8"} + revisions + GitArguments{"--"};
     const auto request = GitRunner::newRequest();
-    m_git.run(request, arguments, [done](const GitResult &result) {
+    git.run(request, arguments, [done](const GitResult &result) {
         if (!result.ok()) {
             done(std::unexpected(result.error));
             return;
@@ -45,14 +37,29 @@ Request Repository::loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback
     });
     return Request(request);
 }
+}
 
-void Repository::createBranch(const QString &name, const QString &commit, bool checkOut, Callback<void> done) const
+Request Repository::loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const
 {
-    if (checkOut) {
-        change({"switch", "--no-track", "--create", name.toUtf8(), commit.toLatin1()}, done);
-    } else {
-        change({"branch", "--no-track", "--", name.toUtf8(), commit.toLatin1()}, done);
+    GitArguments revisions{ref.fullName, "--not"};
+    for (const char *kind : {"refs/heads", "refs/remotes", "refs/tags"}) {
+        // An exclusion only applies to the next pattern.
+        revisions << "--exclude=" + ref.fullName << QByteArray("--glob=") + kind;
     }
+    if (!head.commit.isEmpty()) {
+        revisions << head.commit.toLatin1();
+    }
+    return loadSubjects(m_git, revisions, done);
+}
+
+Request Repository::loadCommitsBetween(const QString &from, const QString &to, Callback<QList<Commit>> done) const
+{
+    return loadSubjects(m_git, {from.toLatin1(), "--not", to.toLatin1()}, done);
+}
+
+void Repository::createBranch(const QString &name, const QString &commit, Callback<void> done) const
+{
+    change({"branch", "--no-track", "--", name.toUtf8(), commit.toLatin1()}, done);
 }
 
 void Repository::renameBranch(const Ref &branch, const QString &name, Callback<void> done) const

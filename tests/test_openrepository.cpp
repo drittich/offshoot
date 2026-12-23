@@ -59,6 +59,7 @@ void TestOpenRepository::commandLinePathShowsCommits()
     QTRY_COMPARE(app.subjects(), QStringList({u"Überarbeite «alles» 日本"_s, u"Add a file"_s}));
     QCOMPARE(app.gridColumn(u"Author"_s), QStringList({u"Zoë Ångström"_s, u"Test User"_s}));
     QCOMPARE(app.gridColumn(u"SHA"_s), QStringList({repository.id(u"HEAD"_s).first(7), repository.id(u"HEAD~1"_s).first(7)}));
+    app.menuItem(u"View"_s, u"Show Relative Dates"_s)->trigger();
     const QStringList dates = app.gridColumn(u"Date"_s);
     QVERIFY2(dates[0].contains(u"12:01"_s) && dates[0].contains(u"2024"_s), qPrintable(dates[0]));
     QVERIFY2(dates[1].contains(u"12:00"_s), qPrintable(dates[1]));

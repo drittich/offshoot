@@ -29,3 +29,12 @@ I can narrow history by content or by branch, and I can always tell when I'm loo
 - Going to a commit that is left out turns the notice into an explanation, and its Clear Filter button then goes to that commit.
 - Results that can have gaps appear once the search finishes, because of the lanes that missing parents would hold.
 - While a filter is active, the Commit tab lists only the children that are shown.
+- Filtering 100,000 commits (`cmake --build build --target benchmark`), optimised build, load average 18 to 24, three runs each. The window stays responsive while Git searches.
+
+  | Filter | Commits found | Shown after | Longest freeze |
+  | --- | --- | --- | --- |
+  | Message | 111 | 603, 630 and 941 ms | 22 ms |
+  | Message that all commits match | 100,000 | 910, 891 and 853 ms | 95 ms |
+  | Path of a folder | 4,000 | 922, 915 and 925 ms | 31 ms |
+
+  Each generated commit changes one small file, so a path filter will take longer in a real repository with large folders.

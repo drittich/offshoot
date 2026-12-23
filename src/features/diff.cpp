@@ -1,6 +1,8 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "features/comparecommits.h"
+#include "views/comparisonbar.h"
 #include "views/diffpanel.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
@@ -58,6 +60,22 @@ void showSelectedCommit(MainWindow *window, DiffPanel *panel)
     panel->showComparisons(window->repository(), groups);
 }
 
+/// Compares what the user chose to compare, or else shows what the selected row changed.
+void showSelection(MainWindow *window, DiffPanel *panel, ComparisonBar *bar, const CompareCommits *compare)
+{
+    const std::optional<CompareCommits::Sides> sides = compare->sides();
+    bar->setVisible(sides.has_value());
+    if (sides) {
+        const auto &[base, target] = *sides;
+        bar->setSides(base.name, target.name);
+        panel->showComparisons(window->repository(), {{i18nc("@title:group", "Diff with: %1", base.name), {.from = base.revision, .to = target.revision}}});
+    } else if (window->revisionGrid()->selectedRevisions().size() > 2) {
+        panel->showMessage(i18n("Select one commit to see its changes, or two to compare them."));
+    } else {
+        showSelectedCommit(window, panel);
+    }
+}
+
 void rememberSplitter(QSplitter *splitter)
 {
     const char key[] = "DiffSplitter";
@@ -72,15 +90,23 @@ void rememberSplitter(QSplitter *splitter)
 
 void addDiff(MainWindow *window)
 {
-    auto *panel = new DiffPanel;
+    DiffPanel *panel = window->diffPanel();
     panel->setObjectName(QStringLiteral("diffPanel"));
     panel->splitter()->setObjectName(QStringLiteral("diffSplitter"));
     rememberSplitter(panel->splitter());
     window->viewerCommands()->addViewer(panel->viewer());
     window->detailTabs()->addTab(panel, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));
 
-    QObject::connect(window->revisionGrid(), &RevisionGrid::selectedCommitChanged, panel, [window, panel] {
-        showSelectedCommit(window, panel);
+    auto *compare = new CompareCommits(window);
+    auto *bar = new ComparisonBar(compare->swapAction(), compare->stopAction());
+    bar->hide();
+    panel->addBar(bar);
+    QObject::connect(compare, &CompareCommits::changed, panel, [=] {
+        showSelection(window, panel, bar, compare);
+    });
+    QObject::connect(compare, &CompareCommits::requested, panel, [window, panel] {
+        // The focus stays in the grid, where the next commit to compare is chosen.
+        window->detailTabs()->setCurrentWidget(panel);
     });
     // The old repository's changes must not stay while the new one is being read.
     QObject::connect(window, &MainWindow::repositoryChanged, panel, &DiffPanel::clear);

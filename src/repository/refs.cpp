@@ -106,6 +106,24 @@ void parseStashes(const QByteArray &output, Refs &refs)
 }
 }
 
+QString Refs::remoteOf(const Ref &branch) const
+{
+    // A remote's name may itself contain slashes.
+    QString longest;
+    for (const QString &remote : remotes) {
+        if (remote.size() > longest.size() && branch.name.startsWith(remote + QLatin1Char('/'))) {
+            longest = remote;
+        }
+    }
+    return longest.isEmpty() ? branch.name.section(QLatin1Char('/'), 0, 0) : longest;
+}
+
+QString Refs::nameOnRemote(const Ref &branch) const
+{
+    const QString remote = remoteOf(branch);
+    return branch.name == remote ? branch.name : branch.name.sliced(remote.size() + 1);
+}
+
 Request Repository::loadRefs(Callback<Refs> done) const
 {
     const auto request = GitRunner::newRequest();

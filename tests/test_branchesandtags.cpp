@@ -555,14 +555,16 @@ void TestBranchesAndTags::refMenuOffersWhatApplies_data()
     QTest::addColumn<QString>("section");
     QTest::addColumn<QString>("ref");
     QTest::addColumn<QStringList>("enabled");
+    const QString merge = u"Merge into Current Branch…"_s;
+    const QString checkOut = u"Check Out"_s;
     const QString createBranch = u"Create Branch Here…"_s;
     const QString createTag = u"Create Tag Here…"_s;
     const QString rename = u"Rename…"_s;
     const QString remove = u"Delete…"_s;
-    QTest::newRow("branch") << QString() << u"topic"_s << QStringList{createBranch, createTag, rename, remove};
+    QTest::newRow("branch") << QString() << u"topic"_s << QStringList{checkOut, createBranch, createTag, rename, remove};
     QTest::newRow("current branch") << QString() << u"main (1↑)"_s << QStringList{createBranch, createTag, rename};
-    QTest::newRow("remote branch") << u"origin (1)"_s << u"main"_s << QStringList{createBranch, createTag};
-    QTest::newRow("tag") << u"Tags (2)"_s << u"v1"_s << QStringList{createBranch, createTag, remove};
+    QTest::newRow("remote branch") << u"origin (1)"_s << u"main"_s << QStringList{checkOut, merge, createBranch, createTag};
+    QTest::newRow("tag") << u"Tags (2)"_s << u"v1"_s << QStringList{checkOut, createBranch, createTag, remove};
     QTest::newRow("tag of a file") << u"Tags (2)"_s << u"file"_s << QStringList{remove};
     QTest::newRow("stash") << u"Stashes (1)"_s << u"stash@{0}: On main: Work"_s << QStringList();
 }
@@ -599,7 +601,7 @@ void TestBranchesAndTags::refMenuOffersWhatApplies()
 
     QVERIFY(app.shows(u"refMenu"_s));
     QCOMPARE(app.enabledEntries(u"refMenu"_s), enabled);
-    QCOMPARE(app.enabledEntries(u"refMenu"_s).size() + app.disabledEntries(u"refMenu"_s).size(), 4);
+    QCOMPARE(app.enabledEntries(u"refMenu"_s).size() + app.disabledEntries(u"refMenu"_s).size(), 6);
 }
 
 void TestBranchesAndTags::refMenuActsOnItsRef()
@@ -700,6 +702,8 @@ void TestBranchesAndTags::refreshesAfterFailure()
     typeName(app, u"topic"_s);
     app.find<QCheckBox>(u"checkOut"_s)->setChecked(true);
     app.press(Qt::Key_Return);
+    QTRY_VERIFY(app.shows(u"localChangesDialog"_s));
+    app.press(Qt::Key_Return); // Keep the changes.
 
     QTRY_VERIFY(!failure(app).isEmpty());
     QCOMPARE(branches(repository), QStringList{u"main"_s});

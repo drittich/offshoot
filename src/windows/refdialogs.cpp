@@ -84,9 +84,19 @@ QString RefNameDialog::otherProblem() const
     return {};
 }
 
+void RefNameDialog::setNameNeeded(bool needed)
+{
+    m_nameNeeded = needed;
+    m_name->setEnabled(needed);
+    if (needed) {
+        m_name->setFocus();
+    }
+    check();
+}
+
 void RefNameDialog::check()
 {
-    QString problem = refNameProblem(m_kind, name(), m_existing);
+    QString problem = m_nameNeeded ? refNameProblem(m_kind, name(), m_existing) : QString();
     if (problem.isEmpty()) {
         problem = otherProblem();
     }

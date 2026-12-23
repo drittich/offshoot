@@ -30,7 +30,22 @@ TestRepository Fixtures::merged()
     return repository;
 }
 
-TestRepository Fixtures::large(int count)
+TestRepository Fixtures::conflicting()
+{
+    const QString shared = QStringLiteral("shared.txt");
+    TestRepository repository;
+    repository.write(shared, "base\n");
+    repository.commit(QStringLiteral("Base"));
+    repository.git({QStringLiteral("switch"), QStringLiteral("--quiet"), QStringLiteral("--create"), QStringLiteral("topic")});
+    repository.write(shared, "topic\n");
+    repository.commit(QStringLiteral("Topic work"));
+    repository.git({QStringLiteral("switch"), QStringLiteral("--quiet"), QStringLiteral("main")});
+    repository.write(shared, "main\n");
+    repository.commit(QStringLiteral("Main work"));
+    return repository;
+}
+
+TestRepository Fixtures::large(int count, bool withFiles)
 {
     constexpr int branchCount = 5;
     QByteArray stream;
@@ -50,6 +65,11 @@ TestRepository Fixtures::large(int count)
         }
         if (other && other != own) {
             stream += "merge :" + QByteArray::number(other) + '\n';
+        }
+        if (withFiles) {
+            const QByteArray content = QByteArray::number(number);
+            stream += "M 100644 inline folder" + QByteArray::number(number % 50) + "/file" + QByteArray::number(number % 1000) + ".txt\ndata "
+                + QByteArray::number(content.size()) + '\n' + content + '\n';
         }
         stream += '\n';
         heads[branch] = number;

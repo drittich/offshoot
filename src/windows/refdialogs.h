@@ -32,6 +32,8 @@ protected:
     void addCommit(const Commit &commit);
     /// Why the other fields can't be used, or empty. Call check() when it changes.
     virtual QString otherProblem() const;
+    /// Whether the name is used at all. If not, its field is greyed out and may hold anything.
+    void setNameNeeded(bool needed);
     void check();
 
 private:
@@ -41,6 +43,7 @@ private:
     QLineEdit *m_name;
     QLabel *m_problem;
     QPushButton *m_accept;
+    bool m_nameNeeded = true;
 };
 
 class CreateBranchDialog : public RefNameDialog

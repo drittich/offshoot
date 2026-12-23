@@ -5,6 +5,7 @@
 #include "views/revisiongrid.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
+#include "windows/checkout.h"
 #include "windows/mainwindow.h"
 #include "windows/refdialogs.h"
 
@@ -22,9 +23,13 @@ void createBranch(MainWindow *window, const Commit &commit)
     auto *dialog = new CreateBranchDialog(commit, window->refsTree()->refs().all, window->repository()->hasWorkTree(), window);
     QObject::connect(dialog, &QDialog::accepted, window, [=] {
         const QString name = dialog->name();
-        const bool checkOut = dialog->checkOut();
-        window->actions()->run(i18n("The branch “%1” could not be created.", name), [=](const Repository &repository, const auto &done) {
-            repository.createBranch(name, commit.id, checkOut, done);
+        const QString failure = i18n("The branch “%1” could not be created.", name);
+        if (dialog->checkOut()) {
+            checkOut(window, {.commit = commit.id, .newBranch = name}, name, failure);
+            return;
+        }
+        window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
+            repository.createBranch(name, commit.id, done);
         });
     });
     openActionDialog(window, dialog);

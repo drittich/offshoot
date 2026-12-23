@@ -2,16 +2,21 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
 #include "repository/committemplate.h"
 #include "repository/diff.h"
 #include "repository/filestamp.h"
 #include "repository/historyfilter.h"
+#include "repository/merge.h"
+#include "repository/operation.h"
 #include "repository/partialpatch.h"
 #include "repository/ref.h"
 #include "repository/remote.h"
+#include "repository/reset.h"
 #include "repository/status.h"
+#include "repository/tree.h"
 
 #include <QList>
 #include <QString>
@@ -36,6 +41,14 @@ struct Head {
     {
         return branch.isEmpty();
     }
+};
+
+/// What Repository::findCommit() found.
+struct CommitMatch {
+    /// The commit's full id, or empty if there is no match.
+    QString id = {};
+    /// There is no single match because several objects' ids start with the text.
+    bool isAmbiguous = false;
 };
 
 /**
@@ -74,6 +87,9 @@ public:
      */
     Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
 
+    /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
+    Request findCommit(const QString &text, Callback<CommitMatch> done) const;
+
     /// Reads the parts of a commit that the history leaves out.
     Request loadCommitDetails(const QString &id, Callback<CommitDetails> done) const;
     /// Finds the branches and tags a commit can be reached from. Slow in large repositories.
@@ -86,13 +102,40 @@ public:
      */
     Request loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const;
 
-    /// Creates a branch at a commit. If it can't be checked out, it isn't created either.
-    void createBranch(const QString &name, const QString &commit, bool checkOut, Callback<void> done) const;
+    /// Finds the commits that @p from reaches and @p to doesn't, newest first, with the same parts filled in.
+    Request loadCommitsBetween(const QString &from, const QString &to, Callback<QList<Commit>> done) const;
+
+    /// Creates a branch at a commit without checking it out.
+    void createBranch(const QString &name, const QString &commit, Callback<void> done) const;
     void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;
     /// Creates a lightweight tag, or an annotated one if there is a message.
     void createTag(const QString &name, const QString &commit, const QString &message, Callback<void> done) const;
     /// Deletes a branch or tag, merged or not. Fails if it no longer points where @p ref says.
     void deleteRef(const Ref &ref, Callback<void> done) const;
+
+    /**
+     * Checks something out and keeps uncommitted changes. Like the two below, it never overwrites an untracked or
+     * ignored file, and fails without changing anything if it would lose work or another operation is unfinished.
+     * If a new branch can't be checked out, it isn't created either.
+     *
+     * Don't call these directly: checkOut() in windows/checkout.h asks the user which one to use.
+     */
+    void checkOut(const CheckoutTarget &target, Callback<void> done) const;
+    /// Stashes the changes to tracked files first. If the checkout then fails, they are put back.
+    void stashAndCheckOut(const CheckoutTarget &target, const QString &message, Callback<void> done) const;
+    /// Discards the changes to tracked files. Fails if files other than @p discarded have changes by now.
+    void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
+    /// Finds the other working tree that has a branch checked out. An empty path means that none has.
+    Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
+
+    /// Finds the untracked and ignored files that a hard reset to @p commit replaces with files of its own.
+    Request loadUntrackedInTheWay(const QString &commit, Callback<QList<ChangedFile>> done) const;
+    /**
+     * Moves the current branch to @p commit, or only HEAD if it is detached. Fails without changing anything if HEAD
+     * isn't as in @p head, or if another operation is unfinished. A hard reset also fails if it would discard files
+     * other than @p discarded: those of discardedByReset() and loadUntrackedInTheWay().
+     */
+    void reset(ResetMode mode, const QString &commit, const Head &head, const QList<ChangedFile> &discarded, Callback<void> done) const;
 
     /// Reads the configured remotes.
     Request loadRemotes(Callback<Remotes> done) const;
@@ -103,6 +146,19 @@ public:
     void changeRemote(const Remote &remote, const RemoteSettings &settings, Callback<void> done) const;
     /// Removes a remote with its remote branches and the settings of local branches that follow them.
     void removeRemote(const Remote &remote, Callback<void> done) const;
+
+    /// Finds out from the repository's actual state whether an operation is unfinished, whoever started it. Fails in a
+    /// repository without a working tree.
+    Request loadOperation(Callback<Operation> done) const;
+    /// Lists the files whose conflicts were resolved since the unfinished operation began.
+    Request loadResolvedFiles(Callback<QList<QByteArray>> done) const;
+    /// Finishes an operation that canBeFinished(), with the message Git prepared. Fails while there are conflicts.
+    void continueOperation(const Operation &operation, Callback<void> done) const;
+    /// Returns to the state before an operation that canBeFinished(). Fails if another commit is being merged by now.
+    void abortOperation(const Operation &operation, Callback<void> done) const;
+
+    /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
+    void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;
 
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
@@ -140,18 +196,22 @@ public:
      */
     Request loadFileDiff(const Comparison &comparison, const ChangedFile &file, const DiffOptions &options, qsizetype sizeLimit, Callback<FileDiff> done) const;
 
+    /// Lists every file of a commit, in Git's order, in which the files of a folder are always next to each other.
+    Request loadTree(const QString &commit, Callback<QList<TreeFile>> done) const;
     /// Reads the contents of a file from its blob id, or nothing if they have more than @p sizeLimit bytes.
     Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
     /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.
     std::optional<QByteArray> readWorkingFile(const QByteArray &path, qsizetype sizeLimit) const;
 
 private:
-    Repository(const QString &root, bool hasWorkTree);
+    Repository(const QString &root, const QString &gitDirectory, bool hasWorkTree);
     /// Runs a change that consists of one command.
     void change(const GitArguments &arguments, Callback<void> done) const;
     /// Runs a change that consists of one command with this standard input.
     void changeWithInput(const GitArguments &arguments, const QByteArray &input, Callback<void> done) const;
     void discardUnchecked(const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Calls @p then, or @p done with an explanation while a merge, rebase, cherry-pick or revert is unfinished.
+    void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
     /// Runs a read as part of a change. Unlike other reads, nothing can stop it, so @p done is always called.
@@ -165,6 +225,8 @@ private:
     void changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const;
 
     QString m_root;
+    /// Where the state of this working tree is. For a linked worktree, that isn't the ".git" folder all share.
+    QString m_gitDirectory;
     bool m_hasWorkTree;
     GitRunner m_git;
 };
