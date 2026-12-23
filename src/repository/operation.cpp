@@ -1,3 +1,4 @@
+#include "repository/applystep.h"
 #include "repository/repository.h"
 
 #include <KLocalizedString>
@@ -51,7 +52,7 @@ QString stashWith(const QByteArray &id, const QByteArray &output)
 }
 
 /// Lists the refs that identify() needs, which needn't be files.
-const GitArguments readRefs{"for-each-ref", "--include-root-refs", "--format=%(refname) %(objectname)", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"};
+const GitArguments readRefs{"for-each-ref", "--include-root-refs", "--format=%(refname) %(objectname)", "HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"};
 
 /// "topic" for "refs/heads/topic", "origin/topic" for "refs/remotes/origin/topic".
 QString shortName(const QByteArray &fullName)
@@ -102,6 +103,12 @@ void identify(Operation &operation, const QDir &gitDirectory, const QByteArray &
         operation.kind = next.startsWith("revert") ? Kind::Revert : Kind::CherryPick;
     } else if (!operation.conflicts.isEmpty()) {
         operation.kind = Kind::Conflicts;
+    }
+    if (operation.isApplying() && exists("sequencer")) {
+        // Git compares these too, to tell whether it can go back.
+        const QByteArray expectedHead = firstLine(gitDirectory.filePath(QStringLiteral("sequencer/abort-safety")));
+        operation.abortEffect =
+            QString::fromLatin1(expectedHead) == commitOf("HEAD") ? Operation::AbortEffect::RemovesCommits : Operation::AbortEffect::KeepsEverything;
     }
 }
 }
@@ -240,25 +247,67 @@ Request Repository::loadResolvedFiles(Callback<QList<QByteArray>> done) const
     return Request(request);
 }
 
-void Repository::continueOperation(const Operation &operation, Callback<void> done) const
+void Repository::ifStillUnfinished(const Operation &operation, Callback<void> done, const std::function<void()> &then) const
+{
+    m_git.runChange(readRefs, [=, gitDirectory = QDir(m_gitDirectory)](const GitResult &result) {
+        Operation now;
+        identify(now, gitDirectory, result.output);
+        if (!result.ok()) {
+            done(std::unexpected(result.error));
+        } else if (now.kind != operation.kind || now.commit != operation.commit) {
+            done(std::unexpected(GitError{
+                .command = {},
+                .output = i18n("What is unfinished in this working tree has changed since the confirmation was shown, so nothing was done."),
+            }));
+        } else {
+            then();
+        }
+    });
+}
+
+namespace
+{
+QByteArray commandOf(const Operation &operation)
+{
+    switch (operation.kind) {
+    case Operation::Kind::CherryPick:
+        return "cherry-pick";
+    case Operation::Kind::Revert:
+        return "revert";
+    default:
+        return "merge";
+    }
+}
+}
+
+void Repository::continueOperation(const Operation &operation, Callback<ApplyResult> done) const
 {
     Q_ASSERT(operation.canBeFinished());
     // Git would open its editor for the message. GitRunner makes that accept the one it prepared.
-    change({"merge", "--continue"}, done);
+    if (operation.isApplying()) {
+        ApplyStep(m_git, commandOf(operation), done).goOn("--continue");
+        return;
+    }
+    change({commandOf(operation), "--continue"}, [done](const std::expected<void, GitError> &result) {
+        done(result.transform([] { return ApplyResult{}; }));
+    });
+}
+
+void Repository::skipCommit(const Operation &operation, Callback<ApplyResult> done) const
+{
+    Q_ASSERT(operation.canBeSkipped());
+    const auto failed = [done](const std::expected<void, GitError> &result) {
+        done(std::unexpected(result.error()));
+    };
+    ifStillUnfinished(operation, failed, [operation, done, git = m_git] {
+        ApplyStep(git, commandOf(operation), done).goOn("--skip");
+    });
 }
 
 void Repository::abortOperation(const Operation &operation, Callback<void> done) const
 {
     Q_ASSERT(operation.canBeFinished());
-    m_git.runChange({"rev-parse", "--verify", "MERGE_HEAD"}, [operation, done, repository = *this](const GitResult &result) {
-        if (!result.ok()) {
-            done(std::unexpected(result.error));
-        } else if (const QString commit = QString::fromLatin1(result.output.trimmed()); commit != operation.commit) {
-            GitError error = result.error;
-            error.output = i18n("The merge has changed since the confirmation was shown: it was of %1 and is now of %2.", operation.commit, commit);
-            done(std::unexpected(error));
-        } else {
-            repository.change({"merge", "--abort"}, done);
-        }
+    ifStillUnfinished(operation, done, [operation, done, repository = *this] {
+        repository.change({commandOf(operation), "--abort"}, done);
     });
 }

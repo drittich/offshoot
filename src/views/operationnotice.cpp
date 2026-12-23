@@ -20,9 +20,11 @@ QString describe(const Operation &operation, const Head &head)
     case Operation::Kind::Rebase:
         return i18n("A rebase is unfinished.");
     case Operation::Kind::CherryPick:
-        return i18n("A cherry-pick is unfinished.");
+        return operation.commit.isEmpty() ? i18n("A cherry-pick of several commits is unfinished.")
+                                          : i18n("The cherry-pick of “%1” is unfinished.", operation.subject);
     case Operation::Kind::Revert:
-        return i18n("A revert is unfinished.");
+        return operation.commit.isEmpty() ? i18n("A revert of several commits is unfinished.")
+                                          : i18n("The revert of “%1” is unfinished.", operation.subject);
     case Operation::Kind::ApplyPatches:
         return i18n("Applying patches is unfinished.");
     case Operation::Kind::Conflicts:
@@ -38,7 +40,13 @@ QString advise(const Operation &operation)
     if (!operation.conflicts.isEmpty()) {
         parts << i18np("%1 file is in conflict.", "%1 files are in conflict.", operation.conflicts.size());
     }
-    if (operation.canBeFinished()) {
+    if (operation.canBeSkipped()) {
+        parts << (operation.conflicts.isEmpty()
+                      ? i18n("Continue to commit the result, skip this commit, or abort the whole operation.")
+                      : i18n("Once you have resolved the conflicts, you can continue. Or skip this commit, or abort the whole operation."));
+    } else if (operation.isApplying()) {
+        parts << i18n("Continue with the remaining commits, or abort to leave them out.");
+    } else if (operation.canBeFinished()) {
         parts << (operation.conflicts.isEmpty() ? i18n("Continue to commit the result, or abort to go back to the state before.")
                                                 : i18n("Once you have resolved the conflicts, you can continue. Or abort to go back to the state before."));
     } else if (operation.kind != Operation::Kind::Conflicts) {

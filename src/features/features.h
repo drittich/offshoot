@@ -21,6 +21,7 @@ void addGridNavigation(MainWindow *window);
 void addRemoteCommands(MainWindow *window);
 void addUnfinishedOperation(MainWindow *window);
 void addMergeCommands(MainWindow *window);
+void addCherryPick(MainWindow *window);
 void addWorkingTree(MainWindow *window);
 void addCommit(MainWindow *window);
 void addCorrections(MainWindow *window);

@@ -711,8 +711,9 @@ void TestMerge::recognisesOtherOperations()
     QTRY_VERIFY2(notice(app).contains(name), qPrintable(notice(app)));
     QTRY_VERIFY(!app.subjects().isEmpty());
     QVERIFY(!isMergeEnabled(app));
-    QVERIFY(!noticeButton(app, u"Continue"_s));
-    QVERIFY(!noticeButton(app, u"Abort…"_s));
+    const bool canBeFinished = command.first() == u"cherry-pick"_s || command.first() == u"revert"_s;
+    QCOMPARE(noticeButton(app, u"Continue"_s) != nullptr, canBeFinished);
+    QCOMPARE(noticeButton(app, u"Abort…"_s) != nullptr, canBeFinished);
     QCOMPARE(state(repository), before);
 }
 

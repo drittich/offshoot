@@ -61,7 +61,8 @@ public:
     template<typename T>
     void runWithResult(const QString &failure,
                        const std::function<void(const Repository &, Repository::Callback<T>)> &change,
-                       const std::function<void(const T &)> &then)
+                       const std::function<void(const T &)> &then,
+                       QWidget *origin = nullptr)
     {
         if (!canStart(failure)) {
             return;
@@ -86,7 +87,7 @@ public:
                     done(std::unexpected(result.error()));
                 }
             });
-        });
+        }, origin);
     }
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another

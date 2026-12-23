@@ -2,6 +2,7 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/applycommit.h"
 #include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
@@ -186,8 +187,11 @@ public:
     /// Lists the files whose conflicts were resolved since the unfinished operation began.
     Request loadResolvedFiles(Callback<QList<QByteArray>> done) const;
     /// Finishes an operation that canBeFinished(), with the message Git prepared. Fails while there are conflicts.
-    void continueOperation(const Operation &operation, Callback<void> done) const;
-    /// Returns to the state before an operation that canBeFinished(). Fails if another commit is being merged by now.
+    /// Commits of a cherry-pick or revert that would change nothing are left out.
+    void continueOperation(const Operation &operation, Callback<ApplyResult> done) const;
+    /// Goes on without the commit that an operation stopped at, if it canBeSkipped(). Fails if it is at another by now.
+    void skipCommit(const Operation &operation, Callback<ApplyResult> done) const;
+    /// Aborts an operation that canBeFinished(), see Operation::abortEffect. Fails if it is at another commit by now.
     void abortOperation(const Operation &operation, Callback<void> done) const;
 
     /**
@@ -204,6 +208,13 @@ public:
 
     /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
     void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;
+
+    /**
+     * Cherry-picks or reverts one commit on the current branch or detached HEAD. For a merge commit, @p mainline is the
+     * number of the parent that its changes are relative to, counted from 1. For others it is 0. Conflicts are an
+     * outcome, not a failure. If the result has no changes, no commit is created and nothing is left unfinished.
+     */
+    void applyCommit(ApplyMode mode, const QString &commit, int mainline, Callback<ApplyResult> done) const;
 
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
@@ -267,6 +278,8 @@ private:
     void discardUnchecked(const QList<ChangedFile> &files, Callback<void> done) const;
     /// Calls @p then, or @p done with an explanation while a merge, rebase, cherry-pick or revert is unfinished.
     void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
+    /// Calls @p then, or @p done with an explanation if another operation or commit is unfinished than @p operation says.
+    void ifStillUnfinished(const Operation &operation, Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
     /// Commits with a message given on standard input.
