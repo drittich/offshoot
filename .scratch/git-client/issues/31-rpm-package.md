@@ -1,6 +1,6 @@
 # 31: RPM package and launcher entry
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: ../spec.md (user stories 132)
 
