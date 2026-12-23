@@ -273,6 +273,7 @@ void TestMerge::dialogChoiceBeatsConfiguration()
     merge(app, u"Other work"_s);
     QTRY_VERIFY2(app.message().contains(u"“other” was merged"_s), qPrintable(app.message() + failure(app)));
     QCOMPARE(parents(repository).size(), 2);
+    QTRY_VERIFY(app.subjects().value(0).startsWith(u"Merge"_s)); // The window knows where HEAD is now.
 
     merge(app, u"Topic work"_s);
     QTRY_VERIFY2(failure(app).contains(u"shared.txt"_s), qPrintable(failure(app)));

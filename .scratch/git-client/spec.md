@@ -17,7 +17,7 @@ A native KDE desktop application with that panel layout and those keys:
 - A separate Commit window for staging and committing.
 - Commands to check out, branch, merge, rebase, stash, fetch, pull and push, available from the menus, toolbar, context menus and keyboard.
 
-The reference images in the repo's examples folder are the guide for layout. The Console and Build Report tabs shown there are deliberately omitted.
+Console and Build Report tabs are deliberately omitted.
 
 ## User Stories
 
@@ -336,5 +336,4 @@ The same key can have different meanings in different contexts, so shortcuts are
 
 - The brief describes browsing, comparison, checkout, merge, history and blame. Commit, stash and remote sync were added to scope by the project owner while this spec was being prepared.
 - This spec is too large for one implementation issue. Suggested order: test harness and opening a repository; revision grid and refs; Commit, Diff and File tree tabs; comparison; history and blame; branch actions; conflicts; commit window; stash; remotes; packaging. Each step should leave a usable app.
-- The reference screenshots are from around version 3. They guide layout, not exact appearance.
 - There is no glossary or ADR yet. Good first glossary terms are revision grid, left panel, artificial row, base and target. The stack and the use of the `git` executable are good candidates for ADRs.

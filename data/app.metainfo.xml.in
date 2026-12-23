@@ -8,9 +8,10 @@
   <description>
     <p>A graphical Git client for KDE Plasma. It opens a local repository and shows its history.</p>
   </description>
-  <developer id="org.example">
+  <developer id="io.github.drittich">
     <name>@APP_DISPLAY_NAME@ developers</name>
   </developer>
+  <url type="homepage">https://github.com/@APP_REPOSITORY@</url>
   <launchable type="desktop-id">@APP_ID@.desktop</launchable>
   <provides>
     <binary>@APP_NAME@</binary>

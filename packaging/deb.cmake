@@ -12,6 +12,6 @@ set(CPACK_STRIP_FILES ON)
 set(CPACK_DEBIAN_PACKAGE_SECTION "vcs")
 # The linked libraries are found by themselves. This is what can't be seen: programs that the app runs, and plugins.
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "git (>= 1:2.45), hicolor-icon-theme, qt6-svg-plugins")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "git (>= 1:2.45), hicolor-icon-theme, qt6-svg-plugins, shared-mime-info")
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "breeze-icon-theme, ksshaskpass, pkexec, qt6-wayland, xdg-utils")
 include(CPack)

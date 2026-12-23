@@ -328,8 +328,9 @@ Tests never use the network: `TestEnvironment` clears the server, and `tests/tes
 - `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
 - `packaging/build-releases.sh` builds, tests and tries out the packages for Fedora, openSUSE Tumbleweed, Debian, Ubuntu and Arch in containers, from the last commit. openSUSE shares `app.spec.in` with Fedora; `deb.cmake` and `PKGBUILD.in` are for the others. Add a new dependency to all of them, and to `prepare` in the script.
 - `packaging/publish-release.sh` puts those packages on GitHub as a release. Raise `APP_VERSION` first: installed copies offer only a higher one.
+- Don't change `APP_ID` once a release is out: launchers and pinned icons refer to it.
 - Each package is built with `APP_PACKAGE`, the end of its file name. `Updater` picks the file of a release that ends in it, so the names must not change.
-- `APP_ID` is a placeholder. The licence is MIT: `LICENSE` has the text, `APP_LICENSE` its SPDX id, and `setUpApplication` tells KDE.
+- The licence is MIT: `LICENSE` has the text, `APP_LICENSE` its SPDX id, and `setUpApplication` tells KDE.
 
 ## File lists and diffs
 

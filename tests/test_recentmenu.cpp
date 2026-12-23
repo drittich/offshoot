@@ -58,7 +58,8 @@ void choose(const AppDriver &app, int entry)
     QMenu *menu = openMenu(app);
     QVERIFY(menu);
     QVERIFY(entry < menu->actions().size());
-    QTest::mouseClick(menu, Qt::LeftButton, {}, menu->actionGeometry(menu->actions().at(entry)).center());
+    menu->setActiveAction(menu->actions().at(entry));
+    QTest::keyClick(menu, Qt::Key_Return);
 }
 
 void open(const AppDriver &app, const TestRepository &repository, const QString &name)

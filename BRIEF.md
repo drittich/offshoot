@@ -13,5 +13,3 @@ Below is a list of some (not necessarily all) of the features needed:
 - every action has a key where possible
 - right click a commit allows checking out one of the branches, checking out detached, mering into current branch, etc.
 - ability to view history, use blame, etc.
-
-- see example images at examples

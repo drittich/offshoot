@@ -161,7 +161,8 @@ QString hint(const AppDriver &app)
 QString buttonText(const AppDriver &app, const QString &name)
 {
     const auto *button = app.find<QToolButton>(name);
-    return button ? button->text() : u"no button"_s;
+    // Some versions of Qt leave out the ellipsis on a button.
+    return button ? button->text().remove(u'…') : u"no button"_s;
 }
 
 bool isEnabled(const AppDriver &app, const QString &name)

@@ -170,7 +170,8 @@ void TestGridView::refreshKeepsTheScrollPositionAwayFromTheSelection()
 {
     TestRepository repository = Fixtures::linear(80);
     AppDriver app({repository.path()});
-    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 80"_s}));
+    QTRY_COMPARE(app.subjects().size(), 80);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 80"_s}));
     scrollTo(app, u"Commit 40"_s);
     const QString top = topSubject(app);
 
@@ -186,7 +187,8 @@ void TestGridView::refreshAtTheTopShowsNewCommits()
 {
     TestRepository repository = Fixtures::linear(80);
     AppDriver app({repository.path()});
-    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 80"_s}));
+    QTRY_COMPARE(app.subjects().size(), 80);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 80"_s}));
 
     repository.commit(u"New"_s);
     app.press(Qt::Key_F5);

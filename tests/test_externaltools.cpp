@@ -272,7 +272,10 @@ private Q_SLOTS:
     void initTestCase()
     {
         // Only what the tests install can be found, so none of them can start a real application or terminal.
-        qputenv("XDG_DATA_DIRS", QFile::encodeName(newTemporaryDirectory()));
+        const QString data = newTemporaryDirectory();
+        // Some builds of Qt know the types of files only from here.
+        QFile::link(u"/usr/share/mime"_s, data + u"/mime"_s);
+        qputenv("XDG_DATA_DIRS", QFile::encodeName(data));
         qputenv("XDG_CONFIG_DIRS", QFile::encodeName(newTemporaryDirectory()));
         qunsetenv("DESKTOP_SESSION");
         // The app leaves the temporary files it opens to the system.

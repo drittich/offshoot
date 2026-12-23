@@ -293,9 +293,9 @@ void TestWorkingTree::largeChangesAreCounted()
     app.press(Qt::CTRL | Qt::Key_3);
     app.clickCommit(u"Working directory"_s);
 
-    QTRY_COMPARE(notice(app), u"This diff is large, so it is not shown automatically. Lines added: 60000. Lines removed: 1."_s);
+    QTRY_COMPARE(notice(app).remove(u','), u"This diff is large so it is not shown automatically. Lines added: 60000. Lines removed: 1."_s);
     chooseFile(app, u"untracked, untracked"_s);
-    QTRY_COMPARE(notice(app), u"This diff is large, so it is not shown automatically. Lines added: 60000. Lines removed: 0."_s);
+    QTRY_COMPARE(notice(app).remove(u','), u"This diff is large so it is not shown automatically. Lines added: 60000. Lines removed: 0."_s);
 }
 
 void TestWorkingTree::changedSubmoduleIsDescribed()

@@ -85,7 +85,7 @@ build()
             ;;
         arch)
             mkdir /tmp/package
-            git archive --format=tar.gz --prefix="$name-$version/" -o "/tmp/package/$name-$version.tar.gz" HEAD -- . ':!.scratch' ':!examples'
+            git archive --format=tar.gz --prefix="$name-$version/" -o "/tmp/package/$name-$version.tar.gz" HEAD -- . ':!.scratch'
             sed -e "s|@APP_NAME@|$name|; s|@APP_VERSION@|$version|; s|@APP_LICENSE@|$(app_value APP_LICENSE)|" \
                 -e "s|@APP_REPOSITORY@|$(app_value APP_REPOSITORY)|" packaging/PKGBUILD.in > /tmp/package/PKGBUILD
             chown -R builder /tmp/package

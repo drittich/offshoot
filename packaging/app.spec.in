@@ -8,6 +8,7 @@ Release:        1%{?dist}
 Summary:        Browse and manage Git repositories
 
 License:        @APP_LICENSE@
+URL:            https://github.com/@APP_REPOSITORY@
 Source0:        %{name}-%{version}.tar.gz
 
 # Build dependencies. Keep in step with find_package() in CMakeLists.txt.
@@ -99,8 +100,7 @@ repository and shows its history.
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/@APP_ID@.desktop
-# The app has no website yet, so a missing homepage is not treated as a warning.
-appstreamcli validate --no-net --override=url-homepage-missing=info %{buildroot}%{_metainfodir}/@APP_ID@.metainfo.xml
+appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/@APP_ID@.metainfo.xml
 # KDE's appstreamtest checks the installed copy of the metadata, if there is one, not this build's.
 %if %{with tests}
 %ctest --no-tests=error --exclude-regex '^appstreamtest$'
@@ -112,7 +112,7 @@ appstreamcli validate --no-net --override=url-homepage-missing=info %{buildroot}
 %{_bindir}/%{name}
 %{_datadir}/applications/@APP_ID@.desktop
 %{_datadir}/icons/hicolor/scalable/apps/@APP_ID@.svg
-%{_metainfodir}/@APP_ID@.metainfo.xml
+%{_datadir}/metainfo/@APP_ID@.metainfo.xml
 
 %changelog
 * @DATE@ @APP_DISPLAY_NAME@ developers - @APP_VERSION@-1

@@ -1,7 +1,6 @@
 # Known and accepted rpmlint findings. Everything else fails packaging/check-rpm.sh.
 Filters = [
-    # The app has no website or published source archive yet.
-    "no-url-tag",
+    # The source archive is made from the last commit, not downloaded.
     "invalid-url Source0",
     # Desktop apps rarely have a manual page; --help covers the command line.
     "no-manual-page-for-binary",

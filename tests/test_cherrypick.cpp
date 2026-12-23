@@ -47,6 +47,7 @@ private Q_SLOTS:
     void resolvedWithoutChanges_data();
     void resolvedWithoutChanges();
     void leavesOutEmptyCommitsOfSeries();
+    void refusedRevertKeepsStagedChanges();
     void failedRevertLeavesNothing();
     void failedCherryPickCanBeContinued();
     void mergeNeedsMainline_data();
@@ -530,6 +531,22 @@ void TestCherryPick::leavesOutEmptyCommitsOfSeries()
     QTRY_COMPARE(notice(app), QString());
     QTRY_VERIFY2(app.message().contains(u"One commit was left out"_s), qPrintable(app.message()));
     QCOMPARE(branchSubjects(repository), QStringList({u"Last"_s, u"Topic work"_s, u"Main work"_s, u"Base"_s}));
+}
+
+void TestCherryPick::refusedRevertKeepsStagedChanges()
+{
+    const TestRepository repository = Fixtures::linear();
+    repository.write(u"Commit 1.txt"_s, "staged\n");
+    repository.git({u"add"_s, u"Commit 1.txt"_s});
+    const QString before = state(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    choose(app, u"Commit 2"_s, revertEntry);
+
+    QTRY_VERIFY2(failure(app).contains(u"“Commit 2” could not be reverted"_s), qPrintable(failure(app)));
+    QCOMPARE(state(repository), before);
+    QCOMPARE(contents(repository, u"Commit 1.txt"_s), "staged\n");
 }
 
 void TestCherryPick::failedRevertLeavesNothing()

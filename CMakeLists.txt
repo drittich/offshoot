@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.28)
 set(APP_NAME "offshoot")            # executable, config file and translation domain
 set(APP_DISPLAY_NAME "Offshoot")    # what the user sees
 set(APP_VERSION "0.1.0")
-set(APP_ID "org.example.offshoot") # names the launcher entry and icon; a placeholder domain
+set(APP_ID "io.github.drittich.offshoot") # names the launcher entry and icon
 set(APP_LICENSE "MIT") # an SPDX id; the text is in LICENSE, and src/app/application.cpp names it too
 set(APP_REPOSITORY "drittich/offshoot") # on GitHub; its releases are the updates
 

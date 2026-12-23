@@ -27,6 +27,7 @@ display_name=$(app_value APP_DISPLAY_NAME)
 id=$(app_value APP_ID)
 version=$(app_value APP_VERSION)
 license=$(app_value APP_LICENSE)
+repository=$(app_value APP_REPOSITORY)
 date=$(LC_ALL=C git log -1 --format=%cd --date=format:'%a %b %d %Y')
 
 if [[ -n $(git status --porcelain) ]]; then
@@ -38,13 +39,14 @@ rm -rf "$top"
 mkdir -p "$top/SOURCES" "$top/SPECS"
 
 git archive --format=tar.gz --prefix="$name-$version/" -o "$top/SOURCES/$name-$version.tar.gz" HEAD \
-    -- . ':!.scratch' ':!examples'
+    -- . ':!.scratch'
 git show HEAD:packaging/app.spec.in | sed \
     -e "s|@APP_NAME@|$name|g" \
     -e "s|@APP_DISPLAY_NAME@|$display_name|g" \
     -e "s|@APP_ID@|$id|g" \
     -e "s|@APP_VERSION@|$version|g" \
     -e "s|@APP_LICENSE@|$license|g" \
+    -e "s|@APP_REPOSITORY@|$repository|g" \
     -e "s|@DATE@|$date|g" \
     > "$top/SPECS/$name.spec"
 

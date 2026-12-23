@@ -444,7 +444,8 @@ void TestDiff::largeDiffIsLoadedOnRequest()
 
     chooseFile(app, u"data"_s);
 
-    QTRY_COMPARE(notice(app), u"This diff is large, so it is not shown automatically. Lines added: 60000. Lines removed: 1."_s);
+    // Some versions of KDE's libraries group the digits.
+    QTRY_COMPARE(notice(app).remove(u','), u"This diff is large so it is not shown automatically. Lines added: 60000. Lines removed: 1."_s);
     QVERIFY(!app.shows(u"diffText"_s));
     auto *load = app.find<QAbstractButton>(u"loadDiff"_s);
     QVERIFY(load);

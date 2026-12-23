@@ -11,7 +11,8 @@ makedepends=(cmake extra-cmake-modules ninja)
 optdepends=('breeze-icons: icons on desktops other than KDE'
             'ksshaskpass: asks for passwords when fetching'
             'polkit: installs updates')
-options=(!debug)
+# The tests link the application's ordinary code, which link-time optimisation leaves out here.
+options=(!debug !lto)
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=(SKIP)
 

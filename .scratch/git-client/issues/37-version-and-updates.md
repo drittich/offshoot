@@ -16,5 +16,5 @@ Spec: ../spec.md (user stories 139, 140, 141)
 
 - Nothing is installed without a click, because the system asks for a password.
 - The packages aren't signed. The checksum comes from GitHub over an encrypted connection, so it protects against damage, not against someone who controls the GitHub account.
-- Updates need a public repository. While it is private, the check says that no release has been published.
+- Updates need a public repository, which it has been since 2026-12-23.
 - Installing a real update hasn't been tried: there is no release yet. Tests use a local server and stand-ins for `pkexec` and `dnf`.

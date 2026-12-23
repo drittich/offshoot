@@ -22,6 +22,8 @@ private:
     void skip() const;
     /// Runs git, and calls @p stopped with the error if its exit code is 1. That has several possible reasons.
     void run(const GitArguments &arguments, const std::function<void(const GitError &)> &stopped) const;
+    /// Puts everything back after a revert that failed. @p canBeEmpty says whether the reason may be that it changes nothing.
+    void undoRevert(const GitError &error, bool canBeEmpty) const;
     /// Calls @p isEmpty if the commit has nothing to change, and @p failed if something else than conflicts stopped it.
     void examineStop(const std::function<void()> &isEmpty, const std::function<void()> &failed) const;
     void fail(const GitError &error) const;
