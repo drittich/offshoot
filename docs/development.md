@@ -216,6 +216,15 @@ Then:
 - `git stash apply --index` unstages whatever is staged when it fails, so it is used only while nothing is staged.
 - `ShownStash` says whether the Diff tab shows a stash instead of the selected commit. The grid then has the commit the stash was made on selected, and commands about commits use that one.
 
+## Worktrees
+
+- `Repository::loadWorktrees` lists all worktrees, the main one first, and `loadWorktreeOf(branch)` finds the other one that has a branch checked out. Don't parse `git worktree list` elsewhere.
+- `Worktree::path` holds bytes. Show it with `pathText`, and pass the bytes to Git.
+- `isMissing` means that the folder is gone, also for a locked worktree, about which Git says nothing. `isPrunable` means that Git would remove the entry, although the folder may still exist.
+- If the Git directory is elsewhere, as in a submodule, Git gives that as the main worktree's path. `loadWorktrees` corrects this only while the main one is open.
+- `RefsTree` lists them. `selectedRef()` is empty for a worktree, so commands about refs are disabled there.
+- The history starts at the HEADs of other worktrees too, unless it is limited to certain branches.
+
 ## Move around the grid
 
 - To go to a commit, call `RevisionGrid::selectCommit(id)`. If the grid can't show it, the user is told: by the filter's notice, or by `commitNotFound`, which `gridnavigation.cpp` turns into a message.

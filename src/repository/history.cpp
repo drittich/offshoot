@@ -3,7 +3,7 @@
 
 namespace
 {
-/// The arguments that choose where the history starts: branches, tags and HEAD.
+/// The arguments that choose where the history starts: branches, tags, HEAD and the other worktrees' HEADs.
 GitArguments startingPoints(const Head &head, const HistoryFilter &filter)
 {
     GitArguments arguments;
@@ -16,6 +16,9 @@ GitArguments startingPoints(const Head &head, const HistoryFilter &filter)
         if (filter.showsTags) {
             arguments << "--tags";
         }
+        // Another worktree's detached HEAD can be the only way to a commit. No option names just these, but they are what
+        // remains of "all" without the refs.
+        arguments << "--exclude=refs/*" << "--all";
         break;
     case HistoryFilter::Branches::Current:
         if (head.commit.isEmpty()) {

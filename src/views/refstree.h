@@ -13,7 +13,7 @@ class QLineEdit;
 class QTreeWidget;
 class QTreeWidgetItem;
 
-/// The left panel: a searchable tree of the repository's branches, remotes, tags and stashes.
+/// The left panel: a searchable tree of the repository's branches, remotes, tags, stashes and worktrees.
 class RefsTree : public QWidget
 {
     Q_OBJECT
@@ -24,7 +24,7 @@ public:
     /// Empties the tree and stops any loading.
     void clear();
 
-    /// Reads the refs. The ones already shown stay until the new ones arrive.
+    /// Reads the refs and worktrees. The ones already shown stay until the new ones arrive.
     void load(const std::shared_ptr<Repository> &repository);
 
     /// The refs read last. Empty until the first have been read.
@@ -38,7 +38,9 @@ public:
 Q_SIGNALS:
     void loaded(const Refs &refs);
     void loadFailed(const GitError &error);
-    /// The user chose a branch or tag. This is its commit.
+    /// The refs are shown nevertheless.
+    void worktreesFailed(const GitError &error);
+    /// The user chose a branch, tag or worktree. This is its commit.
     void commitChosen(const QString &commit);
     void stashChosen(const Ref &stash);
     /// selectedRef() may have changed.
@@ -53,7 +55,8 @@ protected:
 
 private:
     void choose(const QTreeWidgetItem *item);
-    void show(const Refs &refs);
+    void loadRefs(const std::shared_ptr<Repository> &repository);
+    void show();
     void search(const QString &text);
     void filter();
     /// The keys of the open folders and sections.
@@ -61,6 +64,7 @@ private:
     void setOpenKeys(const QSet<QString> &keys);
 
     Refs m_refs;
+    QList<Worktree> m_worktrees;
     QLineEdit *m_search;
     QTreeWidget *m_tree;
     /// What the search looks for; empty when the whole tree is shown.
