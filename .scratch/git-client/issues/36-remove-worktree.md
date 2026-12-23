@@ -1,6 +1,6 @@
 # 36: Remove worktrees and clean up
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 33
 Spec: ../spec.md (user stories 137, 138)
 
