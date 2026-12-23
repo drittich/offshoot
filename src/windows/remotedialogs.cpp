@@ -3,6 +3,7 @@
 #include "views/refstree.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
+#include "windows/dialogoptions.h"
 #include "windows/mainwindow.h"
 #include "windows/windowsizes.h"
 
@@ -46,13 +47,7 @@ FetchDialog::FetchDialog(const Remotes &remotes, const Remote *remote, QWidget *
     m_remote->setCurrentIndex(remote ? m_remote->findData(remote->name) : 0);
     suggestPrune();
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
-    accept->setObjectName(QStringLiteral("acceptButton"));
-    accept->setText(i18nc("@action:button", "Fetch"));
-    accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-pull")));
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Fetch"), QStringLiteral("vcs-pull"));
 
     auto *form = new QFormLayout;
     form->addRow(i18nc("@label:listbox", "&Remote:"), m_remote);
@@ -91,12 +86,8 @@ RemoteDialog::RemoteDialog(const QList<Remote> &others, QWidget *parent)
     m_problem->setMinimumHeight(2 * fontMetrics().lineSpacing());
     m_problem->setAlignment(Qt::AlignTop);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Add"));
     m_accept = buttons->button(QDialogButtonBox::Ok);
-    m_accept->setObjectName(QStringLiteral("acceptButton"));
-    m_accept->setText(i18nc("@action:button", "Add"));
 
     auto *form = new QFormLayout;
     form->addRow(i18nc("@label:textbox", "&Name:"), m_name);

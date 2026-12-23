@@ -77,7 +77,7 @@ void Repository::ignore(const QList<ChangedFile> &files, Callback<void> done) co
     }
     std::expected<void, GitError> result;
     if (!succeeded) {
-        result = std::unexpected(GitError{.command = {}, .output = i18n("%1 could not be written: %2", file.fileName(), file.errorString())});
+        result = std::unexpected(GitError::because(i18n("%1 could not be written: %2", file.fileName(), file.errorString())));
     }
     // Like Git's own changes, this never finishes before it returns.
     QTimer::singleShot(0, [done, result] {

@@ -14,11 +14,6 @@
 
 namespace
 {
-bool hasWorkTree(const MainWindow *window)
-{
-    return window->repository() && window->repository()->hasWorkTree();
-}
-
 /// The stash selected in the left panel.
 std::optional<Ref> selectedStash(const MainWindow *window)
 {
@@ -110,7 +105,7 @@ void addStash(MainWindow *window)
         .changesRepository = true,
         .run = [window] { stashChanges(window); },
         // A stash is based on a commit.
-        .isAvailable = [window] { return hasWorkTree(window) && !window->head().commit.isEmpty(); },
+        .isAvailable = [window] { return window->hasWorkTree() && !window->head().commit.isEmpty(); },
     });
     commands->add({
         .id = QStringLiteral("stash.popLatest"),
@@ -121,7 +116,7 @@ void addStash(MainWindow *window)
         .section = 50,
         .changesRepository = true,
         .run = [window] { pop(window, *latestStash(window), true); },
-        .isAvailable = [window] { return hasWorkTree(window) && latestStash(window); },
+        .isAvailable = [window] { return window->hasWorkTree() && latestStash(window); },
     });
 
     const auto addToRefMenu = [=](const QString &id, const QString &text, const QString &icon, const std::function<void(const Ref &)> &run) {
@@ -134,7 +129,7 @@ void addStash(MainWindow *window)
             .section = 40,
             .changesRepository = true,
             .run = [=] { run(*selectedStash(window)); },
-            .isAvailable = [window] { return hasWorkTree(window) && selectedStash(window); },
+            .isAvailable = [window] { return window->hasWorkTree() && selectedStash(window); },
         });
     };
     addToRefMenu(QStringLiteral("stash.apply"), i18nc("@action", "&Apply Stash"), QStringLiteral("vcs-stash-pop"), [window](const Ref &stash) {

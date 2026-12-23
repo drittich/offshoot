@@ -111,12 +111,8 @@ ResetDialog::ResetDialog(const ResetEffects &effects, QWidget *parent)
                     discardedFileNames(effects));
     }
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, {}, QStringLiteral("edit-undo"));
     QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
-    accept->setObjectName(QStringLiteral("acceptButton"));
-    accept->setIcon(QIcon::fromTheme(QStringLiteral("edit-undo")));
     // The dots say that another question follows.
     const auto showMode = [this, accept] {
         accept->setText(m_hard->isChecked() ? i18nc("@action:button", "Reset…") : i18nc("@action:button", "Reset"));

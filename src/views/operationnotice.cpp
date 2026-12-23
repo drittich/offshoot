@@ -1,15 +1,15 @@
 #include "views/operationnotice.h"
 
+#include "repository/commit.h"
+
 #include <KLocalizedString>
 
 namespace
 {
 /// The commit's abbreviation when no branch or tag has it. This is Git's usual length.
-constexpr int shortIdLength = 7;
-
 QString describeRebase(const Operation &operation)
 {
-    const QString onto = operation.ontoName.isEmpty() ? operation.onto.first(qMin(shortIdLength, operation.onto.size()))
+    const QString onto = operation.ontoName.isEmpty() ? shortCommitId(operation.onto)
                                                       : i18nc("name of a branch or tag", "“%1”", operation.ontoName);
     QString text = onto.isEmpty()                 ? i18n("A rebase is unfinished.")
         : operation.rebasedBranch.isEmpty() ? i18n("The rebase onto %1 is unfinished.", onto)
@@ -34,7 +34,7 @@ QString describe(const Operation &operation, const Head &head)
     case Operation::Kind::None:
         break;
     case Operation::Kind::Merge: {
-        const QString source = operation.commitName.isEmpty() ? operation.commit.first(qMin(shortIdLength, operation.commit.size())) : operation.commitName;
+        const QString source = operation.commitName.isEmpty() ? shortCommitId(operation.commit) : operation.commitName;
         return head.isDetached() ? i18n("The merge of “%1” is unfinished.", source) : i18n("The merge of “%1” into “%2” is unfinished.", source, head.branch);
     }
     case Operation::Kind::Rebase:

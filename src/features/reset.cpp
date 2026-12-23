@@ -156,8 +156,7 @@ void addReset(MainWindow *window)
         .run = [=] { loadLeaving(window, {.target = *window->revisionGrid()->selectedCommit(), .head = window->head()}); },
         .isAvailable =
             [=] {
-                return window->repository() && window->repository()->hasWorkTree() && !window->head().commit.isEmpty()
-                    && window->revisionGrid()->selectedCommit();
+                return window->hasWorkTree() && !window->head().commit.isEmpty() && window->revisionGrid()->selectedCommit();
             },
     });
     QObject::connect(window, &MainWindow::refreshed, action, [=] {

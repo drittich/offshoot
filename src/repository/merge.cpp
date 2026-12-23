@@ -4,12 +4,6 @@ namespace
 {
 using Done = Repository::Callback<MergeOutcome>;
 
-/// The name without "refs/<kind>/", which Git's own merge message uses.
-QByteArray shortName(const QByteArray &source)
-{
-    return source.startsWith("refs/") ? source.sliced(source.indexOf('/', qstrlen("refs/")) + 1) : source;
-}
-
 /// Finds out what a successful merge did.
 void reportSuccess(const GitRunner &git, const QByteArray &source, MergeMode mode, const Done &done)
 {
@@ -83,7 +77,7 @@ void Repository::merge(const QByteArray &source, MergeMode mode, const Head &hea
                 return;
             }
             // The short name makes a better merge message, but could mean another ref, such as a tag of the same name.
-            const QByteArray name = shortName(source);
+            const QByteArray name = shortRefName(source); // As in Git's own merge message.
             git.runChange({"rev-parse", "--symbolic-full-name", "--verify", "--quiet", "--end-of-options", name}, [=](const GitResult &result) {
                 runMerge(git, source, result.output.trimmed() == source ? name : source, mode, done);
             });

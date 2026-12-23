@@ -55,12 +55,8 @@ PullDialog::PullDialog(const Remotes &remotes, const Refs &refs, const Situation
     layout->addWidget(m_default);
     layout->addStretch(1);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, {}, QStringLiteral("vcs-pull"));
     m_accept = buttons->button(QDialogButtonBox::Ok);
-    m_accept->setObjectName(QStringLiteral("acceptButton"));
-    m_accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-pull")));
     layout->addWidget(buttons);
 
     const bool canPull = situation.problem.isEmpty();

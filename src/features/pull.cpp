@@ -213,7 +213,7 @@ void addPull(MainWindow *window)
     CommandRegistry *commands = window->commands();
     const QString icon = QStringLiteral("vcs-pull");
     const auto hasRemotes = [window] {
-        return !window->refsTree()->refs().remotes.isEmpty();
+        return window->hasRemotes();
     };
     // The current branch may also follow another local branch.
     const auto canQuickPull = [window, hasRemotes] {

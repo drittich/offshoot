@@ -26,11 +26,6 @@ QList<QByteArray> readFetched(const QDir &gitDirectory)
     return ids;
 }
 
-GitError explain(const QString &reason)
-{
-    return {.command = {}, .output = reason};
-}
-
 /// Finds out whether @p remoteBranch, a full name, points at the fetched commit, and whether commits were removed from it.
 void findTracking(const GitRunner &git, FetchedBranch fetched, const QByteArray &remoteBranch, const Repository::Callback<FetchedBranch> &done)
 {
@@ -108,12 +103,12 @@ void Repository::fetchForPull(const PullSource &source, const Head &head, const 
         }
         const QList<QByteArray> ids = readFetched(QDir(repository.m_gitDirectory));
         if (ids.isEmpty()) {
-            finish(std::unexpected(explain(source.isLocal() ? i18n("There is no local branch “%1” any more.", source.branch)
+            finish(std::unexpected(GitError::because(source.isLocal() ? i18n("There is no local branch “%1” any more.", source.branch)
                                                             : i18n("“%1” has no branch “%2”. It may have been deleted there.", source.remote, source.branch))));
             return;
         }
         if (ids.size() > 1) {
-            finish(std::unexpected(explain(i18n("“%1” is configured to pull from several branches at once.", head.branch))));
+            finish(std::unexpected(GitError::because(i18n("“%1” is configured to pull from several branches at once.", head.branch))));
             return;
         }
         readWithinChange<Head>(
@@ -124,7 +119,7 @@ void Repository::fetchForPull(const PullSource &source, const Head &head, const 
                 if (!now) {
                     finish(std::unexpected(now.error()));
                 } else if (now->branch != head.branch) {
-                    finish(std::unexpected(explain(i18n("Another branch was checked out during the fetch, so nothing was merged or rebased."))));
+                    finish(std::unexpected(GitError::because(i18n("Another branch was checked out during the fetch, so nothing was merged or rebased."))));
                 } else {
                     describe(repository.m_git,
                              {.currentCommit = now->commit,

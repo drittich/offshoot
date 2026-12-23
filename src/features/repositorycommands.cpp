@@ -1,3 +1,4 @@
+#include "app/menutext.h"
 #include "features/features.h"
 
 #include "app/commandregistry.h"
@@ -48,9 +49,8 @@ void fillRecentMenu(QMenu *menu, MainWindow *window)
     for (const QString &root : roots) {
         const int pathWidth = menu->fontMetrics().averageCharWidth() * maximumPathCharacters;
         const QString path = menu->fontMetrics().elidedText(root, Qt::ElideMiddle, pathWidth);
-        QString text = i18nc("@action:inmenu repository name [path]", "%1 [%2]", QFileInfo(root).fileName(), path);
-        text.replace(QLatin1Char('&'), QLatin1String("&&"));
-        QAction *entry = menu->addAction(QIcon::fromTheme(QStringLiteral("folder-git")), text);
+        const QString text = i18nc("@action:inmenu repository name [path]", "%1 [%2]", QFileInfo(root).fileName(), path);
+        QAction *entry = menu->addAction(QIcon::fromTheme(QStringLiteral("folder-git")), menuText(text));
         entry->setToolTip(root);
         QObject::connect(entry, &QAction::triggered, window, [window, root] {
             window->openRecentRepository(root);

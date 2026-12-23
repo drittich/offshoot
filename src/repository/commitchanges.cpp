@@ -90,7 +90,7 @@ Request Repository::loadStartingMessage(Callback<StartingMessage> done) const
         }
         QFile file(QDir(root).absoluteFilePath(QFile::decodeName(path)));
         if (!file.open(QIODevice::ReadOnly)) {
-            done(std::unexpected(GitError{.command = {}, .output = i18n("%1 could not be read: %2", file.fileName(), file.errorString())}));
+            done(std::unexpected(GitError::because(i18n("%1 could not be read: %2", file.fileName(), file.errorString()))));
             return;
         }
         StartingMessage result{.text = messageText(file.readAll())};

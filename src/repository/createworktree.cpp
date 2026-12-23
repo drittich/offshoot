@@ -25,7 +25,7 @@ GitArguments addArguments(const QByteArray &path, const CheckoutTarget &target)
     }
     if (!target.branch.isEmpty()) {
         // It has to be the short name: with the full one, Git detaches HEAD.
-        return arguments << "--" << path << target.branch.sliced(qstrlen("refs/heads/"));
+        return arguments << "--" << path << shortRefName(target.branch);
     }
     return arguments << "--detach" << "--" << path << target.commit.toLatin1();
 }

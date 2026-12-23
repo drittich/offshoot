@@ -1,5 +1,7 @@
 #include "windows/shortcuteditor.h"
 
+#include "app/menutext.h"
+
 #include <KKeySequenceWidget>
 #include <KLocalizedString>
 #include <KMessageWidget>
@@ -300,8 +302,7 @@ void ShortcutEditor::update()
                                  one.group,
                                  other.text,
                                  other.group));
-        QString text = i18nc("@action:button", "Remove from “%1”", other.text);
-        m_resolve->setText(text.replace(QLatin1Char('&'), QLatin1String("&&")));
+        m_resolve->setText(menuText(i18nc("@action:button", "Remove from “%1”", other.text)));
     }
     Q_EMIT changed();
 }

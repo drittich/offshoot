@@ -1,7 +1,9 @@
+#include "app/menutext.h"
 #include "features/features.h"
 #include "features/push.h"
 
 #include "app/commandregistry.h"
+#include "repository/commit.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "windows/actiondialogs.h"
@@ -19,31 +21,31 @@
 
 namespace
 {
-void createBranch(MainWindow *window, const Commit &commit)
+void createBranch(MainWindow *window, const RefTarget &target)
 {
-    auto *dialog = new CreateBranchDialog(commit, window->refsTree()->refs().all, window->repository()->hasWorkTree(), window);
+    auto *dialog = new CreateBranchDialog(target, window->refsTree()->refs().all, window->repository()->hasWorkTree(), window);
     QObject::connect(dialog, &QDialog::accepted, window, [=] {
         const QString name = dialog->name();
         const QString failure = i18n("The branch “%1” could not be created.", name);
         if (dialog->checkOut()) {
-            checkOut(window, {.commit = commit.id, .newBranch = name}, name, failure);
+            checkOut(window, {.commit = target.commit, .newBranch = name}, name, failure);
             return;
         }
         window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
-            repository.createBranch(name, commit.id, done);
+            repository.createBranch(name, target.commit, done);
         });
     });
     openActionDialog(window, dialog);
 }
 
-void createTag(MainWindow *window, const Commit &commit)
+void createTag(MainWindow *window, const RefTarget &target)
 {
-    auto *dialog = new CreateTagDialog(commit, window->refsTree()->refs().all, window);
+    auto *dialog = new CreateTagDialog(target, window->refsTree()->refs().all, window);
     QObject::connect(dialog, &QDialog::accepted, window, [=] {
         const QString name = dialog->name();
         const QString message = dialog->message();
         window->actions()->run(i18n("The tag “%1” could not be created.", name), [=](const Repository &repository, const auto &done) {
-            repository.createTag(name, commit.id, message, done);
+            repository.createTag(name, target.commit, message, done);
         });
     });
     openActionDialog(window, dialog);
@@ -160,10 +162,8 @@ void addCommitRefCommand(MainWindow *window, const CommitRefCommand &command)
         submenu->clear();
         const QList<Ref> refs = selectedCommitRefs(window, command.isListed);
         for (const Ref &ref : refs) {
-            QString text = ref.name;
-            text.replace(QLatin1Char('&'), QLatin1String("&&"));
             const QString icon = ref.kind == Ref::Kind::Tag ? QStringLiteral("tag") : QStringLiteral("vcs-branch");
-            QAction *entry = submenu->addAction(QIcon::fromTheme(icon), text);
+            QAction *entry = submenu->addAction(QIcon::fromTheme(icon), menuText(ref.name));
             entry->setEnabled(command.applies(ref));
             QObject::connect(entry, &QAction::triggered, window, [=] {
                 command.run(window, ref);
@@ -194,13 +194,19 @@ void addCommitRefCommand(MainWindow *window, const CommitRefCommand &command)
 }
 
 /// The commit of the left panel's selected ref. A stash's isn't one to build on.
-std::optional<Commit> selectedRefCommit(const MainWindow *window)
+std::optional<RefTarget> selectedRefTarget(const MainWindow *window)
 {
     const std::optional<Ref> ref = window->refsTree()->selectedRef();
     if (!ref || ref->kind == Ref::Kind::Stash || ref->commit.isEmpty()) {
         return {};
     }
-    return Commit{.id = ref->commit, .shortId = ref->commit.first(7), .subject = ref->name, .author = {}, .authorDate = {}, .parents = {}};
+    return RefTarget{.commit = ref->commit, .shortId = shortCommitId(ref->commit), .description = ref->name};
+}
+
+RefTarget selectedCommitTarget(const MainWindow *window)
+{
+    const Commit commit = *window->revisionGrid()->selectedCommit();
+    return {.commit = commit.id, .shortId = commit.shortId, .description = commit.subject};
 }
 
 void addCreateCommands(MainWindow *window)
@@ -217,7 +223,7 @@ void addCreateCommands(MainWindow *window)
         .menu = MenuId::Commands,
         .section = 20,
         .changesRepository = true,
-        .run = [window] { createBranch(window, *window->revisionGrid()->selectedCommit()); },
+        .run = [window] { createBranch(window, selectedCommitTarget(window)); },
         .isAvailable = hasCommit,
     });
     commands->add({
@@ -228,7 +234,7 @@ void addCreateCommands(MainWindow *window)
         .menu = MenuId::Commands,
         .section = 20,
         .changesRepository = true,
-        .run = [window] { createTag(window, *window->revisionGrid()->selectedCommit()); },
+        .run = [window] { createTag(window, selectedCommitTarget(window)); },
         .isAvailable = hasCommit,
     });
     commands->addToMenu(QStringLiteral("branch.create"), MenuId::Commit, 20);
@@ -241,7 +247,7 @@ void addRefMenuCommands(MainWindow *window)
     CommandRegistry *commands = window->commands();
     RefsTree *tree = window->refsTree();
     const auto hasCommit = [window] {
-        return selectedRefCommit(window).has_value();
+        return selectedRefTarget(window).has_value();
     };
     commands->add({
         .id = QStringLiteral("ref.createBranch"),
@@ -251,7 +257,7 @@ void addRefMenuCommands(MainWindow *window)
         .menu = MenuId::Ref,
         .section = 20,
         .changesRepository = true,
-        .run = [window] { createBranch(window, *selectedRefCommit(window)); },
+        .run = [window] { createBranch(window, *selectedRefTarget(window)); },
         .isAvailable = hasCommit,
     });
     commands->add({
@@ -262,7 +268,7 @@ void addRefMenuCommands(MainWindow *window)
         .menu = MenuId::Ref,
         .section = 20,
         .changesRepository = true,
-        .run = [window] { createTag(window, *selectedRefCommit(window)); },
+        .run = [window] { createTag(window, *selectedRefTarget(window)); },
         .isAvailable = hasCommit,
     });
 

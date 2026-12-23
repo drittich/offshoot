@@ -108,6 +108,7 @@ If another change follows at once, as the push does after a commit, call `expect
 - With several commands in a row, `runTransfer` won't start another after Cancel, but `runChange` will. Check `transfer->isCancelled()` before that.
 - A cancelled change isn't reported as a failure, and `ActionRunner::finished` says that it was cancelled. A push may have reached the remote before it was cancelled.
 - Every git command asks for passwords through `SSH_ASKPASS`, `ksshaskpass` or another `ssh-askpass`, in that order. A cancelled prompt makes git fail.
+- For an error that the app found itself, use `GitError::because(text)`.
 - `GitError` and the live output never contain credentials. `GitResult::output` can, so don't show it. Show a remote's address with `shownAddress`.
 
 ### Pull
@@ -145,7 +146,7 @@ The repository may change while the user is thinking. Where that could lose some
 
 The dialog shows every item in a list that scrolls, so don't shorten the list or a name in it. For things of several kinds, give `lists` with a heading each instead of `items`.
 
-For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`.
+For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`. `createButtons` there makes the OK and Cancel buttons of any dialog.
 
 If the user confirms the loss of certain files, pass that list to the change. Read the files at risk again there, and stop if `unconfirmedFilesError` finds one that wasn't listed. `Repository::reset` is an example.
 
@@ -228,6 +229,7 @@ Then:
 
 ## Branches, tags and stashes
 
+- Use `shortRefName` for a name without `refs/heads/` or the like, `shortCommitId` for an id whose short form Git hasn't given, and `menuText` from `app/menutext.h` for a name in a menu or on a button.
 - `Repository::loadRefs` reads them all into `Refs`. Give Git a ref's `fullName`, not its `name`, which can be ambiguous.
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.

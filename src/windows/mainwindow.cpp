@@ -317,6 +317,21 @@ const Head &MainWindow::head() const
     return m_head;
 }
 
+bool MainWindow::hasWorkTree() const
+{
+    return m_repository && m_repository->hasWorkTree();
+}
+
+bool MainWindow::canAddCommits() const
+{
+    return hasWorkTree() && !m_head.commit.isEmpty() && m_operationNotice->operation().kind == Operation::Kind::None;
+}
+
+bool MainWindow::hasRemotes() const
+{
+    return !m_refsTree->refs().remotes.isEmpty();
+}
+
 bool MainWindow::queryClose()
 {
     if (!m_actions->isRunning()) {

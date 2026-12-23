@@ -136,7 +136,7 @@ void describeLocalBranch(QTreeWidgetItem *item, const Ref &ref)
 void addWorktree(Builder &builder, QTreeWidgetItem *section, const Worktree &worktree)
 {
     const QString name = pathText(worktree.name());
-    const QString branch = QString::fromUtf8(worktree.branch.startsWith("refs/heads/") ? worktree.branch.sliced(qstrlen("refs/heads/")) : worktree.branch);
+    const QString branch = QString::fromUtf8(shortRefName(worktree.branch));
     QString text;
     QStringList description{name};
     QString icon = QStringLiteral("folder");

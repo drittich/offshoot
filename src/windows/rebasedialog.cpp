@@ -74,13 +74,8 @@ RebaseDialog::RebaseDialog(const QString &branch, const Commit &onto, const Reba
                     files);
     }
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Rebase"), QStringLiteral("vcs-merge"));
     QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
-    accept->setObjectName(QStringLiteral("acceptButton"));
-    accept->setText(i18nc("@action:button", "Rebase"));
-    accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-merge")));
     accept->setEnabled(plan.uncommitted.isEmpty());
     layout->addWidget(buttons);
 

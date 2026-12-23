@@ -1,7 +1,6 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
-#include "views/operationnotice.h"
 #include "views/revisiongrid.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
@@ -65,8 +64,7 @@ void applySelected(MainWindow *window, ApplyMode mode)
 void addCherryPick(MainWindow *window)
 {
     const auto isPossible = [window] {
-        return window->repository() && window->repository()->hasWorkTree() && !window->head().commit.isEmpty() && window->revisionGrid()->selectedCommit()
-            && window->operationNotice()->operation().kind == Operation::Kind::None;
+        return window->canAddCommits() && window->revisionGrid()->selectedCommit();
     };
     window->commands()->add({
         .id = QStringLiteral("commit.cherryPick"),

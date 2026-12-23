@@ -22,6 +22,12 @@ struct GitError {
     QString output;
     /// The absolute path of the existing lock file that stopped the command, if that was the reason.
     QString lockFile = {};
+
+    /// For something that the app found itself, without a command that failed.
+    static GitError because(const QString &reason)
+    {
+        return {.command = {}, .output = reason};
+    }
 };
 
 struct GitResult {

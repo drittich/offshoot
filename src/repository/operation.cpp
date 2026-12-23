@@ -55,12 +55,6 @@ QString stashWith(const QByteArray &id, const QByteArray &output)
 /// Lists the refs that identify() needs, which needn't be files.
 const GitArguments readRefs{"for-each-ref", "--include-root-refs", "--format=%(refname) %(objectname)", "HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"};
 
-/// "topic" for "refs/heads/topic", "origin/topic" for "refs/remotes/origin/topic".
-QString shortName(const QByteArray &fullName)
-{
-    return QString::fromUtf8(fullName.sliced(fullName.indexOf('/', qstrlen("refs/")) + 1));
-}
-
 /// Sets the kind and the commits, as far as files say. @p refs is the output of readRefs.
 void identify(Operation &operation, const QDir &gitDirectory, const QByteArray &refs)
 {
@@ -88,7 +82,7 @@ void identify(Operation &operation, const QDir &gitDirectory, const QByteArray &
         operation.commit = merged.isEmpty() ? commitOf("REBASE_HEAD") : QString::fromLatin1(merged);
         operation.onto = QString::fromLatin1(firstLine(state.filePath(QStringLiteral("onto"))));
         if (const QByteArray branch = firstLine(state.filePath(QStringLiteral("head-name"))); branch.startsWith("refs/heads/")) {
-            operation.rebasedBranch = shortName(branch);
+            operation.rebasedBranch = QString::fromUtf8(shortRefName(branch));
         }
         const bool isMergeBackend = exists("rebase-merge");
         operation.step = firstLine(state.filePath(isMergeBackend ? QStringLiteral("msgnum") : QStringLiteral("next"))).toInt();
@@ -155,7 +149,7 @@ Request Repository::loadOperation(Callback<Operation> done) const
             const auto nameOf = [&lines](const QString &commit) {
                 for (const QByteArray &line : lines) {
                     if (!commit.isEmpty() && line.first(qMax(line.lastIndexOf(' '), 0)).split(' ').contains(commit.toLatin1())) {
-                        return shortName(line.sliced(line.lastIndexOf(' ') + 1));
+                        return QString::fromUtf8(shortRefName(line.sliced(line.lastIndexOf(' ') + 1)));
                     }
                 }
                 return QString();
@@ -249,7 +243,7 @@ void Repository::unlessOperationChanged(const Operation &operation, Callback<voi
         if (!result.ok()) {
             done(std::unexpected(result.error));
         } else if (position(now) != position(operation)) {
-            done(std::unexpected(GitError{.command = {}, .output = i18n("What is unfinished has changed since the confirmation was shown, so nothing was done.")}));
+            done(std::unexpected(GitError::because(i18n("What is unfinished has changed since the confirmation was shown, so nothing was done."))));
         } else {
             then();
         }

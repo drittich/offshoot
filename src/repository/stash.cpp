@@ -1,4 +1,5 @@
 #include "repository/stash.h"
+#include "repository/gitoutput.h"
 #include "repository/pathtext.h"
 
 #include <KLocalizedString>
@@ -27,14 +28,6 @@ QString pathLines(const QList<QByteArray> &paths)
     return lines.join(QLatin1Char('\n'));
 }
 
-/// Splits output in which a NUL ends each path.
-QList<QByteArray> parsePaths(const QByteArray &output)
-{
-    QList<QByteArray> paths = output.split('\0');
-    paths.removeAll({});
-    return paths;
-}
-
 /// Lists the untracked files of a stash. Git can stash a file as both tracked and untracked; that counts as tracked.
 GitArguments untrackedFilesCommand(const Ref &stash)
 {
@@ -49,9 +42,9 @@ void findStash(const GitRunner &git, const Ref &stash, const Repository::Callbac
             done(std::unexpected(result.error));
             return;
         }
-        const qsizetype number = parsePaths(result.output).indexOf(stash.commit.toLatin1());
+        const qsizetype number = splitItems(result.output).indexOf(stash.commit.toLatin1());
         if (number < 0) {
-            done(std::unexpected(GitError{.command = {}, .output = i18n("This stash no longer exists. Nothing was changed.")}));
+            done(std::unexpected(GitError::because(i18n("This stash no longer exists. Nothing was changed."))));
             return;
         }
         done(number);
@@ -65,7 +58,7 @@ void putBack(const GitRunner &git, const QByteArray &commit, const Repository::C
         git.runChange({"stash", "store", "--message=" + result.output.trimmed(), commit}, [commit, done](const GitResult &result) {
             const QString reason = i18n("Another program changed the stashes at the same moment. The chosen stash was not dropped.");
             if (result.ok()) {
-                done(std::unexpected(GitError{.command = {}, .output = reason}));
+                done(std::unexpected(GitError::because(reason)));
             } else {
                 done(std::unexpected(explained(result.error,
                                                reason + QLatin1Char('\n')
@@ -130,7 +123,7 @@ private:
 
     void refuse(const QString &reason)
     {
-        m_done(std::unexpected(GitError{.command = {}, .output = reason}));
+        m_done(std::unexpected(GitError::because(reason)));
     }
 
     /// Runs a command whose failure ends everything.
@@ -149,7 +142,7 @@ private:
     void checkConflicts()
     {
         read(conflictsCommand, [this](const QByteArray &output) {
-            if (const QList<QByteArray> conflicts = parsePaths(output); !conflicts.isEmpty()) {
+            if (const QList<QByteArray> conflicts = splitItems(output); !conflicts.isEmpty()) {
                 refuse(i18n("These files have unresolved conflicts. Resolve them first. Nothing was changed.\n%1", pathLines(conflicts)));
             } else {
                 checkUntracked();
@@ -165,7 +158,7 @@ private:
             return;
         }
         read(untrackedFilesCommand(m_stash), [this](const QByteArray &output) {
-            QList<QByteArray> existing = parsePaths(output);
+            QList<QByteArray> existing = splitItems(output);
             existing.removeIf([directory = QDir(m_root)](const QByteArray &path) {
                 const QFileInfo file(directory.filePath(QFile::decodeName(path)));
                 return !file.exists() && !file.isSymLink();
@@ -203,7 +196,7 @@ private:
                 return;
             }
             self->read(conflictsCommand, [self, restoreStaged, error = result.error](const QByteArray &output) {
-                const QList<QByteArray> conflicts = parsePaths(output);
+                const QList<QByteArray> conflicts = splitItems(output);
                 if (!conflicts.isEmpty()) {
                     self->m_done(std::unexpected(
                         explained(error, i18n("The stash was kept, because it conflicts with the current version of these files:\n%1", pathLines(conflicts)))));
@@ -273,14 +266,14 @@ Request Repository::loadStashFiles(const Ref &stash, Callback<QList<QByteArray>>
             done(std::unexpected(result.error));
             return;
         }
-        const QList<QByteArray> tracked = parsePaths(result.output);
+        const QList<QByteArray> tracked = splitItems(result.output);
         if (stash.untracked.isEmpty()) {
             done(tracked);
             return;
         }
         git.run(weak.lock(), untrackedFilesCommand(stash), [tracked, done](const GitResult &result) {
             if (result.ok()) {
-                done(tracked + parsePaths(result.output));
+                done(tracked + splitItems(result.output));
             } else {
                 done(std::unexpected(result.error));
             }

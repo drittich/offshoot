@@ -1,5 +1,6 @@
 #include "views/filterbar.h"
 
+#include "repository/commit.h"
 #include "repository/pathtext.h"
 #include "views/revisiongrid.h"
 
@@ -14,8 +15,6 @@
 namespace
 {
 /// The grid can't say how Git abbreviates a commit that isn't in it. This is Git's usual length.
-constexpr int shortIdLength = 7;
-
 QString describe(const HistoryFilter &filter)
 {
     QStringList parts;
@@ -119,7 +118,7 @@ void FilterBar::showNotice()
         m_notice->setText(i18n("Not all commits are shown. Filter: %1.", describe(filter)));
     } else {
         m_notice->setMessageType(KMessageWidget::Warning);
-        m_notice->setText(i18n("Commit %1 is not shown because of the filter: %2.", missing.first(shortIdLength), describe(filter)));
+        m_notice->setText(i18n("Commit %1 is not shown because of the filter: %2.", shortCommitId(missing), describe(filter)));
     }
     m_notice->setVisible(filter.isActive());
 }

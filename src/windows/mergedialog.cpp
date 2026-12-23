@@ -1,5 +1,7 @@
 #include "windows/mergedialog.h"
 
+#include "windows/dialogoptions.h"
+
 #include <KLocalizedString>
 
 #include <QComboBox>
@@ -8,27 +10,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QStyle>
 #include <QVBoxLayout>
-
-namespace
-{
-/// Adds a choice with its explanation below it.
-QRadioButton *addChoice(QVBoxLayout *layout, const QString &name, const QString &text, const QString &explanation)
-{
-    auto *button = new QRadioButton(text);
-    button->setObjectName(name);
-    button->setAccessibleDescription(explanation);
-    auto *label = new QLabel(explanation);
-    label->setWordWrap(true);
-    label->setTextFormat(Qt::PlainText);
-    const QStyle *style = button->style();
-    label->setIndent(style->pixelMetric(QStyle::PM_ExclusiveIndicatorWidth) + style->pixelMetric(QStyle::PM_RadioButtonLabelSpacing));
-    layout->addWidget(button);
-    layout->addWidget(label);
-    return button;
-}
-}
 
 MergeDialog::MergeDialog(const QString &currentBranch, const QList<MergeSource> &sources, bool hasSuggestion, QWidget *parent)
     : QDialog(parent)
@@ -56,27 +38,22 @@ MergeDialog::MergeDialog(const QString &currentBranch, const QList<MergeSource> 
     form->addRow(i18nc("@label the branch to merge into", "Into:"), target);
 
     auto *choices = new QVBoxLayout;
-    QRadioButton *fastForward = addChoice(choices,
+    QRadioButton *fastForward = addOption(choices,
                                           QStringLiteral("mergeFastForward"),
                                           i18nc("@option:radio", "&Fast-forward if possible"),
                                           i18n("If the current branch has no commits of its own, it just moves forward. Otherwise this creates a merge commit."));
-    m_mergeCommit = addChoice(choices,
+    m_mergeCommit = addOption(choices,
                               QStringLiteral("mergeCommit"),
                               i18nc("@option:radio", "&Always create a merge commit"),
                               i18n("The history will show that there was a separate branch (no fast-forward)."));
-    m_squash = addChoice(choices,
+    m_squash = addOption(choices,
                          QStringLiteral("mergeSquash"),
                          i18nc("@option:radio", "&Squash"),
                          i18n("Stages all the changes for you to commit as one. The history won’t show a merge."));
     fastForward->setChecked(true);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Merge"), QStringLiteral("vcs-merge"));
     QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
-    accept->setObjectName(QStringLiteral("acceptButton"));
-    accept->setText(i18nc("@action:button", "Merge"));
-    accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-merge")));
     accept->setEnabled(hasSuggestion);
     connect(m_source, &QComboBox::currentIndexChanged, accept, [accept](int index) {
         accept->setEnabled(index >= 0);

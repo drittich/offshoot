@@ -1,7 +1,6 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
-#include "views/operationnotice.h"
 #include "views/revisiongrid.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
@@ -64,11 +63,7 @@ void addCorrections(MainWindow *window)
             .section = 25,
             .changesRepository = true,
             .run = [window, kind] { createCorrection(window, kind); },
-            .isAvailable =
-                [window] {
-                    return window->repository() && window->repository()->hasWorkTree() && !window->head().commit.isEmpty()
-                        && window->revisionGrid()->selectedCommit() && window->operationNotice()->operation().kind == Operation::Kind::None;
-                },
+            .isAvailable = [window] { return window->canAddCommits() && window->revisionGrid()->selectedCommit(); },
         });
     };
     add(QStringLiteral("commit.fixup"), i18nc("@action", "Create &Fixup Commit"), Qt::CTRL | Qt::Key_X, CorrectionKind::Fixup);

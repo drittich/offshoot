@@ -5,6 +5,9 @@
 #include <QString>
 #include <QStringList>
 
+/// The name of a branch, remote branch or tag without "refs/heads/" or the like. Any other name stays as it is.
+QByteArray shortRefName(const QByteArray &fullName);
+
 /// A branch, remote branch, tag or stash.
 struct Ref {
     enum class Kind {

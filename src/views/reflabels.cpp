@@ -1,5 +1,6 @@
 #include "views/reflabels.h"
 
+#include "views/mixedcolor.h"
 #include "views/revisionmodel.h"
 
 #include <KLocalizedString>
@@ -84,11 +85,7 @@ int paintLabel(QPainter *painter, const Ref &ref, const QRect &space, const QFon
 
     const QRect box(space.left(), space.top() + (space.height() - height) / 2, width, height);
     const QColor color = labelColor(ref.kind, palette);
-    const QColor base = palette.color(QPalette::Base);
-    const qreal tint = ref.isCurrent ? 0.25 : 0.08;
-    const QColor fill = QColor::fromRgbF(base.redF() + (color.redF() - base.redF()) * tint,
-                                         base.greenF() + (color.greenF() - base.greenF()) * tint,
-                                         base.blueF() + (color.blueF() - base.blueF()) * tint);
+    const QColor fill = mixedColor(palette.color(QPalette::Base), color, ref.isCurrent ? 0.25F : 0.08F);
     painter->setPen(QPen(color, 1));
     painter->setBrush(fill);
     painter->drawPath(labelShape(ref.kind, QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5)));

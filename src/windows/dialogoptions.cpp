@@ -2,8 +2,11 @@
 
 #include <KLocalizedString>
 
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QLabel>
 #include <QListWidget>
+#include <QPushButton>
 #include <QRadioButton>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -45,4 +48,20 @@ void addItemList(QVBoxLayout *layout, const QString &name, const QString &headin
         layout->addWidget(createText(heading));
     }
     layout->addWidget(list, 1);
+}
+
+QDialogButtonBox *createButtons(QDialog *dialog, const QString &acceptText, const QString &acceptIcon)
+{
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
+    accept->setObjectName(QStringLiteral("acceptButton"));
+    if (!acceptText.isEmpty()) {
+        accept->setText(acceptText);
+    }
+    if (!acceptIcon.isEmpty()) {
+        accept->setIcon(QIcon::fromTheme(acceptIcon));
+    }
+    return buttons;
 }

@@ -8,9 +8,7 @@
 #include "windows/viewercommands.h"
 #include "windows/windowsizes.h"
 
-#include <KConfigGroup>
 #include <KLocalizedString>
-#include <KSharedConfig>
 
 #include <QIcon>
 #include <QMenu>
@@ -28,24 +26,13 @@ void showSelectedCommit(MainWindow *window, FileTree *tree)
         tree->showMessage(grid->selectedRevision() ? i18n("Select a commit to browse its files.") : QString());
     }
 }
-
-void rememberSplitter(QSplitter *splitter)
-{
-    const char key[] = "FileTreeSplitter";
-    KConfigGroup settings = KSharedConfig::openConfig()->group(QStringLiteral("Layout"));
-    splitter->setSizes({textWidth(splitter, 31), textWidth(splitter, 75)});
-    splitter->restoreState(settings.readEntry(key, QByteArray()));
-    QObject::connect(splitter, &QSplitter::splitterMoved, splitter, [splitter, settings, key]() mutable {
-        settings.writeEntry(key, splitter->saveState());
-    });
-}
 }
 
 void addFileTree(MainWindow *window)
 {
     FileTree *tree = window->fileTree();
     tree->setObjectName(QStringLiteral("fileTreePanel"));
-    rememberSplitter(tree->splitter());
+    rememberDetailSplitter(tree->splitter(), "FileTreeSplitter");
     window->viewerCommands()->addViewer(tree->viewer());
     window->detailTabs()->addTab(tree, QIcon::fromTheme(QStringLiteral("view-list-tree")), i18nc("@title:tab", "File tree"));
 

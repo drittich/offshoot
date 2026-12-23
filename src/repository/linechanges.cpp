@@ -9,7 +9,7 @@ void Repository::changeLines(LineAction action, const LineSelection &selection, 
         }
         const std::expected<QByteArray, QString> patch = buildPartialPatch(selection, *current, action);
         if (!patch) {
-            done(std::unexpected(GitError{.command = {}, .output = patch.error()}));
+            done(std::unexpected(GitError::because(patch.error())));
             return;
         }
         // The user's settings could otherwise correct whitespace, or let the patch match a file that differs in it.

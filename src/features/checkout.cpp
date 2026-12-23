@@ -1,3 +1,4 @@
+#include "app/menutext.h"
 #include "features/features.h"
 
 #include "app/commandregistry.h"
@@ -133,11 +134,6 @@ bool isBranch(const Ref &ref)
     return ref.kind == Ref::Kind::LocalBranch || ref.kind == Ref::Kind::RemoteBranch;
 }
 
-bool hasWorkTree(const MainWindow *window)
-{
-    return window->repository() && window->repository()->hasWorkTree();
-}
-
 /// Lists the branches at the selected commit in the commit menu, each time it opens.
 void addBranchEntries(MainWindow *window, QAction *before)
 {
@@ -157,8 +153,7 @@ void addBranchEntries(MainWindow *window, QAction *before)
             if (!isBranch(ref) || ref.commit != commit->id) {
                 continue;
             }
-            QString name = ref.name;
-            name.replace(QLatin1Char('&'), QLatin1String("&&"));
+            const QString name = menuText(ref.name);
             // A remote branch leads to a dialog first.
             const QString text = ref.kind == Ref::Kind::RemoteBranch ? i18nc("@action", "Check Out “%1”…", name) : i18nc("@action", "Check Out “%1”", name);
             auto *entry = new QAction(QIcon::fromTheme(QStringLiteral("vcs-branch")), text, menu);
@@ -194,7 +189,7 @@ void addCheckout(MainWindow *window)
                 });
                 openActionDialog(window, dialog);
             },
-        .isAvailable = [=] { return hasWorkTree(window) && std::ranges::any_of(tree->refs().all, isBranch); },
+        .isAvailable = [=] { return window->hasWorkTree() && std::ranges::any_of(tree->refs().all, isBranch); },
     });
 
     QAction *detached = commands->add({
@@ -214,7 +209,7 @@ void addCheckout(MainWindow *window)
             [=] {
                 const std::optional<Commit> commit = window->revisionGrid()->selectedCommit();
                 const bool isThere = commit && window->head().isDetached() && window->head().commit == commit->id;
-                return hasWorkTree(window) && commit && !isThere;
+                return window->hasWorkTree() && commit && !isThere;
             },
     });
     addBranchEntries(window, detached);
@@ -231,7 +226,7 @@ void addCheckout(MainWindow *window)
         .isAvailable =
             [=] {
                 const std::optional<Ref> ref = tree->selectedRef();
-                return hasWorkTree(window) && ref && !ref->isCurrent && ref->kind != Ref::Kind::Stash && !ref->commit.isEmpty();
+                return window->hasWorkTree() && ref && !ref->isCurrent && ref->kind != Ref::Kind::Stash && !ref->commit.isEmpty();
             },
     });
     QObject::connect(tree, &RefsTree::refDoubleClicked, checkOutSelected, [=] {

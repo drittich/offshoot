@@ -22,7 +22,7 @@ void ifUnchanged(const GitRunner &git, const QList<Conflict> &conflicts, const R
         if (std::ranges::all_of(conflicts, [&current](const Conflict &conflict) { return current.contains(conflict); })) {
             then();
         } else {
-            done(std::unexpected(GitError{.command = {}, .output = i18n("The conflicts have changed since the confirmation was shown, so nothing was replaced.")}));
+            done(std::unexpected(GitError::because(i18n("The conflicts have changed since the confirmation was shown, so nothing was replaced."))));
         }
     });
 }

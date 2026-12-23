@@ -1,9 +1,13 @@
 #include "windows/windowsizes.h"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QDialog>
 #include <QEvent>
 #include <QLayout>
 #include <QScreen>
+#include <QSplitter>
 
 namespace
 {
@@ -59,6 +63,16 @@ int textWidth(const QWidget *widget, int characters)
 int textHeight(const QWidget *widget, int lines)
 {
     return lines * widget->fontMetrics().lineSpacing();
+}
+
+void rememberDetailSplitter(QSplitter *splitter, const char *setting)
+{
+    KConfigGroup settings = KSharedConfig::openConfig()->group(QStringLiteral("Layout"));
+    splitter->setSizes({textWidth(splitter, 31), textWidth(splitter, 75)});
+    splitter->restoreState(settings.readEntry(setting, QByteArray()));
+    QObject::connect(splitter, &QSplitter::splitterMoved, splitter, [splitter, settings, setting]() mutable {
+        settings.writeEntry(setting, splitter->saveState());
+    });
 }
 
 void keepContentsVisible(QDialog *dialog)

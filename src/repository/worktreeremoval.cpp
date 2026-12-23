@@ -1,4 +1,5 @@
 #include "repository/worktreeremoval.h"
+#include "repository/gitoutput.h"
 #include "repository/pathtext.h"
 #include "repository/repository.h"
 
@@ -19,14 +20,9 @@
 
 namespace
 {
-GitError problem(const QString &text)
-{
-    return {.command = {}, .output = text};
-}
-
 GitError changedError()
 {
-    return problem(i18n("Something there has changed since the confirmation was shown, so nothing was removed."));
+    return GitError::because(i18n("Something there has changed since the confirmation was shown, so nothing was removed."));
 }
 
 bool exists(const QByteArray &path)
@@ -53,7 +49,7 @@ public:
             readEntry(modules, {}, true);
         }
         if (!m_error.isEmpty()) {
-            return std::unexpected(problem(m_error));
+            return std::unexpected(GitError::because(m_error));
         }
         std::ranges::sort(m_repositories);
         const auto repeated = std::ranges::unique(m_repositories);
@@ -143,25 +139,10 @@ void readContents(const QByteArray &folder, const QByteArray &gitDirectory, Repo
     });
 }
 
-QByteArray withoutFinalNewline(QByteArray output)
-{
-    if (output.endsWith('\n')) {
-        output.chop(1);
-    }
-    return output;
-}
-
-QList<QByteArray> splitPaths(const QByteArray &output)
-{
-    QList<QByteArray> paths = output.split('\0');
-    paths.removeAll(QByteArray());
-    return paths;
-}
-
 /// Reads "git ls-files -v --stage -z": a letter, then the mode, id and stage, then a tab and the path.
 void readIndex(WorktreeRemoval &removal, const QByteArray &output)
 {
-    const QList<QByteArray> entries = splitPaths(output);
+    const QList<QByteArray> entries = splitItems(output);
     for (const QByteArray &entry : entries) {
         const QByteArray path = entry.sliced(entry.indexOf('\t') + 1);
         removal.hasSubmodules = removal.hasSubmodules || entry.sliced(1).startsWith(" 160000 ");
@@ -192,7 +173,7 @@ void removeEntries(const GitRunner &git, const QList<Worktree> &missing, const R
         if (result.ok()) {
             removeEntries(git, missing.sliced(1), done);
         } else if (exists(path)) {
-            done(std::unexpected(problem(i18n("The folder %1 exists again, so it was kept.", pathText(path)))));
+            done(std::unexpected(GitError::because(i18n("The folder %1 exists again, so it was kept.", pathText(path)))));
         } else {
             done(std::unexpected(result.error));
         }
@@ -235,7 +216,7 @@ Request Repository::loadWorktreeRemoval(const Worktree &worktree, Callback<Workt
             run({"ls-files", "-v", "--stage", "-z"}, [=](const QByteArray &index) {
                 readIndex(*removal, index);
                 run({"ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"}, [=](const QByteArray &ignored) {
-                    removal->ignored = splitPaths(ignored);
+                    removal->ignored = splitItems(ignored);
                     readOperation();
                 });
             });
@@ -243,7 +224,7 @@ Request Repository::loadWorktreeRemoval(const Worktree &worktree, Callback<Workt
     };
     run({"rev-parse", "--path-format=absolute", "--git-common-dir"}, [=, weak = std::weak_ptr(request)](const QByteArray &output) {
         if (withoutFinalNewline(output).startsWith(QByteArray(worktree.path + '/'))) {
-            done(std::unexpected(problem(i18n("The repository itself is stored inside this worktree’s folder."))));
+            done(std::unexpected(GitError::because(i18n("The repository itself is stored inside this worktree’s folder."))));
             return;
         }
         run({"rev-parse", "--absolute-git-dir"}, [=](const QByteArray &output) {

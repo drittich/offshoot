@@ -2,7 +2,6 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
-#include "views/refstree.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
@@ -46,7 +45,7 @@ void addRemoteCommands(MainWindow *window)
 {
     CommandRegistry *commands = window->commands();
     const auto hasRemotes = [window] {
-        return !window->refsTree()->refs().remotes.isEmpty();
+        return window->hasRemotes();
     };
     commands->add({
         .id = QStringLiteral("remote.quickFetch"),

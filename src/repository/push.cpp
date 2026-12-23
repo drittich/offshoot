@@ -133,7 +133,8 @@ void Repository::push(const PushOptions &options, const std::shared_ptr<Transfer
         if (!result.ok()) {
             done(std::unexpected(result.error));
         } else if (result.output.trimmed() != options.overwrite->localCommit) {
-            done(std::unexpected(GitError{.command = {}, .output = i18n("“%1” has changed since the confirmation was shown.", QString::fromUtf8(options.source.sliced(qstrlen("refs/heads/"))))}));
+            const QString branch = QString::fromUtf8(shortRefName(options.source));
+            done(std::unexpected(GitError::because(i18n("“%1” has changed since the confirmation was shown.", branch))));
         } else {
             runPush(git, transfer, arguments, target, done);
         }
@@ -143,7 +144,7 @@ void Repository::push(const PushOptions &options, const std::shared_ptr<Transfer
 void Repository::deleteRemoteBranch(const Ref &branch, const QString &remote, const std::shared_ptr<Transfer> &transfer, Callback<PushReport> done) const
 {
     const QByteArray name = remote.toUtf8();
-    const QByteArray target = "refs/heads/" + branch.fullName.sliced(qsizetype(qstrlen("refs/remotes/")) + name.size() + 1);
+    const QByteArray target = "refs/heads/" + shortRefName(branch.fullName).sliced(name.size() + 1);
     const GitArguments arguments = pushCommand(remote) << "--force-with-lease=" + target + ':' + branch.object << "--" << name << ':' + target;
     runPush(m_git, transfer, arguments, target, [=, git = m_git](const std::expected<PushReport, GitError> &result) {
         if (!result || !result->rejection || result->rejection->reason != PushRejection::Reason::Moved) {

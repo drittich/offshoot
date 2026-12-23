@@ -2,6 +2,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "repository/commit.h"
 #include "views/operationnotice.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
@@ -66,7 +67,7 @@ QString successText(const QString &branch, const QString &onto)
 QString successText(const Operation &operation)
 {
     return successText(operation.rebasedBranch,
-                       operation.ontoName.isEmpty() ? operation.onto.first(qMin(7, operation.onto.size()))
+                       operation.ontoName.isEmpty() ? shortCommitId(operation.onto)
                                                     : i18nc("name of a branch or tag", "“%1”", operation.ontoName));
 }
 
@@ -153,8 +154,7 @@ void loadPlan(MainWindow *window, Rebase rebase)
 bool canRebase(const MainWindow *window)
 {
     const std::optional<Commit> onto = window->revisionGrid()->selectedCommit();
-    return window->repository() && window->repository()->hasWorkTree() && !window->head().isDetached() && !window->head().commit.isEmpty() && onto
-        && onto->id != window->head().commit && window->operationNotice()->operation().kind == Operation::Kind::None;
+    return window->canAddCommits() && !window->head().isDetached() && onto && onto->id != window->head().commit;
 }
 }
 

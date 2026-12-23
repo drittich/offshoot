@@ -1,6 +1,7 @@
 #include "windows/refdialogs.h"
 
 #include "repository/refname.h"
+#include "windows/dialogoptions.h"
 
 #include <KLocalizedString>
 
@@ -31,11 +32,8 @@ RefNameDialog::RefNameDialog(Ref::Kind kind, const QList<Ref> &existing, QWidget
     m_problem->setMinimumHeight(2 * fontMetrics().lineSpacing());
     m_problem->setAlignment(Qt::AlignTop);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this);
     m_accept = buttons->button(QDialogButtonBox::Ok);
-    m_accept->setObjectName(QStringLiteral("acceptButton"));
     m_accept->setEnabled(false);
 
     auto *layout = new QVBoxLayout(this);
@@ -71,10 +69,10 @@ void RefNameDialog::setAcceptText(const QString &text, const QString &icon)
     m_accept->setIcon(QIcon::fromTheme(icon));
 }
 
-void RefNameDialog::addCommit(const Commit &commit)
+void RefNameDialog::addTarget(const RefTarget &target)
 {
-    const QString subject = fontMetrics().elidedText(commit.subject, Qt::ElideRight, 60 * fontMetrics().averageCharWidth());
-    auto *label = new QLabel(i18nc("@info short commit hash, subject", "%1 %2", commit.shortId, subject));
+    const QString description = fontMetrics().elidedText(target.description, Qt::ElideRight, 60 * fontMetrics().averageCharWidth());
+    auto *label = new QLabel(i18nc("@info short commit hash, subject", "%1 %2", target.shortId, description));
     label->setTextFormat(Qt::PlainText);
     m_form->addRow(i18nc("@label", "Commit:"), label);
 }
@@ -106,13 +104,13 @@ void RefNameDialog::check()
     m_name->setAccessibleDescription(m_problem->text());
 }
 
-CreateBranchDialog::CreateBranchDialog(const Commit &commit, const QList<Ref> &existing, bool canCheckOut, QWidget *parent)
+CreateBranchDialog::CreateBranchDialog(const RefTarget &target, const QList<Ref> &existing, bool canCheckOut, QWidget *parent)
     : RefNameDialog(Ref::Kind::LocalBranch, existing, parent)
 {
     setObjectName(QStringLiteral("createBranchDialog"));
     setWindowTitle(i18nc("@title:window", "Create Branch"));
     setAcceptText(i18nc("@action:button", "Create"), QStringLiteral("vcs-branch"));
-    addCommit(commit);
+    addTarget(target);
     if (canCheckOut) {
         m_checkOut = new QCheckBox(i18nc("@option:check", "&Check out the new branch"));
         m_checkOut->setObjectName(QStringLiteral("checkOut"));
@@ -141,7 +139,7 @@ QString RenameBranchDialog::otherProblem() const
     return name() == m_oldName ? i18n("Enter a new name.") : QString();
 }
 
-CreateTagDialog::CreateTagDialog(const Commit &commit, const QList<Ref> &existing, QWidget *parent)
+CreateTagDialog::CreateTagDialog(const RefTarget &target, const QList<Ref> &existing, QWidget *parent)
     : RefNameDialog(Ref::Kind::Tag, existing, parent)
     , m_annotated(new QCheckBox(i18nc("@option:check", "&Annotated: also records you, the date and a message")))
     , m_message(new QPlainTextEdit)
@@ -149,7 +147,7 @@ CreateTagDialog::CreateTagDialog(const Commit &commit, const QList<Ref> &existin
     setObjectName(QStringLiteral("createTagDialog"));
     setWindowTitle(i18nc("@title:window", "Create Tag"));
     setAcceptText(i18nc("@action:button", "Create"), QStringLiteral("tag"));
-    addCommit(commit);
+    addTarget(target);
     m_annotated->setObjectName(QStringLiteral("annotated"));
     m_message->setObjectName(QStringLiteral("tagMessage"));
     m_message->setTabChangesFocus(true);

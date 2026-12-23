@@ -1,6 +1,7 @@
 #include "features/comparecommits.h"
 
 #include "app/commandregistry.h"
+#include "repository/commit.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
 
@@ -57,7 +58,7 @@ CompareCommits::Side CompareCommits::sideFor(const Revision &revision) const
         break;
     }
     const std::optional<Commit> commit = m_window->revisionGrid()->findCommit(revision.commit);
-    return {revision, commit ? i18nc("@item short commit hash, subject", "%1 %2", commit->shortId, commit->subject) : revision.commit.first(7)};
+    return {revision, commit ? i18nc("@item short commit hash, subject", "%1 %2", commit->shortId, commit->subject) : shortCommitId(revision.commit)};
 }
 
 void CompareCommits::followSelection()
@@ -143,7 +144,7 @@ void CompareCommits::addCommands()
         .menu = MenuId::Commit,
         .section = section,
         .run = [this, grid] { compare(sideFor(*grid->selectedRevision()), sideFor(Revision::Kind::WorkingDirectory)); },
-        .isAvailable = [this, grid] { return grid->selectedCommit() && m_window->repository() && m_window->repository()->hasWorkTree(); },
+        .isAvailable = [this, grid] { return grid->selectedCommit() && m_window->hasWorkTree(); },
     });
 
     QAction *mark = commands->add({

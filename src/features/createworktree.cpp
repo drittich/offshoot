@@ -1,6 +1,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "repository/commit.h"
 #include "repository/pathtext.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
@@ -85,7 +86,7 @@ std::optional<WorktreeSource> selectedRef(const MainWindow *window)
     if (!ref || ref->kind == Ref::Kind::Stash || ref->commit.isEmpty()) {
         return {};
     }
-    WorktreeSource source = sourceAt(window, ref->commit, ref->commit.first(7), ref->name);
+    WorktreeSource source = sourceAt(window, ref->commit, shortCommitId(ref->commit), ref->name);
     if (ref->kind == Ref::Kind::LocalBranch) {
         source.branches = {*ref};
         source.prefersExisting = true;
@@ -111,7 +112,7 @@ std::optional<WorktreeSource> selectedWorktree(const MainWindow *window)
     if (commit.isEmpty()) {
         return {};
     }
-    const QString shortId = commit.first(7);
+    const QString shortId = shortCommitId(commit);
     return sourceAt(window, commit, shortId, shortId);
 }
 

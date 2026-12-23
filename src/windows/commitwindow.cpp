@@ -1,6 +1,7 @@
 #include "windows/commitwindow.h"
 
 #include "app/commandregistry.h"
+#include "app/menutext.h"
 #include "app/messagedrafts.h"
 #include "features/push.h"
 #include "repository/pathtext.h"
@@ -439,7 +440,7 @@ void CommitWindow::addRecentMessage(QMenu *menu, const QString &text)
     if (title.size() > maximumCharacters) {
         title = title.first(maximumCharacters) + QStringLiteral("…");
     }
-    QAction *action = menu->addAction(title.replace(QLatin1Char('&'), QLatin1String("&&")), this, [this, text] {
+    QAction *action = menu->addAction(menuText(title), this, [this, text] {
         m_message->replaceText(text);
         m_message->setFocus();
     });
@@ -503,7 +504,7 @@ void CommitWindow::updateCommitState()
 
 bool CommitWindow::canPush() const
 {
-    return !mainWindow()->head().isDetached() && !mainWindow()->refsTree()->refs().remotes.isEmpty();
+    return !mainWindow()->head().isDetached() && mainWindow()->hasRemotes();
 }
 
 void CommitWindow::commit(bool thenPush)

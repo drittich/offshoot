@@ -1,5 +1,7 @@
 #include "repository/repository.h"
 
+#include "repository/gitoutput.h"
+
 #include <KLocalizedString>
 
 #include <QDir>
@@ -66,14 +68,6 @@ void Repository::changeInSteps(const QList<GitArguments> &commands, Callback<voi
 
 namespace
 {
-/// Git ends a single value with one newline. A path can contain others, so only that one goes.
-QByteArray withoutFinalNewline(QByteArray output)
-{
-    if (output.endsWith('\n')) {
-        output.chop(1);
-    }
-    return output;
-}
 }
 
 Request Repository::open(const QString &path, Callback<std::shared_ptr<Repository>> done)

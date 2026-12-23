@@ -54,6 +54,11 @@ public:
     std::shared_ptr<Repository> repository() const;
     /// Where HEAD was at the last refresh.
     const Head &head() const;
+    /// Whether a repository with a working tree is open.
+    bool hasWorkTree() const;
+    /// Whether commits can be added to HEAD: there is a working tree and a commit, and no merge, rebase or the like is unfinished.
+    bool canAddCommits() const;
+    bool hasRemotes() const;
 
     CommandRegistry *commands() const;
     /// Runs everything that changes the repository.

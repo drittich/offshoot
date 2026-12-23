@@ -30,6 +30,6 @@ void addCommit(MainWindow *window)
                 (*commitWindow)->present();
                 window->refresh();
             },
-        .isAvailable = [window] { return window->repository() && window->repository()->hasWorkTree(); },
+        .isAvailable = [window] { return window->hasWorkTree(); },
     });
 }

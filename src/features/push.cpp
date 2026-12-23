@@ -124,7 +124,7 @@ FailureAdvice adviceOn(const PushRejection &rejection, MainWindow *window, const
     case Reason::TagExists:
         return {.text = i18n("“%1” already has another tag “%2”. Others may be using it, so it isn’t replaced. Nothing was pushed. Try again without this tag.",
                              options.remote,
-                             QString::fromUtf8(rejection.ref.sliced(qstrlen("refs/tags/"))))};
+                             QString::fromUtf8(shortRefName(rejection.ref)))};
     case Reason::Moved:
         return adviceOnMoved(window, options.remote, target);
     case Reason::Refused:
@@ -186,7 +186,7 @@ QString describeFailure(BeforePush before, const QString &branch, const QString 
 
 void push(MainWindow *window, const PushOptions &options, BeforePush before)
 {
-    const QString branch = QString::fromUtf8(options.source.sliced(qstrlen("refs/heads/")));
+    const QString branch = QString::fromUtf8(shortRefName(options.source));
     const QString target = options.remote + QLatin1Char('/') + options.branch;
     runPush(
         window,

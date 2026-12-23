@@ -3,6 +3,7 @@
 
 #include "app/commandregistry.h"
 #include "features/comparecommits.h"
+#include "repository/commit.h"
 #include "views/comparisonbar.h"
 #include "views/diffpanel.h"
 #include "views/filelist.h"
@@ -12,9 +13,7 @@
 #include "windows/viewercommands.h"
 #include "windows/windowsizes.h"
 
-#include <KConfigGroup>
 #include <KLocalizedString>
-#include <KSharedConfig>
 
 #include <QIcon>
 #include <QSplitter>
@@ -32,7 +31,7 @@ void showUncommitted(MainWindow *window, DiffPanel *panel, const Revision &revis
         const std::optional<Commit> commit = window->revisionGrid()->findCommit(head);
         title = head.isEmpty() ? i18nc("@title:group", "Diff with: empty tree")
             : commit           ? i18nc("@title:group commit id, subject", "Diff with: %1 %2", commit->shortId, commit->subject)
-                               : i18nc("@title:group commit id", "Diff with: %1", head.first(7));
+                               : i18nc("@title:group commit id", "Diff with: %1", shortCommitId(head));
         from = head;
     }
     panel->showComparisons(window->repository(), {{title, {.from = from, .to = revision}}});
@@ -90,17 +89,6 @@ void showSelection(MainWindow *window, DiffPanel *panel, ComparisonBar *bar, con
     }
 }
 
-void rememberSplitter(QSplitter *splitter)
-{
-    const char key[] = "DiffSplitter";
-    KConfigGroup settings = KSharedConfig::openConfig()->group(QStringLiteral("Layout"));
-    splitter->setSizes({textWidth(splitter, 31), textWidth(splitter, 75)});
-    splitter->restoreState(settings.readEntry(key, QByteArray()));
-    QObject::connect(splitter, &QSplitter::splitterMoved, splitter, [splitter, settings, key]() mutable {
-        settings.writeEntry(key, splitter->saveState());
-    });
-}
-
 /// Lets the user stage and unstage while the panel shows uncommitted work.
 void addStaging(MainWindow *window, DiffPanel *panel)
 {
@@ -131,7 +119,7 @@ void addDiff(MainWindow *window)
     DiffPanel *panel = window->diffPanel();
     panel->setObjectName(QStringLiteral("diffPanel"));
     panel->splitter()->setObjectName(QStringLiteral("diffSplitter"));
-    rememberSplitter(panel->splitter());
+    rememberDetailSplitter(panel->splitter(), "DiffSplitter");
     window->viewerCommands()->addViewer(panel->viewer());
     addStaging(window, panel);
     window->detailTabs()->addTab(panel, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));

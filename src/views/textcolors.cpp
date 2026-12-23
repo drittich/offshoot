@@ -1,5 +1,7 @@
 #include "views/textcolors.h"
 
+#include "views/mixedcolor.h"
+
 #include <KSyntaxHighlighting/Definition>
 #include <KSyntaxHighlighting/Format>
 #include <KSyntaxHighlighting/Repository>
@@ -52,9 +54,7 @@ QColor legible(const QColor &color, const QColor &text, const QColor &background
     constexpr int steps = 10;
     for (int step = 0; step < steps; ++step) {
         const float amount = float(step) / steps;
-        const QColor mixed = QColor::fromRgbF(color.redF() + (text.redF() - color.redF()) * amount,
-                                              color.greenF() + (text.greenF() - color.greenF()) * amount,
-                                              color.blueF() + (text.blueF() - color.blueF()) * amount);
+        const QColor mixed = mixedColor(color, text, amount);
         if (contrast(mixed, background) >= enough) {
             return mixed;
         }

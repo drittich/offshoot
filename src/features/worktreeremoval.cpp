@@ -15,12 +15,6 @@
 
 namespace
 {
-QString branchName(const Worktree &worktree)
-{
-    const QByteArray prefix = "refs/heads/";
-    return QString::fromUtf8(worktree.branch.startsWith(prefix) ? worktree.branch.sliced(prefix.size()) : worktree.branch);
-}
-
 /// Says why something can't be done, before anything has been tried.
 void explain(MainWindow *window, const QString &text)
 {
@@ -107,7 +101,7 @@ QString consequences(const WorktreeRemoval &removal, const QList<Commit> &lost, 
     const Worktree &worktree = removal.worktree;
     QStringList text{i18n("This deletes the folder %1 with everything in it.", pathText(worktree.path))};
     if (!worktree.branch.isEmpty()) {
-        text << i18n("The branch “%1” and its commits stay.", branchName(worktree));
+        text << i18n("The branch “%1” and its commits stay.", QString::fromUtf8(shortRefName(worktree.branch)));
     } else if (lost.isEmpty()) {
         text << i18n("HEAD is detached there at %1. All its commits stay, because they are on a branch or tag.", worktree.shortCommit);
     } else {
@@ -170,8 +164,9 @@ void confirmCleanUp(MainWindow *window, const QList<Worktree> &missing)
         QStringList items;
         for (const Worktree &worktree : missing) {
             const QString path = pathText(worktree.path);
+            const QString branch = QString::fromUtf8(shortRefName(worktree.branch));
             items << (worktree.branch.isEmpty() ? i18nc("@item path of a worktree, short commit hash", "%1 (detached at %2)", path, worktree.shortCommit)
-                                                : i18nc("@item path of a worktree, its branch", "%1 (branch %2)", path, branchName(worktree)));
+                                                : i18nc("@item path of a worktree, its branch", "%1 (branch %2)", path, branch));
         }
         confirmAction(window,
                       {

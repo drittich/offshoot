@@ -48,11 +48,6 @@ bool isNew(const ChangedFile &file)
     return file.status == Status::Untracked || file.status == Status::Added || file.status == Status::Renamed;
 }
 
-GitError problem(const QString &text)
-{
-    return {.command = {}, .output = text};
-}
-
 /**
  * Finds what is in the way of a file that has to be written: a folder in its place, or something other than a folder
  * where one of its folders should be. Git would delete that, although nobody was asked about it.
@@ -81,7 +76,7 @@ std::optional<QByteArray> findObstacle(const QByteArray &root, const QByteArray 
 std::expected<void, GitError> deleteFile(const QByteArray &root, QByteArray path)
 {
     if (::unlink(pathIn(root, path).constData()) != 0 && errno != ENOENT) {
-        return std::unexpected(problem(i18n("%1 could not be deleted: %2", pathText(path), QString::fromLocal8Bit(std::strerror(errno)))));
+        return std::unexpected(GitError::because(i18n("%1 could not be deleted: %2", pathText(path), QString::fromLocal8Bit(std::strerror(errno)))));
     }
     for (qsizetype slash = path.lastIndexOf('/'); slash > 0; slash = path.lastIndexOf('/')) {
         path.truncate(slash);
@@ -130,7 +125,7 @@ void Repository::discard(const QList<ChangedFile> &files, const FileStamps &stam
                     return path.isEmpty() || (stamps.contains(path) && stamps[path] == current[path]);
                 };
                 if (!canDiscard(file) || !status->unstaged.contains(file) || !isSame(file.path) || !isSame(file.oldPath)) {
-                    done(std::unexpected(problem(i18n("%1 has changed since it was shown, so nothing was done. The changes are being read again.",
+                    done(std::unexpected(GitError::because(i18n("%1 has changed since it was shown, so nothing was done. The changes are being read again.",
                                                       pathText(file.path)))));
                     return;
                 }
@@ -163,7 +158,7 @@ void Repository::discardUnchecked(const QList<ChangedFile> &files, Callback<void
             continue;
         }
         if (const std::optional<QByteArray> obstacle = findObstacle(root, path)) {
-            done(std::unexpected(problem(i18n("%1 can't be restored, because %2 is in its place. Move that away or discard it first.",
+            done(std::unexpected(GitError::because(i18n("%1 can't be restored, because %2 is in its place. Move that away or discard it first.",
                                               pathText(path),
                                               pathText(*obstacle)))));
             return;

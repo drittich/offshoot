@@ -1,6 +1,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "repository/commit.h"
 #include "views/gotocommitdialog.h"
 #include "views/quicksearch.h"
 #include "views/revisiongrid.h"
@@ -16,8 +17,6 @@
 
 namespace
 {
-constexpr int shortIdLength = 7;
-
 /// The rows that were selected, oldest first, and which of them the user is at.
 class SelectionHistory
 {
@@ -207,7 +206,7 @@ void addGridNavigation(MainWindow *window)
 {
     RevisionGrid *grid = window->revisionGrid();
     QObject::connect(grid, &RevisionGrid::commitNotFound, window, [window](const QString &id) {
-        window->showError(i18n("Commit %1 is not in the list because no branch or tag leads to it.", id.first(shortIdLength)));
+        window->showError(i18n("Commit %1 is not in the list because no branch or tag leads to it.", shortCommitId(id)));
     });
     window->commands()->add({
         .id = QStringLiteral("navigate.goToCommit"),

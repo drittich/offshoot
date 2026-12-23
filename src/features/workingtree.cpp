@@ -53,6 +53,6 @@ void addWorkingTree(MainWindow *window)
         .menu = MenuId::Navigate,
         .section = 20,
         .run = [window] { toggleWorkingDirectoryAndHead(window); },
-        .isAvailable = [window] { return window->repository() && window->repository()->hasWorkTree(); },
+        .isAvailable = [window] { return window->hasWorkTree(); },
     });
 }

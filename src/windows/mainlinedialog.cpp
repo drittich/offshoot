@@ -6,7 +6,6 @@
 #include <KLocalizedString>
 
 #include <QDialogButtonBox>
-#include <QIcon>
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
@@ -28,13 +27,10 @@ MainlineDialog::MainlineDialog(ApplyMode mode, const Commit &merge, const QList<
     auto *label = new QLabel(i18nc("@label:listbox", "&Mainline parent:"));
     label->setBuddy(m_parents);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this,
+                                              isRevert ? i18nc("@action:button", "Revert") : i18nc("@action:button", "Cherry-Pick"),
+                                              isRevert ? QStringLiteral("edit-undo") : QStringLiteral("vcs-commit-cherry-pick"));
     QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
-    accept->setObjectName(QStringLiteral("acceptButton"));
-    accept->setText(isRevert ? i18nc("@action:button", "Revert") : i18nc("@action:button", "Cherry-Pick"));
-    accept->setIcon(QIcon::fromTheme(isRevert ? QStringLiteral("edit-undo") : QStringLiteral("vcs-commit-cherry-pick")));
     accept->setEnabled(false);
     connect(m_parents, &QListWidget::itemSelectionChanged, accept, [this, accept] {
         accept->setEnabled(!m_parents->selectedItems().isEmpty());

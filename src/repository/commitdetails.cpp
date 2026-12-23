@@ -54,13 +54,7 @@ Request Repository::loadContainingRefs(const QString &id, Callback<ContainingRef
                 continue;
             }
             const QByteArray name = line.first(separator);
-            if (name.startsWith("refs/tags/")) {
-                refs.tags << QString::fromUtf8(name.sliced(qstrlen("refs/tags/")));
-            } else if (name.startsWith("refs/heads/")) {
-                refs.branches << QString::fromUtf8(name.sliced(qstrlen("refs/heads/")));
-            } else {
-                refs.branches << QString::fromUtf8(name.sliced(qstrlen("refs/remotes/")));
-            }
+            (name.startsWith("refs/tags/") ? refs.tags : refs.branches) << QString::fromUtf8(shortRefName(name));
         }
         done(refs);
     });

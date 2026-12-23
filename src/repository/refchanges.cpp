@@ -4,12 +4,6 @@
 
 namespace
 {
-/// The name as "git branch" wants it: the exact bytes after "refs/heads/".
-QByteArray branchName(const Ref &branch)
-{
-    return branch.fullName.sliced(qstrlen("refs/heads/"));
-}
-
 /// Reads the ids and subjects of the commits that "git log" selects.
 Request loadSubjects(const GitRunner &git, const GitArguments &revisions, const Repository::Callback<QList<Commit>> &done)
 {
@@ -82,7 +76,7 @@ void Repository::createBranch(const QString &name, const QString &commit, Callba
 
 void Repository::renameBranch(const Ref &branch, const QString &name, Callback<void> done) const
 {
-    change({"branch", "--move", "--", branchName(branch), name.toUtf8()}, done);
+    change({"branch", "--move", "--", shortRefName(branch.fullName), name.toUtf8()}, done);
 }
 
 void Repository::createTag(const QString &name, const QString &commit, const QString &message, Callback<void> done) const
@@ -116,7 +110,7 @@ void Repository::deleteRef(const Ref &ref, Callback<void> done) const
                                 QString::fromLatin1(result.output.trimmed()));
             done(std::unexpected(error));
         } else {
-            repository.change({"branch", "--delete", "--force", "--", branchName(ref)}, done);
+            repository.change({"branch", "--delete", "--force", "--", shortRefName(ref.fullName)}, done);
         }
     });
 }

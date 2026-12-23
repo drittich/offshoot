@@ -1,5 +1,7 @@
 #include "views/conflictsides.h"
 
+#include "repository/commit.h"
+
 #include <KLocalizedString>
 
 namespace
@@ -24,7 +26,7 @@ QString commitText(const Operation &operation)
 ConflictSideText currentSide(const Operation &operation, const Head &head)
 {
     if (operation.kind == Operation::Kind::Rebase && !operation.onto.isEmpty()) {
-        const QString name = operation.ontoName.isEmpty() ? operation.onto.first(qMin(7, operation.onto.size())) : quoted(operation.ontoName);
+        const QString name = operation.ontoName.isEmpty() ? shortCommitId(operation.onto) : quoted(operation.ontoName);
         return {.name = name,
                 .role = operation.rebasedBranch.isEmpty()
                     ? i18n("what you are rebasing onto, with your commits that are already rebased")

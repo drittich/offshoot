@@ -73,13 +73,8 @@ PushDialog::PushDialog(const Remotes &remotes, const Refs &refs, const QString &
         layout->addStretch(1);
     }
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Push"), QStringLiteral("vcs-push"));
     m_accept = buttons->button(QDialogButtonBox::Ok);
-    m_accept->setObjectName(QStringLiteral("acceptButton"));
-    m_accept->setText(i18nc("@action:button", "Push"));
-    m_accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-push")));
     layout->addWidget(buttons);
 
     connect(m_branch, &QComboBox::currentIndexChanged, this, &PushDialog::suggest);

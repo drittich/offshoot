@@ -1,5 +1,7 @@
 #include "windows/stashdialog.h"
 
+#include "windows/dialogoptions.h"
+
 #include <KLocalizedString>
 
 #include <QCheckBox>
@@ -32,13 +34,8 @@ StashDialog::StashDialog(const WorkingTreeStatus &status, QWidget *parent)
     m_problem->setObjectName(QStringLiteral("stashProblem"));
     m_problem->setWordWrap(true);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Stash"), QStringLiteral("vcs-stash"));
     m_accept = buttons->button(QDialogButtonBox::Ok);
-    m_accept->setObjectName(QStringLiteral("acceptButton"));
-    m_accept->setText(i18nc("@action:button", "Stash"));
-    m_accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-stash")));
 
     auto *form = new QFormLayout;
     form->addRow(i18nc("@label:textbox", "&Message:"), m_message);

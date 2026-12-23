@@ -17,22 +17,6 @@
 
 #include <algorithm>
 
-namespace
-{
-/// The OK and Cancel buttons, with OK saying what it does.
-QDialogButtonBox *createButtons(QDialog *dialog)
-{
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    QPushButton *accept = buttons->button(QDialogButtonBox::Ok);
-    accept->setObjectName(QStringLiteral("acceptButton"));
-    accept->setText(i18nc("@action:button", "Check Out"));
-    accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-branch")));
-    return buttons;
-}
-}
-
 LocalChangesDialog::LocalChangesDialog(const QString &target, qsizetype fileCount, QWidget *parent)
     : QDialog(parent)
 {
@@ -55,7 +39,7 @@ LocalChangesDialog::LocalChangesDialog(const QString &target, qsizetype fileCoun
                           QStringLiteral("discardChanges"),
                           i18nc("@option:radio", "&Discard them"),
                           i18n("They are lost for good. You will see the files and be asked again first. Untracked files stay where they are."));
-    layout->addWidget(createButtons(this));
+    layout->addWidget(createButtons(this, i18nc("@action:button", "Check Out"), QStringLiteral("vcs-branch")));
     setMinimumWidth(70 * fontMetrics().averageCharWidth());
     m_keep->setChecked(true);
     m_keep->setFocus();
@@ -96,7 +80,7 @@ CheckoutDialog::CheckoutDialog(const QList<Ref> &refs, QWidget *parent)
         }
     }
 
-    QDialogButtonBox *buttons = createButtons(this);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Check Out"), QStringLiteral("vcs-branch"));
     m_accept = buttons->button(QDialogButtonBox::Ok);
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(m_search);

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "repository/commit.h"
 #include "repository/ref.h"
 
 #include <QDialog>
@@ -11,6 +10,14 @@ class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
+
+/// Where a new branch or tag will be.
+struct RefTarget {
+    QString commit;
+    QString shortId;
+    /// What the user chose: the commit's subject, or the name of a ref that leads to it.
+    QString description;
+};
 
 /// Asks for the name of a branch or tag, and explains why a name can't be used.
 class RefNameDialog : public QDialog
@@ -29,7 +36,7 @@ protected:
     QFormLayout *form() const;
     void setAcceptText(const QString &text, const QString &icon);
     /// Adds a line showing which commit this is about.
-    void addCommit(const Commit &commit);
+    void addTarget(const RefTarget &target);
     /// Why the other fields can't be used, or empty. Call check() when it changes.
     virtual QString otherProblem() const;
     /// Whether the name is used at all. If not, its field is greyed out and may hold anything.
@@ -51,7 +58,7 @@ class CreateBranchDialog : public RefNameDialog
     Q_OBJECT
 
 public:
-    CreateBranchDialog(const Commit &commit, const QList<Ref> &existing, bool canCheckOut, QWidget *parent);
+    CreateBranchDialog(const RefTarget &target, const QList<Ref> &existing, bool canCheckOut, QWidget *parent);
 
     bool checkOut() const;
 
@@ -78,7 +85,7 @@ class CreateTagDialog : public RefNameDialog
     Q_OBJECT
 
 public:
-    CreateTagDialog(const Commit &commit, const QList<Ref> &existing, QWidget *parent);
+    CreateTagDialog(const RefTarget &target, const QList<Ref> &existing, QWidget *parent);
 
     /// Empty for a lightweight tag.
     QString message() const;

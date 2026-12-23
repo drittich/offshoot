@@ -21,7 +21,7 @@ GitArguments switchArguments(const CheckoutTarget &target)
             arguments << "--track=direct" << "--create" << target.newBranch.toUtf8() << target.upstream;
         }
     } else if (!target.branch.isEmpty()) {
-        arguments << target.branch.sliced(qstrlen("refs/heads/"));
+        arguments << shortRefName(target.branch);
     } else {
         arguments << "--detach" << target.commit.toLatin1();
     }

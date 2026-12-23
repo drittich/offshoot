@@ -1,6 +1,7 @@
 #include "views/textview.h"
 
 #include "views/fixedfont.h"
+#include "views/mixedcolor.h"
 #include "views/textcolors.h"
 
 #include <KLocalizedString>
@@ -55,13 +56,6 @@ constexpr int gutterPadding = 6;
 
 constexpr QColor addedColor(0x00, 0xb0, 0x30);
 constexpr QColor removedColor(0xf0, 0x20, 0x20);
-
-QColor mix(const QColor &base, const QColor &color, float amount)
-{
-    return QColor::fromRgbF(base.redF() + (color.redF() - base.redF()) * amount,
-                            base.greenF() + (color.greenF() - base.greenF()) * amount,
-                            base.blueF() + (color.blueF() - base.blueF()) * amount);
-}
 
 /// A line for display. Characters that QTextDocument would break the line at, or drop, get a visible stand-in.
 QString displayText(QByteArrayView bytes, bool hideFinalReturn)
@@ -449,8 +443,8 @@ void TextView::updateColors()
 {
     const QColor base = palette().color(QPalette::Base);
     m_colors->setColors(palette(),
-                        {.line = lineColor(DiffLine::Kind::Added), .word = mix(base, addedColor, 0.5F)},
-                        {.line = lineColor(DiffLine::Kind::Removed), .word = mix(base, removedColor, 0.5F)});
+                        {.line = lineColor(DiffLine::Kind::Added), .word = mixedColor(base, addedColor, 0.5F)},
+                        {.line = lineColor(DiffLine::Kind::Removed), .word = mixedColor(base, removedColor, 0.5F)});
 }
 
 QColor TextView::lineColor(DiffLine::Kind kind) const
@@ -458,11 +452,11 @@ QColor TextView::lineColor(DiffLine::Kind kind) const
     const QColor base = palette().color(QPalette::Base);
     switch (kind) {
     case DiffLine::Kind::Added:
-        return mix(base, addedColor, 0.22F);
+        return mixedColor(base, addedColor, 0.22F);
     case DiffLine::Kind::Removed:
-        return mix(base, removedColor, 0.22F);
+        return mixedColor(base, removedColor, 0.22F);
     case DiffLine::Kind::Hunk:
-        return mix(base, palette().color(QPalette::Text), 0.12F);
+        return mixedColor(base, palette().color(QPalette::Text), 0.12F);
     case DiffLine::Kind::Header:
     case DiffLine::Kind::Context:
     case DiffLine::Kind::NoNewline:
@@ -526,7 +520,7 @@ void TextView::paintGutter(QPaintEvent *event)
 
 void TextView::paintNotes(QPainter *painter, const QRect &area) const
 {
-    const QColor border = mix(palette().color(QPalette::Base), palette().color(QPalette::Text), 0.2F);
+    const QColor border = mixedColor(palette().color(QPalette::Base), palette().color(QPalette::Text), 0.2F);
     const QTextBlock top = firstVisibleBlock();
     for (QTextBlock block = top; block.isValid(); block = block.next()) {
         const QRectF position = blockBoundingGeometry(block).translated(contentOffset());

@@ -1,6 +1,7 @@
 #include "windows/conflictwindow.h"
 
 #include "app/commandregistry.h"
+#include "app/menutext.h"
 #include "repository/pathtext.h"
 #include "views/conflictsides.h"
 #include "views/diffpanel.h"
@@ -29,12 +30,6 @@
 
 namespace
 {
-/// Names contain whatever the user typed, but an action takes "&" for an accelerator.
-QString actionText(QString text)
-{
-    return text.replace(QLatin1Char('&'), QStringLiteral("&&"));
-}
-
 ChangedFile changedFile(const Conflict &conflict, const QString &root)
 {
     const QFileInfo onDisk(root + QLatin1Char('/') + QFile::decodeName(conflict.path));
@@ -255,8 +250,8 @@ void ConflictWindow::showOperation()
     const ConflictSides sides = conflictSides(m_operation, mainWindow()->head());
     m_sides->setText(i18nc("@info name of a branch or commit, what it is", "%1: %2", sides.ours.name, sides.ours.role) + QLatin1Char('\n')
                      + i18nc("@info name of a branch or commit, what it is", "%1: %2", sides.theirs.name, sides.theirs.role));
-    m_useOurs->setText(actionText(i18nc("@action take this side's version of a file", "Use %1…", sides.ours.name)));
-    m_useTheirs->setText(actionText(i18nc("@action take this side's version of a file", "Use %1…", sides.theirs.name)));
+    m_useOurs->setText(menuText(i18nc("@action take this side's version of a file", "Use %1…", sides.ours.name)));
+    m_useTheirs->setText(menuText(i18nc("@action take this side's version of a file", "Use %1…", sides.theirs.name)));
 
     {
         const QSignalBlocker blocker(m_files);

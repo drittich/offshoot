@@ -161,13 +161,8 @@ CreateWorktreeDialog::CreateWorktreeDialog(const WorktreeSource &source,
     m_problem->setMinimumHeight(3 * fontMetrics().lineSpacing());
     m_problem->setAlignment(Qt::AlignTop);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    QDialogButtonBox *buttons = createButtons(this, i18nc("@action:button", "Create"), QStringLiteral("folder-new"));
     m_accept = buttons->button(QDialogButtonBox::Ok);
-    m_accept->setObjectName(QStringLiteral("acceptButton"));
-    m_accept->setText(i18nc("@action:button", "Create"));
-    m_accept->setIcon(QIcon::fromTheme(QStringLiteral("folder-new")));
 
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(form, 1);
