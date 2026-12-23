@@ -1,6 +1,6 @@
 # 11: Filter the revision grid
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03, 04
 Spec: ../spec.md (user stories 33, 34, 35, 36)
 
