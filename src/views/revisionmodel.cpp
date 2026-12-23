@@ -217,6 +217,24 @@ int RevisionModel::rowOf(const QString &commit, int from) const
     return -1;
 }
 
+QList<int> RevisionModel::rowsOf(const QStringList &commits) const
+{
+    QHash<QString, qsizetype> positions;
+    positions.reserve(commits.size());
+    for (qsizetype i = 0; i < commits.size(); ++i) {
+        positions.insert(commits[i], i);
+    }
+    QList<int> rows(commits.size(), -1);
+    qsizetype missing = positions.size();
+    for (int row = m_uncommittedRows; row < m_commits.size() && missing > 0; ++row) {
+        if (const auto position = positions.constFind(m_commits.at(row).id); position != positions.constEnd()) {
+            rows[*position] = row;
+            --missing;
+        }
+    }
+    return rows;
+}
+
 QList<Commit> RevisionModel::childrenOf(const QString &id) const
 {
     QList<Commit> children;

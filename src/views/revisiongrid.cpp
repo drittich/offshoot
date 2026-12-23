@@ -82,12 +82,19 @@ RevisionGrid::Place RevisionGrid::currentPlace() const
         place.latest = selectedRevision();
         place.selectionIsVisible = isInView(m_selected);
     }
+    place.visible = scrolledRevisions();
+    return place;
+}
+
+QList<Revision> RevisionGrid::scrolledRevisions() const
+{
+    QList<Revision> revisions;
     if (m_view->verticalScrollBar()->value() > 0) {
         for (QModelIndex index = m_view->indexAt(QPoint(0, 0)); isInView(index); index = m_view->indexBelow(index)) {
-            place.visible << m_model->revisionAt(index.row());
+            revisions << m_model->revisionAt(index.row());
         }
     }
-    return place;
+    return revisions;
 }
 
 int RevisionGrid::rowOf(const Revision &revision) const
@@ -110,7 +117,6 @@ bool RevisionGrid::isInView(const QModelIndex &index) const
 
 bool RevisionGrid::placeHasArrived() const
 {
-    const Place place = currentPlace();
     const auto newRow = [this](const Revision &revision) -> qsizetype {
         if (revision.isUncommitted()) {
             return rowOf(revision); // These rows are always there.
@@ -118,29 +124,48 @@ bool RevisionGrid::placeHasArrived() const
         const auto found = m_foundRows.constFind(revision.commit);
         return found == m_foundRows.constEnd() ? -1 : m_model->uncommittedRowCount() + *found;
     };
-    const bool hasSelected = std::ranges::all_of(place.selected, [&newRow](const Revision &revision) {
-        return newRow(revision) >= 0;
-    });
-    if (!hasSelected || place.visible.isEmpty()) {
-        return hasSelected;
+    const auto hasArrived = [this, &newRow](int oldRow) {
+        return newRow(m_model->revisionAt(oldRow)) >= 0;
+    };
+    // This runs for every batch of commits, and the selection can be large. Usually the lowest row arrives last.
+    if (m_selected.isValid() && !m_selectionOrder.isEmpty()
+        && !(hasArrived(std::ranges::max(m_selectionOrder)) && std::ranges::all_of(m_selectionOrder, hasArrived))) {
+        return false;
+    }
+    const QList<Revision> visible = scrolledRevisions();
+    if (visible.isEmpty()) {
+        return true;
     }
     // With a page below it, the first row in view can be scrolled to where it was.
-    const qsizetype top = newRow(place.visible.first());
-    return top >= 0 && top + place.visible.size() <= m_model->uncommittedRowCount() + m_found.size();
+    const qsizetype top = newRow(visible.first());
+    return top >= 0 && top + visible.size() <= m_model->uncommittedRowCount() + m_found.size();
 }
 
 void RevisionGrid::restoreSelection(const Place &place)
 {
-    QItemSelection rows;
-    QList<int> order;
+    QStringList commits;
+    commits.reserve(place.selected.size());
     for (const Revision &revision : place.selected) {
-        if (const int row = rowOf(revision); row >= 0) {
-            const QModelIndex index = m_model->index(row, 0);
-            rows.select(index, index);
-            order << row;
+        commits << revision.commit; // Empty for uncommitted work.
+    }
+    QList<int> order = m_model->rowsOf(commits);
+    for (qsizetype i = 0; i < order.size(); ++i) {
+        if (place.selected[i].isUncommitted()) {
+            order[i] = rowOf(place.selected[i]);
         }
     }
+    order.removeAll(-1);
     if (!order.isEmpty()) {
+        // As few ranges as possible, because the view looks through all of them again and again.
+        QList<int> sorted = order;
+        std::ranges::sort(sorted);
+        QItemSelection rows;
+        for (qsizetype first = 0, last = 0; first < sorted.size(); first = ++last) {
+            while (last + 1 < sorted.size() && sorted[last + 1] == sorted[last] + 1) {
+                ++last;
+            }
+            rows.append(QItemSelectionRange(m_model->index(sorted[first], 0), m_model->index(sorted[last], 0)));
+        }
         // Otherwise each step would be reported as another commit being selected.
         const QScopedValueRollback restoring(m_isRestoring, true);
         const int latest = place.latest ? rowOf(*place.latest) : -1;

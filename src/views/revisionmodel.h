@@ -63,6 +63,8 @@ public:
 
     /// The row of a commit, searching from row @p from, or -1.
     int rowOf(const QString &commit, int from = 0) const;
+    /// The rows of many commits, in the same order. This goes through all the rows only once.
+    QList<int> rowsOf(const QStringList &commits) const;
 
     Revision revisionAt(int row) const;
     /// Only for a row that is a commit.

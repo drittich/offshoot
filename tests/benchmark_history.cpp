@@ -6,8 +6,10 @@
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QItemSelectionModel>
 #include <QLineEdit>
 #include <QScrollBar>
+#include <QSignalSpy>
 #include <QTimer>
 #include <QTreeView>
 
@@ -24,6 +26,8 @@ private Q_SLOTS:
     void firstRowsAndScrolling();
     void filtering_data();
     void filtering();
+    void refreshingLargeSelection_data();
+    void refreshingLargeSelection();
 };
 
 namespace
@@ -161,6 +165,66 @@ void BenchmarkHistory::filtering()
         app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_I);
         QTRY_COMPARE_WITH_TIMEOUT(rows(), count, 60'000);
     }
+}
+
+void BenchmarkHistory::refreshingLargeSelection_data()
+{
+    QTest::addColumn<int>("count");
+    QTest::addColumn<bool>("everyOther");
+    QTest::newRow("20,000, all") << 20'000 << false;
+    QTest::newRow("20,000, every other") << 20'000 << true;
+    QTest::newRow("100,000, all") << 100'000 << false;
+}
+
+void BenchmarkHistory::refreshingLargeSelection()
+{
+    QFETCH(const int, count);
+    QFETCH(const bool, everyOther);
+    const TestRepository repository = Fixtures::large(count);
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(app.find<QTreeView>(u"revisionGrid"_s));
+    auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
+    const int rows = count + 2; // Two are for uncommitted work.
+    QTRY_COMPARE_WITH_TIMEOUT(grid->model()->rowCount(), rows, 60'000);
+    if (everyOther) {
+        QItemSelection selection;
+        for (int row = 0; row < rows; row += 2) {
+            selection.append(QItemSelectionRange(grid->model()->index(row, 0)));
+        }
+        grid->selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    } else {
+        app.press(QKeySequence::SelectAll);
+    }
+    const auto selected = [grid] {
+        qsizetype selected = 0;
+        for (const QItemSelectionRange &range : grid->selectionModel()->selection()) {
+            selected += range.height();
+        }
+        return selected;
+    };
+    const qsizetype expected = everyOther ? rows / 2 : rows;
+    QCOMPARE(selected(), expected);
+    QTest::qWait(500); // What the selection itself sets off.
+
+    const QSignalSpy replaced(grid->model(), &QAbstractItemModel::modelReset);
+    qint64 longestGap = 0;
+    QElapsedTimer timer;
+    timer.start();
+    QElapsedTimer gap;
+    gap.start();
+    QTimer tick;
+    connect(&tick, &QTimer::timeout, &tick, [&] {
+        longestGap = std::max(longestGap, gap.restart());
+    });
+    tick.start(1);
+    app.press(Qt::Key_F5);
+    while ((replaced.isEmpty() || grid->model()->rowCount() < rows) && timer.elapsed() < 280'000) {
+        QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+    }
+    grid->viewport()->repaint();
+    longestGap = std::max(longestGap, gap.elapsed());
+    qInfo("Refreshed after %lld ms, longest freeze %lld ms; %s build, load average %s", timer.elapsed(), longestGap, buildKind, loadAverage().constData());
+    QCOMPARE(selected(), expected);
 }
 
 APP_TEST_MAIN(BenchmarkHistory)

@@ -127,6 +127,8 @@ private:
 
     void sizeColumns();
     Place currentPlace() const;
+    /// The rows in view from the top down, or nothing if the grid is scrolled to the top.
+    QList<Revision> scrolledRevisions() const;
     /// Whether the new rows that have arrived are enough to return to the current place.
     bool placeHasArrived() const;
     void restoreSelection(const Place &place);
