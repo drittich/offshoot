@@ -160,6 +160,14 @@ Then:
 - `Repository::discard` takes whole files. It refuses if one has changed since `m_stamps` were taken, which is before the diffs are read, and never deletes anything that is in the way of a file.
 - After starting a change to lines, call `m_diff->markOutdated()`, so that the next key press waits for the new diff.
 
+### The File History window
+
+- `Repository::loadFileHistory` takes a `FileRevision` and gives the commits that changed the file, with its path in each of them. A `git log` with one path isn't enough, because it misses renames.
+- If the revision is in the history of HEAD, later changes are included. Otherwise the history ends at the revision.
+- `RevisionGrid::showCommits` shows a given list of commits instead of reading the history.
+- To add a tab, use `m_tabs` in `createContents()`, and update it in `showSelectedCommit()` and when the tab changes, as `showFile()` does. `pathInSelectedCommit()` is the file's path there; never use the path that the window was opened with.
+- `selectedFile` in `features/filehistory.cpp` gives the file selected in the Diff or File tree tab, with a commit that has it in its history. For a deleted file, that commit doesn't have the file itself.
+
 ## Add a panel
 
 1. Write a widget in `src/views/`. Give each control a user would look for an `objectName`, and an accessible name where it has no visible label.
@@ -224,6 +232,8 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 
 - `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again. `showFile` shows one file's diff without the list, for a window with lists of its own.
 - `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`. With `setMultipleSelection(true)`, use `selectedFiles()` and `selectionChanged`; `selectedFile()` is then the one selected last. Connect to `contextMenuRequested` to offer a menu.
+- A group's `path` limits it to one file, which is read with its status and modes, as the File History window does.
+- `FileContents` reads a commit's file and shows it in a `FileViewer`, including large files, links and submodules. `Repository::loadTreeFile` finds the file by its path.
 - `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way. If the file is large, it offers a button instead: on `loadLargeRequested`, call `showFile` again with `evenIfLarge`.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 

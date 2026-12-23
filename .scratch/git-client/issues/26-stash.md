@@ -1,6 +1,6 @@
 # 26: Stash changes
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08, 16
 Spec: ../spec.md (user stories 111, 112, 113)
 

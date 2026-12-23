@@ -7,6 +7,7 @@
 #include "repository/commitdetails.h"
 #include "repository/committemplate.h"
 #include "repository/diff.h"
+#include "repository/filehistory.h"
 #include "repository/filestamp.h"
 #include "repository/historyfilter.h"
 #include "repository/merge.h"
@@ -86,6 +87,12 @@ public:
      * @p commits is called with each batch, then @p done once.
      */
     Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
+
+    /**
+     * Finds the commits that changed one file, under all the names it has had. If @p file is in the history of
+     * @p head, that includes later changes, and otherwise only those up to @p file.
+     */
+    Request loadFileHistory(const FileRevision &file, const Head &head, Callback<FileHistory> done) const;
 
     /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
     Request findCommit(const QString &text, Callback<CommitMatch> done) const;
@@ -215,6 +222,8 @@ public:
 
     /// Lists every file of a commit, in Git's order, in which the files of a folder are always next to each other.
     Request loadTree(const QString &commit, Callback<QList<TreeFile>> done) const;
+    /// Finds one file of a commit, or nothing if the commit doesn't have it.
+    Request loadTreeFile(const FileRevision &file, Callback<std::optional<TreeFile>> done) const;
     /// Reads the contents of a file from its blob id, or nothing if they have more than @p sizeLimit bytes.
     Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
     /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.

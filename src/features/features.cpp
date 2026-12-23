@@ -7,6 +7,7 @@ void addFeatures(MainWindow *window)
     addCommitDetails(window);
     addDiff(window);
     addFileTree(window);
+    addFileHistory(window);
     addRefs(window);
     addBranchAndTagCommands(window);
     addCheckout(window);

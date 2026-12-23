@@ -35,6 +35,10 @@ public:
     /// those in view, so that these don't move. New commits appear when the grid is scrolled to the top.
     void load(const std::shared_ptr<Repository> &repository, const Head &head);
 
+    /// Shows these commits and nothing else, or @p message if there are none. Rows shown before stay where they are if
+    /// they are still among them. The first time, @p selected is the commit to select.
+    void showCommits(const QList<Commit> &commits, const QString &selected, const QString &message);
+
     /// What part of the history is shown.
     const HistoryFilter &filter() const;
     /// Shows another part of the history, reading it again. Before the first load this only sets what to
