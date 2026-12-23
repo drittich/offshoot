@@ -278,6 +278,12 @@ QList<Commit> RevisionGrid::childrenOf(const QString &id) const
     return m_model->childrenOf(id);
 }
 
+std::optional<Commit> RevisionGrid::findCommit(const QString &id) const
+{
+    const int row = m_model->rowOf(id);
+    return row < 0 ? std::nullopt : std::optional(m_model->commitAt(row));
+}
+
 void RevisionGrid::updateSelectedCommit()
 {
     // Qt reports the current row and the selection one after the other, so for a moment they disagree.
@@ -300,12 +306,17 @@ void RevisionGrid::updateSelectedCommit()
     }
 }
 
+QPoint RevisionGrid::selectedPosition() const
+{
+    return m_view->viewport()->mapToGlobal(m_view->visualRect(m_selected).center());
+}
+
 void RevisionGrid::contextMenuEvent(QContextMenuEvent *event)
 {
     const QWidget *viewport = m_view->viewport();
     QPoint position = event->globalPos();
     if (event->reason() == QContextMenuEvent::Keyboard) {
-        position = viewport->mapToGlobal(m_view->visualRect(m_view->currentIndex()).center());
+        position = selectedPosition();
     }
     const QPoint local = viewport->mapFromGlobal(position);
     if (m_selected.isValid() && viewport->rect().contains(local) && m_view->indexAt(local).isValid()) {

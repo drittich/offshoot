@@ -58,7 +58,21 @@ public:
     /// Right-clicks the row with this subject. The menu that opens is called "commitMenu".
     void openCommitMenu(const QString &subject) const;
 
+    /// Clicks the row of the left panel with this text. Its folder must be open.
+    void clickRef(const QString &text) const;
+    /// Right-clicks that row. The menu that opens is called "refMenu".
+    void openRefMenu(const QString &text) const;
+
+    /// The entries of the open context menu with this object name that can be chosen, without accelerators.
+    QStringList enabledEntries(const QString &menu) const;
+    /// The entries of that menu that are greyed out.
+    QStringList disabledEntries(const QString &menu) const;
+    /// Chooses an entry of an open context menu, or opens the submenu it leads to.
+    void choose(const QString &menu, const QString &entry) const;
+
 private:
+    void pressRef(const QString &text, Qt::MouseButton button) const;
+    QStringList entries(const QString &menu, bool enabled) const;
     void pressCommit(const QString &subject, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) const;
     QWidget *findWidget(const QString &objectName) const;
 

@@ -6,22 +6,29 @@
 #include <QApplication>
 #include <QTimer>
 
-class TestQuit : public QObject
+class TestClosing : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
-    void quitEndsTheProgram()
+    void closingTheWindowEndsTheProgram()
     {
         const TestRepository repository = Fixtures::linear();
         AppDriver app({repository.path()});
         QTRY_COMPARE(app.subjects().size(), 3);
 
-        QTimer::singleShot(0, qApp, [&app] { app.press(Qt::CTRL | Qt::Key_Q); });
         constexpr int stillRunning = 1;
-        QTimer::singleShot(10000, qApp, [] { QCoreApplication::exit(stillRunning); });
+        QTimer deadline;
+        deadline.setSingleShot(true);
+        connect(&deadline, &QTimer::timeout, qApp, [] {
+            QCoreApplication::exit(stillRunning);
+        });
+        deadline.start(5000);
+        QTimer::singleShot(0, qApp, [] {
+            QApplication::activeWindow()->close();
+        });
         QCOMPARE(QApplication::exec(), 0);
     }
 };
 
-APP_TEST_MAIN(TestQuit)
-#include "test_quit.moc"
+APP_TEST_MAIN(TestClosing)
+#include "test_closing.moc"

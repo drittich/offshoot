@@ -8,5 +8,5 @@ class MainWindow;
 void setUpApplication();
 
 /// Shows a main window as described by the command line (the first argument is the program's name).
-/// The window deletes itself when it is closed, and the program ends with the last one.
+/// The window deletes itself when closed, which ends the program.
 MainWindow *launchMainWindow(const QStringList &arguments);

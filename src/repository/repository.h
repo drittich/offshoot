@@ -4,6 +4,7 @@
 #include "git/request.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/diff.h"
 #include "repository/historyfilter.h"
 #include "repository/ref.h"
 
@@ -30,10 +31,13 @@ struct Head {
 };
 
 /**
- * The one interface the UI uses to read from a Git repository.
+ * The one interface the UI uses to read and change a Git repository.
  *
  * Every read is asynchronous: it returns a Request at once and calls back later. See Request for how
  * superseded reads are discarded. A read may safely outlive the Repository.
+ *
+ * Changes return nothing, because once started they always run to the end. Start them only through
+ * ActionRunner, which allows one at a time.
  */
 class Repository
 {
@@ -48,6 +52,8 @@ public:
     QString root() const;
     /// The name of the root folder.
     QString name() const;
+    /// Whether there are files to check out, unlike in a bare repository.
+    bool hasWorkTree() const;
 
     Request loadHead(Callback<Head> done) const;
     Request loadRefs(Callback<Refs> done) const;
@@ -65,10 +71,34 @@ public:
     Request loadContainingRefs(const QString &id, Callback<ContainingRefs> done) const;
     /// Finds the closest tag among a commit and its ancestors. Slow in large repositories.
     Request loadNearestTag(const QString &id, Callback<NearestTag> done) const;
+    /**
+     * Finds the commits that no branch, tag or HEAD would reach without @p ref, newest first. Only their
+     * ids and subjects are filled in.
+     */
+    Request loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const;
+
+    /// Creates a branch at a commit. If it can't be checked out, it isn't created either.
+    void createBranch(const QString &name, const QString &commit, bool checkOut, Callback<void> done) const;
+    void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;
+    /// Creates a lightweight tag, or an annotated one if there is a message.
+    void createTag(const QString &name, const QString &commit, const QString &message, Callback<void> done) const;
+    /// Deletes a branch or tag, merged or not. Fails if it no longer points where @p ref says.
+    void deleteRef(const Ref &ref, Callback<void> done) const;
+
+    /// Lists the files that differ, in Git's order.
+    Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
+    /**
+     * Reads the patch of one file from loadChanges(). A patch of more than @p sizeLimit bytes, or with a line that
+     * would be slow to display, is only counted: see FileDiff::isTooLarge. A limit of 0 means none.
+     */
+    Request loadFileDiff(const Comparison &comparison, const ChangedFile &file, qsizetype sizeLimit, Callback<FileDiff> done) const;
 
 private:
-    explicit Repository(const QString &root);
+    Repository(const QString &root, bool hasWorkTree);
+    /// Runs a change that consists of one command.
+    void change(const GitArguments &arguments, Callback<void> done) const;
 
     QString m_root;
+    bool m_hasWorkTree;
     GitRunner m_git;
 };

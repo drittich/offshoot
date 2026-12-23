@@ -7,6 +7,7 @@
 
 #include <memory>
 
+class ActionRunner;
 class CommandRegistry;
 class CommitView;
 class KMessageWidget;
@@ -46,6 +47,8 @@ public:
     const Head &head() const;
 
     CommandRegistry *commands() const;
+    /// Runs everything that changes the repository.
+    ActionRunner *actions() const;
     RevisionGrid *revisionGrid() const;
     CommitView *commitView() const;
 
@@ -71,6 +74,9 @@ Q_SIGNALS:
     void refreshed();
     void leftPanelShownChanged(bool shown);
 
+protected:
+    bool queryClose() override;
+
 private:
     void setRepository(const std::shared_ptr<Repository> &repository);
     void offerRemoval(const QString &root, const QString &message, const GitError &error = {});
@@ -80,6 +86,9 @@ private:
     void saveLayout() const;
 
     CommandRegistry *m_commands;
+    ActionRunner *m_actions;
+    /// Close the window once the running change has succeeded.
+    bool m_isClosing = false;
     KMessageWidget *m_message;
     QStackedWidget *m_pages;
     QAction *m_remedy = nullptr;

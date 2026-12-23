@@ -65,9 +65,10 @@ check_install()
 
     rpm -qp --requires "$rpm" | grep -q '^git-core' || fail "the package doesn't require Git"
 
-    # Dependencies go in first, so that the comparison below sees only the app's own files.
+    # The dependencies and the test user go in first, so that the comparison below sees only the app's own files.
     mapfile -t dependencies < <(rpm -qp --requires "$rpm" | grep -v '^rpmlib(')
     dnf_quiet install "${dependencies[@]}"
+    useradd tester
     system_files > /tmp/before
     dnf_quiet install "$rpm"
 
@@ -77,7 +78,6 @@ check_install()
 
     # Test tools come from their own root, so they can't supply something the app forgot to require.
     dnf_quiet --installroot=/tmp/tools --use-host-config install xorg-x11-server-Xvfb xdotool
-    useradd tester
     as_tester git init --quiet --initial-branch=trunk /home/tester/sample-repository
     as_tester git -C /home/tester/sample-repository \
         -c user.name=Tester -c user.email=tester@example.org commit --quiet --allow-empty -m First

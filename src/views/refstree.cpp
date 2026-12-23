@@ -3,6 +3,7 @@
 #include <KLocalizedString>
 
 #include <QAction>
+#include <QContextMenuEvent>
 #include <QIcon>
 #include <QLineEdit>
 #include <QSignalBlocker>
@@ -22,6 +23,8 @@ enum ItemRole {
     SearchRole,
     /// The commit to go to when the row is chosen.
     CommitRole,
+    /// The Ref itself.
+    RefRole,
 };
 
 /// Positions of the top-level rows that start open.
@@ -86,6 +89,7 @@ public:
         QTreeWidgetItem *item = group(parent, QString::fromUtf8(ref.fullName), parts.last(), icon);
         item->setData(0, SearchRole, ref.name);
         item->setData(0, CommitRole, ref.commit);
+        item->setData(0, RefRole, QVariant::fromValue(ref));
         item->setToolTip(0, ref.name);
         return item;
     }
@@ -182,6 +186,7 @@ QList<QTreeWidgetItem *> buildRows(const Refs &refs)
             QTreeWidgetItem *item = builder.group(stashes, ref.commit, text, QStringLiteral("vcs-stash"));
             item->setData(0, SearchRole, text);
             item->setData(0, CommitRole, ref.base);
+            item->setData(0, RefRole, QVariant::fromValue(ref));
             item->setToolTip(0, text);
             break;
         }
@@ -224,6 +229,7 @@ RefsTree::RefsTree(QWidget *parent)
     layout->addWidget(m_tree, 1);
     setFocusProxy(m_tree);
 
+    connect(m_tree, &QTreeWidget::currentItemChanged, this, &RefsTree::selectedRefChanged);
     connect(m_tree, &QTreeWidget::currentItemChanged, this, &RefsTree::choose);
     // Clicking the current ref again returns to its commit.
     connect(m_tree, &QTreeWidget::itemClicked, this, &RefsTree::choose);
@@ -251,6 +257,36 @@ void RefsTree::clear()
     const QSignalBlocker blocker(m_tree);
     m_tree->clear();
     m_search->clear();
+    m_refs = {};
+    Q_EMIT selectedRefChanged();
+}
+
+const Refs &RefsTree::refs() const
+{
+    return m_refs;
+}
+
+std::optional<Ref> RefsTree::selectedRef() const
+{
+    const QTreeWidgetItem *item = m_tree->currentItem();
+    if (!item || item->isHidden() || !item->data(0, RefRole).isValid()) {
+        return {};
+    }
+    return item->data(0, RefRole).value<Ref>();
+}
+
+void RefsTree::contextMenuEvent(QContextMenuEvent *event)
+{
+    const QTreeWidgetItem *item = m_tree->currentItem();
+    if (!item || !selectedRef()) {
+        return;
+    }
+    const QWidget *viewport = m_tree->viewport();
+    if (event->reason() == QContextMenuEvent::Keyboard) {
+        Q_EMIT contextMenuRequested(viewport->mapToGlobal(m_tree->visualItemRect(item).center()));
+    } else if (m_tree->itemAt(viewport->mapFromGlobal(event->globalPos())) == item) {
+        Q_EMIT contextMenuRequested(event->globalPos());
+    }
 }
 
 void RefsTree::load(const std::shared_ptr<Repository> &repository)
@@ -260,6 +296,7 @@ void RefsTree::load(const std::shared_ptr<Repository> &repository)
             Q_EMIT loadFailed(result.error());
             return;
         }
+        m_refs = *result;
         show(*result);
         Q_EMIT loaded(*result);
     });
@@ -321,6 +358,8 @@ void RefsTree::filter()
     if (!m_searchText.isEmpty()) {
         m_tree->expandAll();
     }
+    // The selected ref may have been hidden or shown again.
+    Q_EMIT selectedRefChanged();
 }
 
 QSet<QString> RefsTree::openKeys() const

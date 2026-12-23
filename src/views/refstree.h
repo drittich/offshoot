@@ -7,6 +7,7 @@
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 class QLineEdit;
 class QTreeWidget;
@@ -26,6 +27,11 @@ public:
     /// Reads the refs. The ones already shown stay until the new ones arrive.
     void load(const std::shared_ptr<Repository> &repository);
 
+    /// The refs read last. Empty until the first have been read.
+    const Refs &refs() const;
+    /// The ref in the current row, unless the search hides it.
+    std::optional<Ref> selectedRef() const;
+
     /// Moves to the search field, with its text selected.
     void startSearch();
 
@@ -34,6 +40,13 @@ Q_SIGNALS:
     void loadFailed(const GitError &error);
     /// The user chose a ref. This is its commit, or for a stash the commit it was made on.
     void commitChosen(const QString &commit);
+    /// selectedRef() may have changed.
+    void selectedRefChanged();
+    /// The user asked for the menu of the selected ref.
+    void contextMenuRequested(const QPoint &globalPosition);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void choose(const QTreeWidgetItem *item);
@@ -44,6 +57,7 @@ private:
     QSet<QString> openKeys() const;
     void setOpenKeys(const QSet<QString> &keys);
 
+    Refs m_refs;
     QLineEdit *m_search;
     QTreeWidget *m_tree;
     /// What the search looks for; empty when the whole tree is shown.

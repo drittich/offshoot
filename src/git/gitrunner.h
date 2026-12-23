@@ -16,6 +16,8 @@ using GitArguments = QList<QByteArray>;
 struct GitError {
     QString command;
     QString output;
+    /// The absolute path of the existing lock file that stopped the command, if that was the reason.
+    QString lockFile = {};
 };
 
 struct GitResult {
@@ -36,7 +38,7 @@ struct GitResult {
  * Runs git asynchronously in one directory. Only the repository module uses this.
  *
  * Git gets its arguments as a list without a shell, a fixed locale, no terminal, no prompts and no
- * optional locks. Copies are cheap, and a run outlives the runner that started it.
+ * editor. Copies are cheap, and a run outlives the runner that started it.
  */
 class GitRunner
 {
@@ -50,13 +52,20 @@ public:
     static std::shared_ptr<Request::State> newRequest();
 
     /**
-     * Runs one command as part of @p request. The callbacks never run before this returns, nor after
+     * Runs one command that only reads, as part of @p request, without taking optional locks. The callbacks never run before this returns, nor after
      * the Request is dropped. To run a command after another, call this from @p finished with the same
      * request. Pass @p output to stream standard output as it arrives.
      *
      * Callbacks must not own the request; capture a std::weak_ptr to continue it.
      */
     void run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output = {}) const;
+
+    /**
+     * Runs one command that changes the repository. There is no Request, because nothing may stop such a
+     * command halfway: it runs to its end and @p finished is always called, but never before this returns.
+     * The error's output is everything git and its hooks printed.
+     */
+    void runChange(const GitArguments &arguments, Finished finished) const;
 
 private:
     QString m_directory;

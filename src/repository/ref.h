@@ -29,10 +29,16 @@ struct Ref {
     QByteArray fullName = {};
     /// The name without its "refs/…/" prefix. Remote branches keep the remote's name in front.
     QString name = {};
+    /// The object it points at: a commit, or for an annotated tag the tag object.
+    QByteArray object = {};
     /// The commit it points at, through any annotated tags. Empty for a tag of something else.
     QString commit = {};
     /// The branch checked out in this working tree.
     bool isCurrent = false;
+    /// A branch checked out in this or another working tree, which Git therefore refuses to delete.
+    bool isCheckedOut = false;
+    /// A tag with a message of its own.
+    bool isAnnotated = false;
     Upstream upstream = {};
     /// For a stash, its message.
     QString message = {};

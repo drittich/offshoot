@@ -97,3 +97,30 @@ QString TestRepository::id(const QString &revision) const
 {
     return git({QStringLiteral("rev-parse"), QStringLiteral("--verify"), revision});
 }
+
+void TestRepository::setHook(const QString &name, const QByteArray &script) const
+{
+    const QString hook = QStringLiteral(".git/hooks/") + name;
+    write(hook, "#!/bin/sh\n" + script);
+    QFile::setPermissions(path(hook), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+}
+
+void TestRepository::hold() const
+{
+    // The time limit is only so that a failed test leaves nothing running.
+    setHook(QStringLiteral("reference-transaction"),
+            "cd \"$(git rev-parse --git-common-dir)\" || exit 1\n"
+            "touch holding\n"
+            "for i in $(seq 600); do [ -e released ] && exit 0; sleep 0.05; done\n"
+            "exit 1\n");
+}
+
+bool TestRepository::isHolding() const
+{
+    return QFile::exists(path(QStringLiteral(".git/holding")));
+}
+
+void TestRepository::release() const
+{
+    write(QStringLiteral(".git/released"), {});
+}

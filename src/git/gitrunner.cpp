@@ -2,9 +2,11 @@
 
 #include <KLocalizedString>
 
+#include <QDir>
 #include <QFile>
 #include <QPointer>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 #include <unistd.h>
@@ -106,7 +108,9 @@ QProcessEnvironment gitEnvironment()
     }
     environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
-    environment.insert(QStringLiteral("GIT_OPTIONAL_LOCKS"), QStringLiteral("0"));
+    // Git takes this to mean no editor at all.
+    environment.insert(QStringLiteral("GIT_EDITOR"), QStringLiteral(":"));
+    environment.insert(QStringLiteral("GIT_SEQUENCE_EDITOR"), QStringLiteral(":"));
     // Otherwise git log writes to a pipe after every single commit.
     environment.insert(QStringLiteral("GIT_FLUSH"), QStringLiteral("0"));
     return environment;
@@ -163,57 +167,31 @@ QString displayCommand(const GitArguments &arguments)
     }
     return command;
 }
-}
 
-GitRunner::GitRunner(const QString &directory)
-    : m_directory(directory)
+/// A process ready to start. It has no parent, so nothing kills it when a window closes.
+QProcess *newProcess(const QString &directory, const QProcessEnvironment &environment, const GitArguments &arguments)
 {
-}
-
-std::shared_ptr<Request::State> GitRunner::newRequest()
-{
-    return std::make_shared<Request::State>();
-}
-
-void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output) const
-{
-    if (request->isCancelled()) {
-        return;
-    }
-
     auto *process = new QProcess;
     const QString program = QStandardPaths::findExecutable(QStringLiteral("git"));
     process->setProgram(program.isEmpty() ? QStringLiteral("git") : program);
-    process->setWorkingDirectory(m_directory);
-    process->setProcessEnvironment(gitEnvironment());
+    process->setWorkingDirectory(directory);
+    process->setProcessEnvironment(environment);
     process->setStandardInputFile(QProcess::nullDevice());
     if (!program.isEmpty()) {
         setExactArguments(process, program, arguments);
     }
+    return process;
+}
 
-    const std::weak_ptr<Request::State> weakRequest = request;
-
-    if (output) {
-        QObject::connect(process, &QProcess::readyReadStandardOutput, process, [process, weakRequest, output] {
-            // Holding the state keeps the process alive even if the callback drops the request.
-            if (const auto active = weakRequest.lock(); active && !active->isCancelled()) {
-                output(process->readAllStandardOutput());
-            }
-        });
-    }
-
-    const auto finish = [weakRequest, finished](const GitResult &result) {
-        if (const auto active = weakRequest.lock(); active && !active->isCancelled()) {
-            active->setProcess(nullptr);
-            finished(result);
-        }
-    };
-
+/// Calls @p finish once, whether the process ran, crashed or couldn't be started.
+void reportResult(QProcess *process, const GitArguments &arguments, const GitRunner::Finished &finish)
+{
     QObject::connect(process, &QProcess::finished, process, [process, arguments, finish](int exitCode, QProcess::ExitStatus status) {
         GitResult result;
         result.exitCode = status == QProcess::NormalExit ? exitCode : -1;
         result.output = process->readAllStandardOutput();
-        result.error = {displayCommand(arguments), QString::fromUtf8(process->readAllStandardError()).trimmed()};
+        const QByteArray messages = process->processChannelMode() == QProcess::MergedChannels ? result.output : process->readAllStandardError();
+        result.error = {displayCommand(arguments), QString::fromUtf8(messages).trimmed()};
         if (status == QProcess::CrashExit && result.error.output.isEmpty()) {
             result.error.output = i18n("Git stopped unexpectedly.");
         }
@@ -233,7 +211,74 @@ void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArg
             }
         },
         Qt::QueuedConnection);
+}
+
+/// Finds the lock file that git's messages blame. They are stable, because the locale is fixed.
+QString findLockFile(const QString &output, const QString &directory)
+{
+    static const QRegularExpression message(QStringLiteral("Unable to create '(.+\\.lock)': File exists|could not lock config file (.+?)(?:: File exists)?$"),
+                                            QRegularExpression::MultilineOption);
+    const QRegularExpressionMatch match = message.match(output);
+    if (!match.hasMatch()) {
+        return {};
+    }
+    const QString name = match.hasCaptured(2) ? match.captured(2) + QStringLiteral(".lock") : match.captured(1);
+    const QString path = QDir::cleanPath(QDir(directory).absoluteFilePath(name));
+    return QFile::exists(path) ? path : QString();
+}
+}
+
+GitRunner::GitRunner(const QString &directory)
+    : m_directory(directory)
+{
+}
+
+std::shared_ptr<Request::State> GitRunner::newRequest()
+{
+    return std::make_shared<Request::State>();
+}
+
+void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArguments &arguments, Finished finished, Output output) const
+{
+    if (request->isCancelled()) {
+        return;
+    }
+
+    QProcessEnvironment environment = gitEnvironment();
+    environment.insert(QStringLiteral("GIT_OPTIONAL_LOCKS"), QStringLiteral("0"));
+    QProcess *process = newProcess(m_directory, environment, arguments);
+    const std::weak_ptr<Request::State> weakRequest = request;
+
+    if (output) {
+        QObject::connect(process, &QProcess::readyReadStandardOutput, process, [process, weakRequest, output] {
+            // Holding the state keeps the process alive even if the callback drops the request.
+            if (const auto active = weakRequest.lock(); active && !active->isCancelled()) {
+                output(process->readAllStandardOutput());
+            }
+        });
+    }
+
+    reportResult(process, arguments, [weakRequest, finished](const GitResult &result) {
+        if (const auto active = weakRequest.lock(); active && !active->isCancelled()) {
+            active->setProcess(nullptr);
+            finished(result);
+        }
+    });
 
     request->setProcess(process);
+    process->start(QIODevice::ReadOnly);
+}
+
+void GitRunner::runChange(const GitArguments &arguments, Finished finished) const
+{
+    QProcess *process = newProcess(m_directory, gitEnvironment(), arguments);
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    reportResult(process, arguments, [process, finished, directory = m_directory](GitResult result) {
+        process->deleteLater();
+        if (!result.ok()) {
+            result.error.lockFile = findLockFile(result.error.output, directory);
+        }
+        finished(result);
+    });
     process->start(QIODevice::ReadOnly);
 }
