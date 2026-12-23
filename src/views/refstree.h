@@ -3,11 +3,16 @@
 #include "git/request.h"
 #include "repository/repository.h"
 
+#include <QSet>
 #include <QWidget>
 
 #include <memory>
 
-/// Lists the repository's branches, remotes, tags and stashes.
+class QLineEdit;
+class QTreeWidget;
+class QTreeWidgetItem;
+
+/// The left panel: a searchable tree of the repository's branches, remotes, tags and stashes.
 class RefsTree : public QWidget
 {
     Q_OBJECT
@@ -26,5 +31,18 @@ Q_SIGNALS:
     void loadFailed(const GitError &error);
 
 private:
+    void show(const Refs &refs);
+    void search(const QString &text);
+    void filter();
+    /// The keys of the open folders and sections.
+    QSet<QString> openKeys() const;
+    void setOpenKeys(const QSet<QString> &keys);
+
+    QLineEdit *m_search;
+    QTreeWidget *m_tree;
+    /// What the search looks for; empty when the whole tree is shown.
+    QString m_searchText;
+    /// What was open before searching, to return to afterwards.
+    QSet<QString> m_openBeforeSearch;
     Request m_loading;
 };

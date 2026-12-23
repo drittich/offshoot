@@ -1,13 +1,252 @@
 #include "views/refstree.h"
 
+#include <KLocalizedString>
+
+#include <QAction>
+#include <QIcon>
+#include <QLineEdit>
+#include <QSignalBlocker>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <utility>
+
+namespace
+{
+enum ItemRole {
+    /// Identifies a row across reloads.
+    KeyRole = Qt::UserRole,
+    /// What the search matches. Only refs have it, not folders.
+    SearchRole,
+};
+
+/// Positions of the top-level rows that start open.
+enum Section {
+    BranchesSection,
+    RemotesSection,
+};
+
+const QString branchesKey = QStringLiteral("branches");
+const QString remotesKey = QStringLiteral("remotes");
+const QString tagsKey = QStringLiteral("tags");
+const QString stashesKey = QStringLiteral("stashes");
+
+QString withCount(const QString &name, qsizetype count)
+{
+    return i18nc("@item name (number of items in it)", "%1 (%2)", name, count);
+}
+
+/// The remote a branch such as "origin/main" belongs to. A remote's name may itself contain slashes.
+QString remoteOf(const QString &branch, const QStringList &remotes)
+{
+    QString longest;
+    for (const QString &remote : remotes) {
+        if (remote.size() > longest.size() && branch.startsWith(remote + QLatin1Char('/'))) {
+            longest = remote;
+        }
+    }
+    return longest.isEmpty() ? branch.section(QLatin1Char('/'), 0, 0) : longest;
+}
+
+/// Builds the rows of one reload.
+class Builder
+{
+public:
+    QTreeWidgetItem *section(const QString &key, const QString &name, const QString &icon, qsizetype count)
+    {
+        QTreeWidgetItem *item = group(nullptr, key, withCount(name, count), icon);
+        m_sections.append(item);
+        return item;
+    }
+
+    QTreeWidgetItem *group(QTreeWidgetItem *parent, const QString &key, const QString &text, const QString &icon)
+    {
+        auto *item = new QTreeWidgetItem(parent, {text});
+        item->setData(0, KeyRole, key);
+        item->setIcon(0, QIcon::fromTheme(icon));
+        return item;
+    }
+
+    /// Adds a ref below @p parent, in a folder for each part of @p path before a slash.
+    QTreeWidgetItem *ref(QTreeWidgetItem *parent, const Ref &ref, const QString &path, const QString &icon)
+    {
+        const QStringList parts = path.split(QLatin1Char('/'));
+        for (qsizetype level = 0; level < parts.size() - 1; ++level) {
+            const QString key = parent->data(0, KeyRole).toString() + QLatin1Char('/') + parts[level];
+            QTreeWidgetItem *&folder = m_folders[key];
+            if (!folder) {
+                folder = group(parent, key, parts[level], QStringLiteral("folder"));
+            }
+            parent = folder;
+        }
+        QTreeWidgetItem *item = group(parent, QString::fromUtf8(ref.fullName), parts.last(), icon);
+        item->setData(0, SearchRole, ref.name);
+        item->setToolTip(0, ref.name);
+        return item;
+    }
+
+    QList<QTreeWidgetItem *> sections() const
+    {
+        return m_sections;
+    }
+
+private:
+    QList<QTreeWidgetItem *> m_sections;
+    QHash<QString, QTreeWidgetItem *> m_folders;
+};
+
+/// Adds what only local branches have: the mark on the current one and the state against the upstream.
+void describeLocalBranch(QTreeWidgetItem *item, const Ref &ref)
+{
+    const QString name = item->text(0);
+    QStringList description{name};
+    if (ref.isCurrent) {
+        QFont font = item->font(0);
+        font.setBold(true);
+        item->setFont(0, font);
+        item->setIcon(0, QIcon::fromTheme(QStringLiteral("checkmark")));
+        description << i18n("current branch");
+    }
+
+    const Ref::Upstream &upstream = ref.upstream;
+    if (upstream.isMissing) {
+        item->setText(0, i18nc("@item branch whose upstream was deleted", "%1 (no upstream)", name));
+        description << i18n("its upstream %1 no longer exists", upstream.name);
+    } else if (upstream.ahead > 0 && upstream.behind > 0) {
+        item->setText(0, i18nc("@item branch (commits ahead and behind)", "%1 (%2↑ %3↓)", name, upstream.ahead, upstream.behind));
+        description << i18n("%1 ahead of and %2 behind %3", upstream.ahead, upstream.behind, upstream.name);
+    } else if (upstream.ahead > 0) {
+        item->setText(0, i18nc("@item branch (commits ahead)", "%1 (%2↑)", name, upstream.ahead));
+        description << i18n("%1 ahead of %2", upstream.ahead, upstream.name);
+    } else if (upstream.behind > 0) {
+        item->setText(0, i18nc("@item branch (commits behind)", "%1 (%2↓)", name, upstream.behind));
+        description << i18n("%1 behind %2", upstream.behind, upstream.name);
+    } else if (!upstream.name.isEmpty()) {
+        description << i18n("level with %1", upstream.name);
+    }
+    item->setData(0, Qt::AccessibleTextRole, description.join(QStringLiteral(", ")));
+    description.first() = ref.name;
+    item->setToolTip(0, description.join(QLatin1Char('\n')));
+}
+
+QList<QTreeWidgetItem *> buildRows(const Refs &refs)
+{
+    const auto count = [&refs](Ref::Kind kind) {
+        return std::ranges::count(refs.all, kind, &Ref::kind);
+    };
+
+    QMap<QString, int> remotes;
+    for (const QString &remote : refs.remotes) {
+        remotes.insert(remote, 0);
+    }
+    for (const Ref &ref : refs.all) {
+        if (ref.kind == Ref::Kind::RemoteBranch) {
+            ++remotes[remoteOf(ref.name, refs.remotes)];
+        }
+    }
+
+    Builder builder;
+    QTreeWidgetItem *branches =
+        builder.section(branchesKey, i18nc("@item", "Branches"), QStringLiteral("vcs-branch"), count(Ref::Kind::LocalBranch));
+    QTreeWidgetItem *remotesSection = builder.section(remotesKey, i18nc("@item", "Remotes"), QStringLiteral("folder-remote"), remotes.size());
+    QTreeWidgetItem *tags = builder.section(tagsKey, i18nc("@item", "Tags"), QStringLiteral("tag"), count(Ref::Kind::Tag));
+    QTreeWidgetItem *stashes = builder.section(stashesKey, i18nc("@item", "Stashes"), QStringLiteral("vcs-stash"), count(Ref::Kind::Stash));
+
+    QHash<QString, QTreeWidgetItem *> remoteItems;
+    for (const auto &[remote, branchCount] : remotes.asKeyValueRange()) {
+        const QString key = remotesKey + QLatin1Char('/') + remote;
+        remoteItems.insert(remote, builder.group(remotesSection, key, withCount(remote, branchCount), QStringLiteral("folder-remote")));
+    }
+
+    for (const Ref &ref : refs.all) {
+        switch (ref.kind) {
+        case Ref::Kind::LocalBranch:
+            describeLocalBranch(builder.ref(branches, ref, ref.name, QStringLiteral("vcs-branch")), ref);
+            break;
+        case Ref::Kind::RemoteBranch: {
+            const QString remote = remoteOf(ref.name, refs.remotes);
+            const QString path = ref.name == remote ? ref.name : ref.name.sliced(remote.size() + 1);
+            builder.ref(remoteItems.value(remote), ref, path, QStringLiteral("vcs-branch"));
+            break;
+        }
+        case Ref::Kind::Tag:
+            builder.ref(tags, ref, ref.name, QStringLiteral("tag"));
+            break;
+        case Ref::Kind::Stash: {
+            const QString text = i18nc("@item stash: its message", "%1: %2", ref.name, ref.message);
+            QTreeWidgetItem *item = builder.group(stashes, ref.commit, text, QStringLiteral("vcs-stash"));
+            item->setData(0, SearchRole, text);
+            item->setToolTip(0, text);
+            break;
+        }
+        }
+    }
+    return builder.sections();
+}
+
+/// Hides the refs that don't match and the folders left empty. Returns whether anything is left.
+bool filterItem(QTreeWidgetItem *item, const QString &text)
+{
+    bool matches = text.isEmpty() || item->data(0, SearchRole).toString().contains(text, Qt::CaseInsensitive);
+    for (int child = 0; child < item->childCount(); ++child) {
+        matches = filterItem(item->child(child), text) || matches;
+    }
+    item->setHidden(!matches);
+    return matches;
+}
+}
+
 RefsTree::RefsTree(QWidget *parent)
     : QWidget(parent)
+    , m_search(new QLineEdit)
+    , m_tree(new QTreeWidget)
 {
+    m_search->setObjectName(QStringLiteral("refsSearch"));
+    m_search->setPlaceholderText(i18n("Search branches and tags"));
+    m_search->setAccessibleName(i18n("Search branches and tags"));
+    m_search->setClearButtonEnabled(true);
+
+    m_tree->setObjectName(QStringLiteral("refsTree"));
+    m_tree->setAccessibleName(i18n("Branches and tags"));
+    m_tree->setHeaderHidden(true);
+    m_tree->setUniformRowHeights(true);
+
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins({});
+    layout->setSpacing(0);
+    layout->addWidget(m_search);
+    layout->addWidget(m_tree, 1);
+    setFocusProxy(m_tree);
+
+    connect(m_search, &QLineEdit::textChanged, this, &RefsTree::search);
+
+    auto *find = new QAction(this);
+    find->setShortcut(Qt::Key_F3);
+    find->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    connect(find, &QAction::triggered, this, [this] {
+        m_search->setFocus(Qt::ShortcutFocusReason);
+        m_search->selectAll();
+    });
+    addAction(find);
+
+    auto *leave = new QAction(m_search);
+    leave->setShortcut(Qt::Key_Escape);
+    leave->setShortcutContext(Qt::WidgetShortcut);
+    connect(leave, &QAction::triggered, this, [this] {
+        m_search->clear();
+        m_tree->setFocus(Qt::ShortcutFocusReason);
+    });
+    m_search->addAction(leave);
 }
 
 void RefsTree::clear()
 {
     m_loading.cancel();
+    const QSignalBlocker blocker(m_tree);
+    m_tree->clear();
+    m_search->clear();
 }
 
 void RefsTree::load(const std::shared_ptr<Repository> &repository)
@@ -17,6 +256,75 @@ void RefsTree::load(const std::shared_ptr<Repository> &repository)
             Q_EMIT loadFailed(result.error());
             return;
         }
+        show(*result);
         Q_EMIT loaded(*result);
     });
+}
+
+void RefsTree::show(const Refs &refs)
+{
+    // Rebuilding the rows isn't the user choosing another ref.
+    const QSignalBlocker blocker(m_tree);
+    QSet<QString> open = openKeys();
+    // These start open. While a section is empty, nobody has had the chance to close it.
+    for (const auto &[section, key] : {std::pair(BranchesSection, branchesKey), std::pair(RemotesSection, remotesKey)}) {
+        const QTreeWidgetItem *item = m_tree->topLevelItem(section);
+        if (!item || item->childCount() == 0) {
+            open.insert(key);
+        }
+    }
+    const QTreeWidgetItem *current = m_tree->currentItem();
+    const QString currentKey = current ? current->data(0, KeyRole).toString() : QString();
+
+    m_tree->clear();
+    m_tree->addTopLevelItems(buildRows(refs));
+    setOpenKeys(open);
+    for (QTreeWidgetItemIterator item(m_tree); !currentKey.isEmpty() && *item; ++item) {
+        if ((*item)->data(0, KeyRole).toString() == currentKey) {
+            m_tree->setCurrentItem(*item);
+            break;
+        }
+    }
+    filter();
+}
+
+void RefsTree::search(const QString &text)
+{
+    const QString previous = m_searchText;
+    m_searchText = text.trimmed();
+    if (previous.isEmpty() && !m_searchText.isEmpty()) {
+        m_openBeforeSearch = openKeys();
+    }
+    filter();
+    if (!previous.isEmpty() && m_searchText.isEmpty()) {
+        setOpenKeys(m_openBeforeSearch);
+    }
+}
+
+void RefsTree::filter()
+{
+    for (int section = 0; section < m_tree->topLevelItemCount(); ++section) {
+        filterItem(m_tree->topLevelItem(section), m_searchText);
+    }
+    if (!m_searchText.isEmpty()) {
+        m_tree->expandAll();
+    }
+}
+
+QSet<QString> RefsTree::openKeys() const
+{
+    QSet<QString> keys;
+    for (QTreeWidgetItemIterator item(m_tree, QTreeWidgetItemIterator::HasChildren); *item; ++item) {
+        if ((*item)->isExpanded()) {
+            keys.insert((*item)->data(0, KeyRole).toString());
+        }
+    }
+    return keys;
+}
+
+void RefsTree::setOpenKeys(const QSet<QString> &keys)
+{
+    for (QTreeWidgetItemIterator item(m_tree, QTreeWidgetItemIterator::HasChildren); *item; ++item) {
+        (*item)->setExpanded(keys.contains((*item)->data(0, KeyRole).toString()));
+    }
 }

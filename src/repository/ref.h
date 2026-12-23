@@ -26,18 +26,18 @@ struct Ref {
 
     Kind kind = Kind::LocalBranch;
     /// The exact bytes to give Git, such as "refs/heads/main". A stash has "stash@{0}".
-    QByteArray fullName;
+    QByteArray fullName = {};
     /// The name without its "refs/…/" prefix. Remote branches keep the remote's name in front.
-    QString name;
+    QString name = {};
     /// The commit it points at, through any annotated tags. Empty for a tag of something else.
-    QString commit;
+    QString commit = {};
     /// The branch checked out in this working tree.
     bool isCurrent = false;
-    Upstream upstream;
+    Upstream upstream = {};
     /// For a stash, its message.
-    QString message;
+    QString message = {};
     /// For a stash, the commit it was made on.
-    QString base;
+    QString base = {};
 };
 
 struct Refs {
