@@ -286,7 +286,8 @@ For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Reco
 
 ## Packaging
 
-- `packaging/build-rpm.sh` fills in `packaging/app.spec.in` from the values at the top of the root `CMakeLists.txt` and builds the last commit into `build/rpm/`.
+- `packaging/build-rpm.sh` fills in `packaging/app.spec.in` from the values at the top of the root `CMakeLists.txt` and builds the last commit into `build/rpm/`. With `--quick`, it leaves out the tests.
+- Packages are built with link-time optimisation. `tests/CMakeLists.txt` turns it off for the test programs, because linking each would optimise the whole application again.
 - `data/` holds the launcher entry, software-centre metadata and icon. They install under `APP_ID`, which the app also sets as its desktop file name so that Plasma matches windows to the launcher entry.
 - `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
 - `APP_ID` and `APP_LICENSE` are placeholders. Once a licence is chosen, set its SPDX id, add the licence text with `%license` in the spec, and remove the filter in `packaging/rpmlint.toml`.
@@ -374,6 +375,8 @@ APP_TEST_MAIN(TestThing)
 It also needs these includes: `app/application.h`, `harness/appdriver.h`, `harness/environment.h`, `harness/fixtures.h` and `<QApplication>`.
 
 Tests go through the main window, and check only what a user sees or what `git` reports. Git runs in the background, so wait with `QTRY_COMPARE` or `QTRY_VERIFY`, never a fixed delay. Run one test with `./build/bin/test_<feature> <function>`.
+
+A slow test holds up the whole suite. If its time goes into many data rows, let CTest run it in several parts at once, as `tests/test_lineselections.cpp` does: add the rows for which `isInThisPart` is true, and set the number of parts in `tests/CMakeLists.txt`. Run by hand, the program does everything.
 
 ### Test an action
 
