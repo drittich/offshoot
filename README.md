@@ -2,7 +2,7 @@
 
 A Git client for Fedora KDE, modelled on [Git Extensions](https://gitextensions.github.io/).
 
-It currently opens a local repository, lists its commits with their graph and their branch and tag labels, shows what each commit changed, and shows its branches, remotes, tags and stashes in a searchable tree.
+It currently opens a local repository, lists its commits with their graph and their branch and tag labels, shows what each commit changed with syntax colours and search, and shows its branches, remotes, tags and stashes in a searchable tree.
 
 ## Build
 
@@ -11,7 +11,7 @@ Install the packages it needs on Fedora:
 ```sh
 sudo dnf install git-core gcc-c++ cmake ninja-build extra-cmake-modules gettext \
     qt6-qtbase-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel \
-    kf6-kwidgetsaddons-devel kf6-kxmlgui-devel
+    kf6-kwidgetsaddons-devel kf6-kxmlgui-devel kf6-syntax-highlighting-devel
 ```
 
 Then:

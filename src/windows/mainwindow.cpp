@@ -9,6 +9,7 @@
 #include "views/revisiongrid.h"
 #include "views/startview.h"
 #include "windows/actionrunner.h"
+#include "windows/viewercommands.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -31,6 +32,7 @@ MainWindow::MainWindow(QWidget *parent)
     : KMainWindow(parent)
     , m_commands(new CommandRegistry(this))
     , m_actions(new ActionRunner(this))
+    , m_viewerCommands(new ViewerCommands(m_commands))
     , m_message(new KMessageWidget)
     , m_pages(new QStackedWidget)
     , m_startPage(new StartView)
@@ -283,6 +285,11 @@ ActionRunner *MainWindow::actions() const
 CommandRegistry *MainWindow::commands() const
 {
     return m_commands;
+}
+
+ViewerCommands *MainWindow::viewerCommands() const
+{
+    return m_viewerCommands;
 }
 
 RevisionGrid *MainWindow::revisionGrid() const

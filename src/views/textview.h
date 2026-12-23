@@ -4,10 +4,12 @@
 
 #include <QPlainTextEdit>
 
+class TextColors;
+
 /**
- * Shows a diff as read-only text, with the line numbers of both sides beside it.
+ * Shows a diff as read-only text, with the line numbers of both sides beside it. Can also show a whole file.
  *
- * The text is for reading: bytes that can't be displayed are replaced. Text block n shows
+ * The text is for reading: bytes that can't be displayed are replaced. In a diff, text block n shows
  * diff().lines[n], which gives the bytes behind it.
  */
 class TextView : public QPlainTextEdit
@@ -17,17 +19,41 @@ class TextView : public QPlainTextEdit
 public:
     explicit TextView(QWidget *parent = nullptr);
 
-    void setDiff(const FileDiff &diff);
+    /// Shows a diff, with syntax colours that suit @p fileName. With @p keepPlace, stays at the same line of the file.
+    void setDiff(const FileDiff &diff, const QString &fileName, bool keepPlace = false);
+    /// Shows a file's contents.
+    void setContents(const QByteArray &contents, const QString &fileName);
+    void clearText();
+
+    /// The diff shown. Empty while a whole file is shown.
     const FileDiff &diff() const;
+
+    void setSyntaxShown(bool shown);
+    void setChangedWordsShown(bool shown);
+
+    void goToNextChange();
+    void goToPreviousChange();
+    /// Goes to a line by its number in the new file, or in the old one if that is all there is. False if it isn't shown.
+    bool goToLine(int number);
+    /// The last line number shown on that side.
+    int lastLine() const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     class Gutter;
 
+    void setLines(const QByteArray &bytes, const QList<DiffLine> &lines, const QString &fileName);
+    void updateColors();
     void updateGutterWidth();
+    /// Where the line shown as @p from, or if it is gone the next one, is in @p to.
+    static int findSameLine(const QList<DiffLine> &from, int line, const QList<DiffLine> &to);
+    /// The lines that start a change: the first of each run of added and removed ones.
+    bool startsChange(int line) const;
+    void goToChange(int line);
     void placeGutter();
     void paintGutter(QPaintEvent *event);
     /// Paints the line colours behind the text or the numbers.
@@ -37,8 +63,11 @@ private:
     void describeCurrentLine();
 
     FileDiff m_diff;
+    /// What each text block shows. The same as m_diff.lines in a diff.
+    QList<DiffLine> m_lines;
     QWidget *m_gutter;
-    /// Digits needed for each column of line numbers.
+    TextColors *m_colors;
+    /// Digits needed for each column of line numbers, or 0 for no column.
     int m_oldDigits = 1;
     int m_newDigits = 1;
 };

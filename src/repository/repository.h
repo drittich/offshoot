@@ -16,6 +16,7 @@
 #include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
 
 class Transfer;
 
@@ -109,7 +110,12 @@ public:
      * Reads the patch of one file from loadChanges(). A patch of more than @p sizeLimit bytes, or with a line that
      * would be slow to display, is only counted: see FileDiff::isTooLarge. A limit of 0 means none.
      */
-    Request loadFileDiff(const Comparison &comparison, const ChangedFile &file, qsizetype sizeLimit, Callback<FileDiff> done) const;
+    Request loadFileDiff(const Comparison &comparison, const ChangedFile &file, const DiffOptions &options, qsizetype sizeLimit, Callback<FileDiff> done) const;
+
+    /// Reads the contents of a file from its blob id, or nothing if they have more than @p sizeLimit bytes.
+    Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
+    /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.
+    std::optional<QByteArray> readWorkingFile(const QByteArray &path, qsizetype sizeLimit) const;
 
 private:
     Repository(const QString &root, bool hasWorkTree);

@@ -162,13 +162,22 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 
 - `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again.
 - `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`.
-- `FileViewer` shows a `FileDiff` as text in its `TextView`, or describes a change that has no useful text.
+- `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 
 - A `Comparison` has a `Revision` on each side: a commit id, `Kind::Index` or `Kind::WorkingDirectory`. See its comments for the pairs that work. Comparing a commit with the working directory leaves out untracked files.
 - A conflicted file is compared with the current branch's version.
 
 `features/diff.cpp` decides what to compare for the selected commit.
+
+### Viewers
+
+- Pass every `FileViewer` to `window->viewerCommands()->addViewer(viewer)`, which gives it the keys and context menu for reading. A window of its own needs its own `ViewerCommands`.
+- To add a viewer command, add it in `ViewerCommands::addCommands` and list its id in `commandIds()`. It runs for the viewer that has, or last had, the focus. F3 is `viewer.findNext`: `FindBar::hasSearch()` says whether there is a search to continue.
+- `diffOptions()` holds the user's choice of context and whitespace. Read diffs with it. On `diffOptionsChanged`, read the diff again and call `showDiff` without clearing first, so that the reader keeps their place. `DiffPanel` does all this.
+- A diff read with `ignoreWhitespace` leaves changes out, so never build a patch from it. One with no context lines needs `git apply --unidiff-zero`.
+- For contents, `Repository::loadBlob` reads a blob, and `readWorkingFile` a file on disk.
+- `TextColors` sets the syntax and changed-word formats in short steps after the text appears, so wait for them in tests.
 
 `FileDiff::patch` holds the exact bytes from Git. `FileDiff::lines` covers all of them, and entry *n* is text block *n* of the `TextView`. Build patches from `patch`, never from the displayed text, which has carriage returns hidden and undisplayable characters replaced.
 

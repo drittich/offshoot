@@ -17,6 +17,7 @@ BuildRequires:  ninja-build
 BuildRequires:  cmake(KF6Config) >= 6.33
 BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6I18n)
+BuildRequires:  cmake(KF6SyntaxHighlighting)
 BuildRequires:  cmake(KF6WidgetsAddons)
 BuildRequires:  cmake(KF6XmlGui)
 BuildRequires:  cmake(Qt6Core)
