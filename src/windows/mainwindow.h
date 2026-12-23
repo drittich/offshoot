@@ -5,6 +5,8 @@
 
 #include <KMainWindow>
 
+#include <QPointer>
+
 #include <memory>
 
 class ActionRunner;
@@ -18,7 +20,9 @@ class QStackedWidget;
 class QTabWidget;
 class RefsTree;
 class RevisionGrid;
+class SecondaryWindow;
 class StartView;
+class ViewerCommands;
 
 /**
  * The application's main window: it owns the open repository and the panels that show it.
@@ -50,6 +54,8 @@ public:
     CommandRegistry *commands() const;
     /// Runs everything that changes the repository.
     ActionRunner *actions() const;
+    /// The keys and context menu that every text viewer needs.
+    ViewerCommands *viewerCommands() const;
     RevisionGrid *revisionGrid() const;
     CommitView *commitView() const;
 
@@ -73,6 +79,9 @@ public:
     /// Shows in the same place what a command did, if the window doesn't make that obvious. The next refresh hides it.
     void showSuccess(const QString &message);
 
+    /// Closes this window before the main one, which then waits if it refuses. SecondaryWindow calls this itself.
+    void addSecondaryWindow(SecondaryWindow *window);
+
 Q_SIGNALS:
     /// Another repository was opened, or the open one was closed and repository() is null. Panels should drop what they show and their requests.
     void repositoryChanged();
@@ -93,6 +102,7 @@ private:
 
     CommandRegistry *m_commands;
     ActionRunner *m_actions;
+    ViewerCommands *m_viewerCommands;
     /// Close the window once the running change has succeeded.
     bool m_isClosing = false;
     KMessageWidget *m_message;
@@ -113,4 +123,5 @@ private:
     Head m_head;
     Request m_opening;
     Request m_refreshing;
+    QList<QPointer<SecondaryWindow>> m_secondaryWindows;
 };

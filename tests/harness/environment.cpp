@@ -53,6 +53,9 @@ TestEnvironment::TestEnvironment()
     qputenv("LANG", "C.UTF-8");
     qputenv("TZ", "UTC");
 
+    // A test that expects a password prompt sets its own.
+    qputenv("SSH_ASKPASS", "/bin/false");
+
     qputenv("GIT_CONFIG_NOSYSTEM", "1");
     // Git must not find a repository around the temporary directory.
     qputenv("GIT_CEILING_DIRECTORIES", QFile::encodeName(root.path()));

@@ -45,7 +45,7 @@ TestRepository Fixtures::conflicting()
     return repository;
 }
 
-TestRepository Fixtures::large(int count)
+TestRepository Fixtures::large(int count, bool withFiles)
 {
     constexpr int branchCount = 5;
     QByteArray stream;
@@ -65,6 +65,11 @@ TestRepository Fixtures::large(int count)
         }
         if (other && other != own) {
             stream += "merge :" + QByteArray::number(other) + '\n';
+        }
+        if (withFiles) {
+            const QByteArray content = QByteArray::number(number);
+            stream += "M 100644 inline folder" + QByteArray::number(number % 50) + "/file" + QByteArray::number(number % 1000) + ".txt\ndata "
+                + QByteArray::number(content.size()) + '\n' + content + '\n';
         }
         stream += '\n';
         heads[branch] = number;

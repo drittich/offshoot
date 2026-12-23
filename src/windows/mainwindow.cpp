@@ -10,6 +10,8 @@
 #include "views/revisiongrid.h"
 #include "views/startview.h"
 #include "windows/actionrunner.h"
+#include "windows/secondarywindow.h"
+#include "windows/viewercommands.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -26,12 +28,14 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 MainWindow::MainWindow(QWidget *parent)
     : KMainWindow(parent)
     , m_commands(new CommandRegistry(this))
     , m_actions(new ActionRunner(this))
+    , m_viewerCommands(new ViewerCommands(m_commands))
     , m_message(new KMessageWidget)
     , m_operationNotice(new OperationNotice)
     , m_pages(new QStackedWidget)
@@ -77,12 +81,12 @@ MainWindow::MainWindow(QWidget *parent)
         m_commands->menu(MenuId::Commit)->popup(position);
     });
 
-    connect(m_actions, &ActionRunner::finished, this, [this](bool succeeded) {
+    connect(m_actions, &ActionRunner::finished, this, [this](bool succeeded, bool cancelled) {
         // After a failure the window stays open to show it.
         if (!std::exchange(m_isClosing, false)) {
             return;
         }
-        if (succeeded) {
+        if (succeeded || cancelled) {
             close();
         } else {
             m_message->hide(); // It said that the window would close.
@@ -96,6 +100,8 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    // They use this window until they are gone.
+    qDeleteAll(std::exchange(m_secondaryWindows, {}));
     saveLayout();
 }
 
@@ -264,12 +270,26 @@ const Head &MainWindow::head() const
 bool MainWindow::queryClose()
 {
     if (!m_actions->isRunning()) {
-        return true;
+        return std::ranges::all_of(QList(m_secondaryWindows), [](const QPointer<SecondaryWindow> &window) {
+            return !window || window->close();
+        });
     }
     m_isClosing = true;
-    showError(i18n("Git is still changing the repository. The window will close when it has finished."));
+    QAction *cancel = nullptr;
+    if (m_actions->canCancel()) {
+        cancel = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel")), i18nc("@action:button", "Cancel and Close"), this);
+        cancel->setObjectName(QStringLiteral("cancelAndClose"));
+        connect(cancel, &QAction::triggered, m_actions, &ActionRunner::cancel);
+    }
+    showError(i18n("Git is still changing the repository. The window will close when it has finished."), {}, cancel);
     m_message->setMessageType(KMessageWidget::Information);
     return false;
+}
+
+void MainWindow::addSecondaryWindow(SecondaryWindow *window)
+{
+    m_secondaryWindows.removeAll(nullptr);
+    m_secondaryWindows.append(window);
 }
 
 ActionRunner *MainWindow::actions() const
@@ -280,6 +300,11 @@ ActionRunner *MainWindow::actions() const
 CommandRegistry *MainWindow::commands() const
 {
     return m_commands;
+}
+
+ViewerCommands *MainWindow::viewerCommands() const
+{
+    return m_viewerCommands;
 }
 
 RevisionGrid *MainWindow::revisionGrid() const

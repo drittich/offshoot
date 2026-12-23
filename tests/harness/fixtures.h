@@ -19,7 +19,8 @@ TestRepository merged();
 TestRepository conflicting();
 
 /// @p count generated commits, "Change 1" being the root: main keeps merging four short-lived topics.
-TestRepository large(int count);
+/// With files, commit N changes "folder<N % 50>/file<N % 1000>.txt".
+TestRepository large(int count, bool withFiles = false);
 
 /// linear() with HEAD detached at "Commit 2". Main still points at "Commit 3".
 TestRepository detachedHead();

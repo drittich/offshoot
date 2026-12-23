@@ -8,8 +8,12 @@ void addFeatures(MainWindow *window)
     addDiff(window);
     addRefs(window);
     addBranchAndTagCommands(window);
+    addCheckout(window);
     addGridFilters(window);
+    addGridNavigation(window);
     addMergeCommands(window);
     addUnfinishedOperation(window);
+    addRemoteCommands(window);
     addWorkingTree(window);
+    addCommit(window);
 }

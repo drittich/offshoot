@@ -19,8 +19,14 @@
 #include <QMenuBar>
 #include <QTreeView>
 
+#include <csignal>
+
 AppDriver::AppDriver(const QStringList &arguments)
 {
+    // Cancelling a read stops git with SIGTERM, which can arrive after the fork but before git itself
+    // starts. Qt Test's crash handler would then run in that copy of the test, and can deadlock.
+    std::signal(SIGTERM, SIG_DFL);
+
     prepareSettings();
     m_window = launchMainWindow(QStringList{QApplication::applicationFilePath()} + arguments);
     m_window->activateWindow();
@@ -47,13 +53,14 @@ QString AppDriver::title() const
 
 QWidget *AppDriver::findWidget(const QString &objectName) const
 {
+    QWidget *found = nullptr;
     const QWidgetList widgets = QApplication::allWidgets();
     for (QWidget *widget : widgets) {
-        if (widget->objectName() == objectName && widget->isVisible()) {
-            return widget;
+        if (widget->objectName() == objectName && widget->isVisible() && (!found || widget->window() == QApplication::activeWindow())) {
+            found = widget;
         }
     }
-    return nullptr;
+    return found;
 }
 
 bool AppDriver::shows(const QString &objectName) const
@@ -225,27 +232,37 @@ void AppDriver::clickRef(const QString &text) const
     pressRef(text, Qt::LeftButton);
 }
 
-void AppDriver::openRefMenu(const QString &text) const
+void AppDriver::doubleClickRef(const QString &text) const
 {
-    pressRef(text, Qt::RightButton);
+    const QPoint position = pressRef(text, Qt::LeftButton);
+    QTest::mouseDClick(find<QTreeView>(QStringLiteral("refsTree"))->viewport(), Qt::LeftButton, {}, position);
 }
 
-void AppDriver::pressRef(const QString &text, Qt::MouseButton button) const
+void AppDriver::openRefMenu(const QString &text) const
+{
+    const QPoint position = pressRef(text, Qt::RightButton);
+    QWidget *viewport = find<QTreeView>(QStringLiteral("refsTree"))->viewport();
+    QContextMenuEvent event(QContextMenuEvent::Mouse, position, viewport->mapToGlobal(position));
+    QApplication::sendEvent(viewport, &event);
+}
+
+QPoint AppDriver::pressRef(const QString &text, Qt::MouseButton button) const
 {
     auto *tree = find<QTreeView>(QStringLiteral("refsTree"));
-    QVERIFY(tree);
+    if (!tree) {
+        qFatal("The left panel isn't shown");
+    }
     QModelIndex row = tree->model()->index(0, 0);
     while (row.isValid() && row.data().toString() != text) {
         row = tree->indexBelow(row);
     }
-    QVERIFY2(row.isValid(), qPrintable(QStringLiteral("The left panel doesn't show ") + text));
+    if (!row.isValid()) {
+        qFatal("The left panel doesn't show %s", qPrintable(text));
+    }
     tree->scrollTo(row);
     const QPoint position = tree->visualRect(row).center();
     QTest::mouseClick(tree->viewport(), button, {}, position);
-    if (button == Qt::RightButton) {
-        QContextMenuEvent event(QContextMenuEvent::Mouse, position, tree->viewport()->mapToGlobal(position));
-        QApplication::sendEvent(tree->viewport(), &event);
-    }
+    return position;
 }
 
 QStringList AppDriver::entries(const QString &menu, bool enabled) const

@@ -31,6 +31,8 @@ enum class MenuId {
     CopyCommit,
     /// The context menu of the left panel's branches, remote branches, tags and stashes.
     Ref,
+    /// The context menu of the text and diff viewers.
+    Viewer,
 };
 
 /// Everything there is to know about one user action.
@@ -71,11 +73,15 @@ public:
     /// The action of a registered command. The id must exist.
     QAction *action(const QString &id) const;
 
+    /// Makes the shortcuts of a command that has a panel work in another panel too.
+    void addPanel(const QString &id, QWidget *panel);
+
     /// Places a registered command in another menu as well.
     void addToMenu(const QString &id, MenuId menu, int section);
 
     /// Enables or disables all commands with changesRepository. ActionRunner calls this.
     void setChangesAllowed(bool allowed);
+    bool areChangesAllowed() const;
 
     /// The menu that commands with this id are placed in.
     QMenu *menu(MenuId id);
@@ -83,10 +89,14 @@ public:
     /// Re-evaluates every isAvailable. Call it when something they depend on has changed.
     void updateAvailability();
 
+Q_SIGNALS:
+    void changesAllowedChanged(bool allowed);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void attachToPanel(QAction *action, QWidget *panel);
     QAction *panelAction(QWidget *focused, const QKeyEvent &event) const;
     QMenu *createMenu(MenuId id);
     void placeInMenu(QAction *action, QMenu *target, int newSection);

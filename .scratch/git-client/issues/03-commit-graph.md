@@ -24,3 +24,14 @@ The revision grid draws a coloured graph of branches and merges, and stays respo
 - Commits waiting for the same parent share the leftmost of their lanes, which keeps the graph narrow.
 - The graph column fits the visible rows, up to a third of the grid's width. Lanes beyond that are cut off.
 - For ticket 11: `GraphLayout::finish()` marks parents that never appeared as omitted. They get a dotted stub and "is not shown" instead of a line. No main-window test can reach this until filters exist; it was checked with a throwaway program on random histories, so ticket 11 should add the tests. Until `finish()`, each missing parent holds a lane, so a filtered history that is large should be laid out only once it has loaded.
+- Ticket 05's slower figures (all rows after 1.16 s, longest frame 100 ms) came from the kind of build, not from the code. The figures above match an optimised build (`RelWithDebInfo`); ticket 05's match the default Debug build. Built alike and run in turn, ticket 03's code (d568e3e) and ticket 05's (2b92f81) perform the same, so there was nothing to fix. Load average 5 to 8, 6 or more runs each:
+
+  | Build | Commit | First rows | All rows | Longest frame |
+  | --- | --- | --- | --- | --- |
+  | Debug | d568e3e | 435–484 ms | 1010–1190 ms | 84–94 ms |
+  | Debug | 2b92f81 | 462–655 ms | 1044–1522 ms | 87–105 ms |
+  | RelWithDebInfo | d568e3e | 447–462 ms | 730–760 ms | 32–41 ms |
+  | RelWithDebInfo | 2b92f81 | 458–511 ms | 735–829 ms | 31–40 ms |
+
+  The benchmark now prints which kind of build it is.
+- Ticket 10's features don't make loading slower. Medians of 24 optimised runs each, in random order, load average about 11: 498 ms, 808 ms and 38.5 ms before; 485 ms, 797 ms and 36 ms after.

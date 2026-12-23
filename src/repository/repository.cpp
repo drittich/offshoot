@@ -39,6 +39,21 @@ void Repository::change(const GitArguments &arguments, Callback<void> done) cons
     });
 }
 
+void Repository::changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const
+{
+    if (commands.isEmpty()) {
+        done({});
+        return;
+    }
+    change(commands.first(), [repository = *this, rest = commands.sliced(1), done](const std::expected<void, GitError> &result) {
+        if (result) {
+            repository.changeInSteps(rest, done);
+        } else {
+            done(result);
+        }
+    });
+}
+
 namespace
 {
 /// Git ends a single value with one newline. A path can contain others, so only that one goes.

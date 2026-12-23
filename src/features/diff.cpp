@@ -4,6 +4,7 @@
 #include "views/diffpanel.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
+#include "windows/viewercommands.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -75,6 +76,7 @@ void addDiff(MainWindow *window)
     panel->setObjectName(QStringLiteral("diffPanel"));
     panel->splitter()->setObjectName(QStringLiteral("diffSplitter"));
     rememberSplitter(panel->splitter());
+    window->viewerCommands()->addViewer(panel->viewer());
     window->detailTabs()->addTab(panel, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));
 
     QObject::connect(window->revisionGrid(), &RevisionGrid::selectedCommitChanged, panel, [window, panel] {

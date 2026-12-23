@@ -73,6 +73,7 @@ check_install()
     dnf_quiet install "$rpm"
 
     desktop=$(rpm -ql "$name" | grep '/applications/.*\.desktop$') || fail "no launcher entry"
+    grep -Eqi '^Keywords=(.*;)?git;' "$desktop" || fail "searching the application menu for 'git' wouldn't find it"
     icon=$(sed -n 's/^Icon=//p' "$desktop")
     rpm -ql "$name" | grep -q "/icons/hicolor/scalable/apps/$icon.svg$" || fail "no icon for the launcher entry"
 

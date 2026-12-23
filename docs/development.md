@@ -24,7 +24,7 @@
 - `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
 - To place a command in a second menu, call `commands->addToMenu(id, menu, section)`.
-- `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`.
+- `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`, as `features/checkout.cpp` does.
 
 ### Shortcuts
 
@@ -71,13 +71,27 @@ window->actions()->run(i18n("The tag “%1” could not be created.", name), [=]
 
 `ActionRunner` does the rest: it runs one change at a time, refreshes the window afterwards whether it succeeded or not, and shows a failure with the command, everything git and its hooks printed, and any lock file in the way. Don't refresh or report failures yourself, and never delete a lock file.
 
-- A change always runs to its end. Closing the window waits for it, and closing or switching the repository leaves it running.
+- A change always runs to its end, unless it uses the network (see below). Closing the window waits for it, and closing or switching the repository leaves it running.
 - Git can't open an editor, so pass every message as an argument. Check user settings that would ask for one, such as `tag.gpgSign`.
 - Give Git a ref's `fullName` where it accepts one. `git branch` doesn't: it needs the bytes after `refs/heads/`.
 - `refNameProblem` explains why a new branch or tag can't have a name. `RefNameDialog` is a dialog built on it.
 - Open dialogs with `openActionDialog(window, dialog)`, which closes them if another repository is opened. Set the initial focus yourself.
 
 If a change can succeed in several ways, use `runWithResult` and report the result with `window->showSuccess(message)`, as `features/merge.cpp` does. Treat conflicts as a result, not a failure: the notice below explains them.
+
+### Use the network
+
+`features/remotes.cpp` and `Repository::fetch` are the examples.
+
+1. The `Repository` method also takes a `std::shared_ptr<Transfer>`. Run git with `m_git.runTransfer(transfer, arguments, finished)`, and pass `--progress`, because Git doesn't see a terminal.
+2. Start it with `window->actions()->runNetwork(title, failure, change)`. It works like `run`, and also shows the live output with a Cancel button.
+
+- Cancelling sends SIGTERM to git and everything it started, including ssh and an open password prompt. Git then removes its own lock files. If git hasn't ended after five seconds, all of them are killed, which can leave a lock file.
+- **Use `runTransfer` only for commands that can stop at any point.** `git pull` isn't one, because it also changes the working tree. Run `git fetch` with `runTransfer`, then merge or rebase with `runChange`.
+- With several commands in a row, `runTransfer` won't start another after Cancel, but `runChange` will. Check `transfer->isCancelled()` before that.
+- A cancelled change isn't reported as a failure, and `ActionRunner::finished` says that it was cancelled. A push may have reached the remote before it was cancelled.
+- Every git command asks for passwords through `SSH_ASKPASS`, `ksshaskpass` or another `ssh-askpass`, in that order. A cancelled prompt makes git fail.
+- `GitError` and the live output never contain credentials. `GitResult::output` can, so don't show it. Show a remote's address with `shownAddress`.
 
 ### Add a confirmation
 
@@ -95,13 +109,47 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
 
+### Check something out
+
+Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never the `Repository` methods behind it. It asks the user whether to keep, stash or discard uncommitted changes, and warns before leaving commits that are on no branch or tag.
+
+- It never overwrites untracked or ignored files. The checkout fails instead, and nothing changes.
+- It refuses while a merge, rebase, cherry-pick or revert is unfinished, because stashing would cancel a merge.
+- A failed `git switch` may still have switched, if the `post-checkout` hook is what failed.
+
 ## Window layout
 
 `MainWindow` has `RefsTree` on the left (object name `leftPanel`), the revision grid at the top right and the `detailTabs()` below it. Sizes and the left panel's visibility are saved in the `Layout` settings group.
 
 - To add a tab, call `window->detailTabs()->addTab(...)` from your feature function. Its focus command calls `window->showDetailTab(widget)`; `layoutcommands.cpp` has the others.
 - To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, or `selectedRevision()` if uncommitted work matters too, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
-- After loading, the grid selects the commit selected before, or else HEAD.
+- After loading, the grid selects the commits selected before, in the same order, or else HEAD. A refresh keeps the old rows until the new ones reach the place the user is at, so rows don't jump. Scrolled to the top, the grid stays there and shows new commits.
+
+## Add a window
+
+`CommitWindow`, opened by `features/commit.cpp`, is the example. Derive from `SecondaryWindow` and pass it the main window. That gives it:
+
+- **`commands()`**, a `CommandRegistry` of its own. Shortcuts for the whole window work only while that window is active, and panel shortcuts work as in the main window. Commands with `changesRepository` are disabled in every window while a change runs. Prefix ids with the window, as in `commitWindow.stage`. There is no menu bar unless a command names a menu; `action(id)` gives a button or your own `QMenu` its entry.
+- **`viewerCommands()`**, for the window's file viewers.
+- **`repository()`**, which never changes. The window closes when another repository is opened or this one is closed.
+- **`showMessage` and `showError`**, the banner above the contents. Pass the contents to `setContents`.
+- **Ctrl+W**, which closes it.
+
+Then:
+
+- Show it with `present()`. If there should be only one, keep it in a `QPointer` and check `isHidden()` too, because a closed window is deleted a moment later.
+- Read on `MainWindow::refreshed`, and refresh with `mainWindow()->refresh()`, so that all windows agree.
+- Run changes with `mainWindow()->actions()->run(failure, change, this)`. The last argument puts the failure dialog over your window. To react to success, wrap `done` as `CommitWindow::commit` does, holding the window in a `QPointer`.
+- To delay closing, override `queryClose()`. The main window closes the others first, and stays open if one refuses. Never refuse once `mainWindow()->repository()` is another one.
+- The window isn't a child of the main window, because the desktop would then keep it in front. `MainWindow` still deletes it, and closing it doesn't end the program.
+- Disconnect from `qApp` signals in the destructor if their slots use the window's widgets.
+
+### The Commit window
+
+- `showStatus` fills both lists. `commitProblem()` says why nothing can be committed, and the Commit button is enabled when it is empty: add further conditions there.
+- `message()` is the message as it will be committed, without the comment lines that came from the template.
+- `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
+- `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
 
 ## Add a panel
 
@@ -115,7 +163,15 @@ The repository may change while the user is thinking. Where that could lose some
 - `Repository::loadRefs` reads them all into `Refs`. Give Git a ref's `fullName`, not its `name`, which can be ambiguous.
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
+- `Repository::loadRemotes` reads the remotes' addresses, and `Remotes::defaultFor(branch)` gives the one to use for a branch.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
+
+## Move around the grid
+
+- To go to a commit, call `RevisionGrid::selectCommit(id)`. If the grid can't show it, the user is told: by the filter's notice, or by `commitNotFound`, which `gridnavigation.cpp` turns into a message.
+- `Repository::findCommit` turns a SHA or ref name that the user typed into a commit.
+- Every row that is selected is added to the Back and Forward history, whatever selected it. This includes uncommitted work.
+- `QuickSearch` takes the letters typed in the grid. A single-letter shortcut with `.panel = grid` would win over it, so don't add one.
 
 ## Uncommitted work
 
@@ -154,15 +210,24 @@ For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Reco
 
 These views are shared, and know nothing of the grid or of a commit's parents:
 
-- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again.
-- `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`.
-- `FileViewer` shows a `FileDiff` as text in its `TextView`, or describes a change that has no useful text.
+- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again. `showFile` shows one file's diff without the list, for a window with lists of its own.
+- `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`. With `setMultipleSelection(true)`, use `selectedFiles()` and `selectionChanged`; `selectedFile()` is then the one selected last. Connect to `contextMenuRequested` to offer a menu.
+- `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 
 - A `Comparison` has a `Revision` on each side: a commit id, `Kind::Index` or `Kind::WorkingDirectory`. See its comments for the pairs that work. Comparing a commit with the working directory leaves out untracked files.
 - A conflicted file is compared with the current branch's version.
 
 `features/diff.cpp` decides what to compare for the selected commit.
+
+### Viewers
+
+- Pass every `FileViewer` to `window->viewerCommands()->addViewer(viewer)`, which gives it the keys and context menu for reading. A window of its own needs its own `ViewerCommands`.
+- To add a viewer command, add it in `ViewerCommands::addCommands` and list its id in `commandIds()`. It runs for the viewer that has, or last had, the focus. F3 is `viewer.findNext`: `FindBar::hasSearch()` says whether there is a search to continue.
+- `diffOptions()` holds the user's choice of context and whitespace. Read diffs with it. On `diffOptionsChanged`, read the diff again and call `showDiff` without clearing first, so that the reader keeps their place. `DiffPanel` does all this.
+- A diff read with `ignoreWhitespace` leaves changes out, so never build a patch from it. One with no context lines needs `git apply --unidiff-zero`.
+- For contents, `Repository::loadBlob` reads a blob, and `readWorkingFile` a file on disk.
+- `TextColors` sets the syntax and changed-word formats in short steps after the text appears, so wait for them in tests.
 
 `FileDiff::patch` holds the exact bytes from Git. `FileDiff::lines` covers all of them, and entry *n* is text block *n* of the `TextView`. Build patches from `patch`, never from the displayed text, which has carriage returns hidden and undisplayable characters replaced.
 
@@ -211,12 +276,14 @@ Tests go through the main window, and check only what a user sees or what `git` 
 - **Failure:** cause a real one, for example with `TestRepository::setHook`, and read the labels `failureMessage` and `failureOutput`.
 - **While it runs:** `hold()` makes git wait before it changes a ref, until `release()`. Wait for `isHolding()` before checking anything.
 
+- **Network:** use local bare repositories. `tests/test_fetch.cpp` has stubs that stand in for ssh, an HTTPS login and the password prompt, and that hang. Without a stub of its own, a test's password prompts always fail.
+
 The shared behaviour of `ActionRunner` is tested there already, so other actions don't need to repeat it.
 
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)`, `doubleClickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window, and prefers the active one. If the active window may not have the widget yet, check its `window()`. After closing a dialog over a second window, activate that window again before pressing keys. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`, `setHook(name, script)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `conflicting`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.
@@ -227,6 +294,9 @@ Harness, in `tests/harness/`:
 cmake --build build --target benchmark
 ```
 
-This opens a generated repository of 100,000 commits, and fails if the first rows take a second or more. It isn't part of the normal test run, and its result depends on what else the machine is doing.
+This opens a generated repository of 100,000 commits, and fails if the first rows take a second or more. It also times filters. It isn't part of the normal test run.
+
+- Compare only results of the same kind of build; the benchmark prints which kind it is. The default is an unoptimised Debug build. For figures close to the installed application, configure a second folder with `-DCMAKE_BUILD_TYPE=RelWithDebInfo`.
+- Results depend on what else the machine is doing. To compare two versions, run them alternately several times.
 
 `RevisionModel` inserts rows in batches, because a view lays out all its rows again after each insertion. After `append` a commit may not have a row yet, so react to `rowsInserted` instead.

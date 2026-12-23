@@ -52,6 +52,10 @@ public:
     /// Call when the history has been read, or has failed, so no more commits will come.
     void finish();
     void setRefs(const QList<Ref> &refs);
+    /// Highlights the commits with this author. An empty name highlights none.
+    void setHighlightedAuthor(const QString &author);
+    /// Whether dates are shown as how long ago they were.
+    void setRelativeDates(bool relative);
 
     /// The row of a commit, searching from row @p from, or -1.
     int rowOf(const QString &commit, int from = 0) const;
@@ -61,6 +65,8 @@ public:
     const Commit &commitAt(int row) const;
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
+    /// The closest row above that is a child of the one in @p row, or -1.
+    int nearestChild(int row) const;
 
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
@@ -69,6 +75,7 @@ public:
 
 private:
     void insertWaiting();
+    void changed(Column first, Column last);
     QString describeGraph(int row) const;
     /// What the graph's description calls the commit in a row.
     QString nameInGraph(int row) const;
@@ -82,4 +89,6 @@ private:
     QList<Commit> m_waiting;
     QTimer m_insertTimer;
     QHash<QString, QList<Ref>> m_refs;
+    QString m_highlightedAuthor;
+    bool m_relativeDates = true;
 };

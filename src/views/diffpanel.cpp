@@ -1,6 +1,7 @@
 #include "views/diffpanel.h"
 
 #include "views/fileviewer.h"
+#include "views/imageview.h"
 
 #include <QSplitter>
 #include <QVBoxLayout>
@@ -12,6 +13,9 @@ namespace
 {
 /// Patches over this many bytes are shown only on request.
 constexpr qsizetype automaticSizeLimit = 1024 * 1024;
+
+/// Image files over this many bytes are only described.
+constexpr qsizetype imageSizeLimit = 50 * 1024 * 1024;
 }
 
 DiffPanel::DiffPanel(QWidget *parent)
@@ -29,12 +33,12 @@ DiffPanel::DiffPanel(QWidget *parent)
     layout->addWidget(m_splitter);
     setFocusProxy(m_files);
 
-    connect(m_files, &FileList::selectedFileChanged, this, [this] {
-        loadSelectedFile(automaticSizeLimit);
-    });
+    connect(m_files, &FileList::selectedFileChanged, this, &DiffPanel::showSelectedFile);
     connect(m_viewer, &FileViewer::loadLargeRequested, this, [this] {
-        loadSelectedFile(0);
+        m_sizeLimit = 0;
+        readDiff();
     });
+    connect(m_viewer, &FileViewer::diffOptionsChanged, this, &DiffPanel::readDiff);
 }
 
 void DiffPanel::showComparisons(const std::shared_ptr<Repository> &repository, const QList<Group> &groups)
@@ -53,6 +57,14 @@ void DiffPanel::showComparisons(const std::shared_ptr<Repository> &repository, c
     if (isVisible()) {
         load();
     }
+}
+
+void DiffPanel::showFile(const std::shared_ptr<Repository> &repository, const Comparison &comparison, const ChangedFile &file)
+{
+    m_files->hide();
+    m_repository = repository;
+    m_groups = {{.title = {}, .comparison = comparison}};
+    m_files->setGroups({{.title = {}, .files = {file}}});
 }
 
 void DiffPanel::clear()
@@ -82,7 +94,7 @@ QSplitter *DiffPanel::splitter() const
 void DiffPanel::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
-    if (m_needsLoading) {
+    if (m_needsLoading && !m_files->isHidden()) {
         load();
     }
 }
@@ -112,21 +124,82 @@ void DiffPanel::loadNextGroup()
     });
 }
 
-void DiffPanel::loadSelectedFile(qsizetype sizeLimit)
+void DiffPanel::showSelectedFile()
 {
     m_loadingDiff.cancel();
-    m_viewer->clear();
+    const std::optional<FileList::Entry> selected = m_files->selectedFile();
+    std::optional<std::pair<QByteArray, Comparison>> shown;
+    if (selected) {
+        shown.emplace(selected->file.path, m_groups[selected->group].comparison);
+    }
+    // When uncommitted work is read again, the reader keeps their place in the file.
+    if (!shown || shown != m_shown) {
+        m_shown = shown;
+        m_sizeLimit = automaticSizeLimit;
+        m_viewer->clear();
+    }
+    readDiff();
+}
+
+void DiffPanel::readDiff()
+{
     const std::optional<FileList::Entry> selected = m_files->selectedFile();
     if (!selected) {
         return;
     }
     const Comparison &comparison = m_groups[selected->group].comparison;
-    m_loadingDiff = m_repository->loadFileDiff(comparison, selected->file, sizeLimit, [this, file = selected->file](const std::expected<FileDiff, GitError> &result) {
-        if (result) {
-            m_viewer->showDiff(file, *result);
+    const auto show = [this, comparison, file = selected->file](const std::expected<FileDiff, GitError> &result) {
+        if (!result) {
+            readFailed(result.error());
+        } else if (result->isBinary && ImageView::canShow(file.path)) {
+            readImages(comparison, file, *result);
         } else {
-            m_needsLoading = true;
-            Q_EMIT loadFailed(result.error());
+            m_viewer->showDiff(file, *result);
+        }
+    };
+    m_loadingDiff = m_repository->loadFileDiff(comparison, selected->file, m_viewer->diffOptions(), m_sizeLimit, show);
+}
+
+void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file, const FileDiff &diff)
+{
+    using Contents = std::optional<QByteArray>;
+    const auto describe = [this, file, diff] {
+        m_viewer->showDiff(file, diff);
+    };
+    // Calls back with nothing if the file doesn't exist on that side.
+    const auto readBlob = [this, describe](int mode, const QByteArray &id, const std::function<void(const Contents &)> &done) {
+        if (mode == 0) {
+            done({});
+            return;
+        }
+        m_loadingDiff = m_repository->loadBlob(id, imageSizeLimit, [this, describe, done](const std::expected<Contents, GitError> &result) {
+            if (!result) {
+                readFailed(result.error());
+            } else if (!*result) {
+                describe();
+            } else {
+                done(*result);
+            }
+        });
+    };
+    readBlob(file.oldMode, file.oldId, [=, this](const Contents &before) {
+        const auto show = [=, this](const Contents &after) {
+            m_viewer->showImageDiff(file, diff, before, after);
+        };
+        const bool exists = file.newMode != 0 || file.status == ChangedFile::Status::Untracked;
+        if (comparison.to.kind != Revision::Kind::WorkingDirectory || !exists) {
+            readBlob(file.newMode, file.newId, show);
+        } else if (const Contents after = m_repository->readWorkingFile(file.path, imageSizeLimit)) {
+            show(after);
+        } else {
+            describe();
         }
     });
+}
+
+void DiffPanel::readFailed(const GitError &error)
+{
+    m_viewer->clear();
+    m_needsLoading = true;
+    Q_EMIT loadFailed(error);
 }

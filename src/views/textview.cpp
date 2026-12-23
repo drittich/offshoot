@@ -1,14 +1,19 @@
 #include "views/textview.h"
 
+#include "views/textcolors.h"
+
 #include <KLocalizedString>
 
+#include <QEvent>
 #include <QFontDatabase>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QScrollBar>
 #include <QTextBlock>
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 /// The strip on the left with the line numbers.
 class TextView::Gutter : public QWidget
@@ -34,6 +39,9 @@ namespace
 {
 /// The space beside each column of numbers.
 constexpr int gutterPadding = 6;
+
+constexpr QColor addedColor(0x00, 0xb0, 0x30);
+constexpr QColor removedColor(0xf0, 0x20, 0x20);
 
 QColor mix(const QColor &base, const QColor &color, float amount)
 {
@@ -66,14 +74,15 @@ bool isContent(DiffLine::Kind kind)
 }
 
 /// Whether some lines end in CR LF and others in LF alone. Only then is the difference worth showing.
-bool hasMixedLineEndings(const FileDiff &diff)
+bool hasMixedLineEndings(const QByteArray &bytes, const QList<DiffLine> &lines)
 {
     bool withReturn = false;
     bool withoutReturn = false;
-    for (qsizetype i = 0; i < diff.lines.size(); ++i) {
-        const bool hasNewline = i + 1 == diff.lines.size() || diff.lines[i + 1].kind != DiffLine::Kind::NoNewline;
-        if (isContent(diff.lines[i].kind) && hasNewline) {
-            (diff.lineBytes(diff.lines[i]).endsWith('\r') ? withReturn : withoutReturn) = true;
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        const DiffLine &line = lines[i];
+        const bool hasNewline = line.start + line.size < bytes.size() && (i + 1 == lines.size() || lines[i + 1].kind != DiffLine::Kind::NoNewline);
+        if (isContent(line.kind) && hasNewline) {
+            (QByteArrayView(bytes).sliced(line.start, line.size).endsWith('\r') ? withReturn : withoutReturn) = true;
         }
     }
     return withReturn && withoutReturn;
@@ -89,6 +98,7 @@ int digits(const QList<DiffLine> &lines, int DiffLine::*number)
 TextView::TextView(QWidget *parent)
     : QPlainTextEdit(parent)
     , m_gutter(new Gutter(this))
+    , m_colors(new TextColors(document()))
 {
     setAccessibleName(i18n("Changes in the file"));
     setReadOnly(true);
@@ -108,23 +118,154 @@ TextView::TextView(QWidget *parent)
         }
     });
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &TextView::describeCurrentLine);
+    updateColors();
 }
 
-void TextView::setDiff(const FileDiff &diff)
+void TextView::setDiff(const FileDiff &diff, const QString &fileName, bool keepPlace)
 {
-    const bool hideReturns = !hasMixedLineEndings(diff);
+    const QList<DiffLine> previous = m_lines;
+    const int cursor = textCursor().blockNumber();
+    const int top = firstVisibleBlock().blockNumber();
+    const bool isCursorVisible = viewport()->rect().intersects(cursorRect());
+
+    m_diff = diff;
+    setLines(diff.patch, diff.lines, fileName);
+
+    if (keepPlace && !previous.isEmpty() && !m_lines.isEmpty()) {
+        const int line = findSameLine(previous, cursor, m_lines);
+        setTextCursor(QTextCursor(document()->findBlockByNumber(line)));
+        verticalScrollBar()->setValue(isCursorVisible ? line - (cursor - top) : findSameLine(previous, top, m_lines));
+    }
+}
+
+void TextView::setContents(const QByteArray &contents, const QString &fileName)
+{
+    QList<DiffLine> lines;
+    for (qsizetype start = 0; start < contents.size();) {
+        const qsizetype newline = contents.indexOf('\n', start);
+        const qsizetype end = newline < 0 ? contents.size() : newline;
+        lines.append({.kind = DiffLine::Kind::Context, .start = start, .size = end - start, .oldNumber = 0, .newNumber = int(lines.size()) + 1});
+        start = end + 1;
+    }
+    m_diff = {};
+    setLines(contents, lines, fileName);
+}
+
+void TextView::clearText()
+{
+    m_diff = {};
+    setLines({}, {}, {});
+}
+
+void TextView::setLines(const QByteArray &bytes, const QList<DiffLine> &lines, const QString &fileName)
+{
+    const bool hideReturns = !hasMixedLineEndings(bytes, lines);
     QString text;
-    text.reserve(diff.patch.size());
-    for (const DiffLine &line : diff.lines) {
+    text.reserve(bytes.size());
+    for (const DiffLine &line : lines) {
         if (line.start > 0) {
             text += QLatin1Char('\n');
         }
-        text += displayText(diff.lineBytes(line), hideReturns);
+        text += displayText(QByteArrayView(bytes).sliced(line.start, line.size), hideReturns);
     }
-    m_diff = diff;
+    // The old lines no longer describe the text while it is being replaced.
+    m_lines.clear();
+    m_colors->setText({}, 0, fileName);
     setPlainText(text);
+    m_lines = lines;
+    m_colors->setText(lines, m_diff.lines.isEmpty() ? 0 : 1, fileName);
     updateGutterWidth();
     describeCurrentLine();
+}
+
+void TextView::setSyntaxShown(bool shown)
+{
+    m_colors->setSyntaxShown(shown);
+}
+
+void TextView::setChangedWordsShown(bool shown)
+{
+    m_colors->setChangedWordsShown(shown);
+}
+
+int TextView::findSameLine(const QList<DiffLine> &from, int line, const QList<DiffLine> &to)
+{
+    const auto firstHunk = std::ranges::find(from, DiffLine::Kind::Hunk, &DiffLine::kind);
+    if (line < firstHunk - from.begin()) {
+        return std::min(line, int(to.size()) - 1); // The header is always the same.
+    }
+    // A hunk's heading has no numbers, so take the line below it.
+    const auto start = std::find_if(from.begin() + line, from.end(), [](const DiffLine &candidate) { return isContent(candidate.kind); });
+    if (start == from.end()) {
+        return int(to.size()) - 1;
+    }
+    const auto number = start->kind == DiffLine::Kind::Removed ? &DiffLine::oldNumber : &DiffLine::newNumber;
+    const auto same = std::ranges::find_if(to, [&](const DiffLine &candidate) { return std::invoke(number, candidate) >= std::invoke(number, *start); });
+    return same == to.end() ? int(to.size()) - 1 : int(same - to.begin());
+}
+
+bool TextView::startsChange(int line) const
+{
+    const auto isChange = [this](int candidate) {
+        const DiffLine::Kind kind = m_lines.value(candidate).kind;
+        return kind == DiffLine::Kind::Added || kind == DiffLine::Kind::Removed || kind == DiffLine::Kind::NoNewline;
+    };
+    return isChange(line) && !isChange(line - 1) && m_lines[line].kind != DiffLine::Kind::NoNewline;
+}
+
+void TextView::goToNextChange()
+{
+    for (int line = textCursor().blockNumber() + 1; line < m_lines.size(); ++line) {
+        if (startsChange(line)) {
+            goToChange(line);
+            return;
+        }
+    }
+}
+
+void TextView::goToPreviousChange()
+{
+    for (int line = std::min(textCursor().blockNumber(), int(m_lines.size())) - 1; line >= 0; --line) {
+        if (startsChange(line)) {
+            goToChange(line);
+            return;
+        }
+    }
+}
+
+void TextView::goToChange(int line)
+{
+    setTextCursor(QTextCursor(document()->findBlockByNumber(line)));
+    // At the edge of the view, only the change's first line would show.
+    if (cursorRect().bottom() > viewport()->height() * 2 / 3 || cursorRect().top() < viewport()->height() / 10) {
+        centerCursor();
+    }
+}
+
+bool TextView::goToLine(int number)
+{
+    const auto side = std::ranges::any_of(m_lines, [](const DiffLine &line) { return line.newNumber > 0; }) ? &DiffLine::newNumber : &DiffLine::oldNumber;
+    const auto line = std::ranges::find(m_lines, number, side);
+    if (number < 1 || line == m_lines.end()) {
+        return false;
+    }
+    setTextCursor(QTextCursor(document()->findBlockByNumber(int(line - m_lines.begin()))));
+    centerCursor();
+    return true;
+}
+
+int TextView::lastLine() const
+{
+    int last = 0;
+    for (const DiffLine &line : m_lines) {
+        last = std::max(last, line.newNumber);
+    }
+    if (last == 0) {
+        for (const DiffLine &line : m_lines) {
+            last = std::max(last, line.oldNumber);
+        }
+    }
+    return last;
 }
 
 const FileDiff &TextView::diff() const
@@ -134,10 +275,11 @@ const FileDiff &TextView::diff() const
 
 void TextView::updateGutterWidth()
 {
-    m_oldDigits = digits(m_diff.lines, &DiffLine::oldNumber);
-    m_newDigits = digits(m_diff.lines, &DiffLine::newNumber);
+    // A whole file has only one side.
+    m_oldDigits = m_diff.lines.isEmpty() ? 0 : digits(m_lines, &DiffLine::oldNumber);
+    m_newDigits = digits(m_lines, &DiffLine::newNumber);
     const int digitWidth = fontMetrics().horizontalAdvance(QLatin1Char('0'));
-    setViewportMargins((m_oldDigits + m_newDigits) * digitWidth + 4 * gutterPadding, 0, 0, 0);
+    setViewportMargins((m_oldDigits + m_newDigits) * digitWidth + (m_oldDigits > 0 ? 4 : 2) * gutterPadding, 0, 0, 0);
     placeGutter();
 }
 
@@ -153,14 +295,30 @@ void TextView::resizeEvent(QResizeEvent *event)
     placeGutter();
 }
 
+void TextView::changeEvent(QEvent *event)
+{
+    QPlainTextEdit::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange) {
+        updateColors();
+    } else if (event->type() == QEvent::FontChange) {
+        updateGutterWidth();
+    }
+}
+
+void TextView::updateColors()
+{
+    const QColor base = palette().color(QPalette::Base);
+    m_colors->setColors(palette(), mix(base, addedColor, 0.5F), mix(base, removedColor, 0.5F));
+}
+
 QColor TextView::lineColor(DiffLine::Kind kind) const
 {
     const QColor base = palette().color(QPalette::Base);
     switch (kind) {
     case DiffLine::Kind::Added:
-        return mix(base, QColor(0x00, 0xb0, 0x30), 0.22F);
+        return mix(base, addedColor, 0.22F);
     case DiffLine::Kind::Removed:
-        return mix(base, QColor(0xf0, 0x20, 0x20), 0.22F);
+        return mix(base, removedColor, 0.22F);
     case DiffLine::Kind::Hunk:
         return mix(base, palette().color(QPalette::Text), 0.12F);
     case DiffLine::Kind::Header:
@@ -173,12 +331,12 @@ QColor TextView::lineColor(DiffLine::Kind kind) const
 
 void TextView::paintLineColors(QPainter *painter, const QRect &area) const
 {
-    for (QTextBlock block = firstVisibleBlock(); block.isValid() && block.blockNumber() < m_diff.lines.size(); block = block.next()) {
+    for (QTextBlock block = firstVisibleBlock(); block.isValid() && block.blockNumber() < m_lines.size(); block = block.next()) {
         const QRectF line = blockBoundingGeometry(block).translated(contentOffset());
         if (line.top() > area.bottom()) {
             break;
         }
-        if (const QColor color = lineColor(m_diff.lines[block.blockNumber()].kind); color.isValid()) {
+        if (const QColor color = lineColor(m_lines[block.blockNumber()].kind); color.isValid()) {
             painter->fillRect(QRectF(area.left(), line.top(), area.width(), line.height()), color);
         }
     }
@@ -203,13 +361,13 @@ void TextView::paintGutter(QPaintEvent *event)
     painter.setPen(palette().color(QPalette::PlaceholderText));
     const int digitWidth = fontMetrics().horizontalAdvance(QLatin1Char('0'));
     const int oldRight = gutterPadding + m_oldDigits * digitWidth;
-    const int newRight = oldRight + 2 * gutterPadding + m_newDigits * digitWidth;
-    for (QTextBlock block = firstVisibleBlock(); block.isValid() && block.blockNumber() < m_diff.lines.size(); block = block.next()) {
+    const int newRight = (m_oldDigits > 0 ? oldRight + 2 * gutterPadding : gutterPadding) + m_newDigits * digitWidth;
+    for (QTextBlock block = firstVisibleBlock(); block.isValid() && block.blockNumber() < m_lines.size(); block = block.next()) {
         const QRectF position = blockBoundingGeometry(block).translated(contentOffset());
         if (position.top() > event->rect().bottom()) {
             break;
         }
-        const DiffLine &line = m_diff.lines[block.blockNumber()];
+        const DiffLine &line = m_lines[block.blockNumber()];
         const auto drawNumber = [&](int number, int right) {
             if (number > 0) {
                 painter.drawText(QRectF(0, position.top(), right, position.height()), Qt::AlignRight | Qt::AlignVCenter, QString::number(number));
@@ -222,12 +380,14 @@ void TextView::paintGutter(QPaintEvent *event)
 
 void TextView::describeCurrentLine()
 {
-    const DiffLine line = m_diff.lines.value(textCursor().blockNumber());
+    const DiffLine line = m_lines.value(textCursor().blockNumber());
     QString description;
     if (line.kind == DiffLine::Kind::Added) {
         description = i18n("added, new line %1", QString::number(line.newNumber));
     } else if (line.kind == DiffLine::Kind::Removed) {
         description = i18n("removed, old line %1", QString::number(line.oldNumber));
+    } else if (line.kind == DiffLine::Kind::Context && line.oldNumber == 0) {
+        description = i18n("line %1", QString::number(line.newNumber));
     } else if (line.kind == DiffLine::Kind::Context) {
         description = i18n("old line %1, new line %2", QString::number(line.oldNumber), QString::number(line.newNumber));
     }
