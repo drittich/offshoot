@@ -47,3 +47,17 @@ Request Repository::loadTree(const QString &commit, Callback<QList<TreeFile>> do
         });
     return Request(request);
 }
+
+Request Repository::loadTreeFile(const FileRevision &file, Callback<std::optional<TreeFile>> done) const
+{
+    const auto request = GitRunner::newRequest();
+    m_git.run(request, {"--literal-pathspecs", "ls-tree", "-z", "--full-tree", file.commit.toLatin1(), "--", file.path}, [done](const GitResult &result) {
+        if (result.ok()) {
+            const bool isMissing = result.output.isEmpty() || result.output.startsWith("040000"); // A folder has that name now.
+            done(isMissing ? std::nullopt : std::optional(parseEntry(QByteArrayView(result.output).chopped(1))));
+        } else {
+            done(std::unexpected(result.error));
+        }
+    });
+    return Request(request);
+}

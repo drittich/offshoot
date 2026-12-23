@@ -1,5 +1,6 @@
 #include "views/filetree.h"
 
+#include "views/filecontents.h"
 #include "views/filematches.h"
 #include "views/filetreemodel.h"
 #include "views/fileviewer.h"
@@ -22,12 +23,6 @@
 #include <algorithm>
 #include <utility>
 
-namespace
-{
-/// Files over this many bytes are only described.
-constexpr qsizetype sizeLimit = 50 * 1024 * 1024;
-}
-
 FileTree::FileTree(QWidget *parent)
     : QWidget(parent)
     , m_search(new QLineEdit)
@@ -38,6 +33,7 @@ FileTree::FileTree(QWidget *parent)
     , m_model(new FileTreeModel(this))
     , m_matches(new FileMatches(this))
     , m_viewer(new FileViewer)
+    , m_contents(new FileContents(m_viewer))
     , m_splitter(new QSplitter(Qt::Horizontal))
 {
     m_search->setObjectName(QStringLiteral("fileSearch"));
@@ -95,9 +91,7 @@ FileTree::FileTree(QWidget *parent)
     connect(m_tree, &QTreeView::collapsed, this, [this](const QModelIndex &folder) {
         m_openFolders.remove(m_model->pathAt(folder));
     });
-    connect(m_viewer, &FileViewer::loadLargeRequested, this, [this] {
-        m_viewer->showFile(m_selected->path, m_contents, true);
-    });
+    connect(m_contents, &FileContents::loadFailed, this, &FileTree::readFailed);
 }
 
 void FileTree::showCommit(const std::shared_ptr<Repository> &repository, const QString &commit)
@@ -343,37 +337,15 @@ void FileTree::updateSelection()
         m_wanted = selected ? selected->path : m_model->pathAt(row);
     }
     if (std::exchange(m_selected, selected) != selected) {
-        showSelectedFile();
+        if (m_selected) {
+            m_contents->show(m_repository, *m_selected);
+        } else {
+            m_contents->clear();
+        }
         Q_EMIT selectedFileChanged();
     } else if (!m_selected) {
         m_viewer->clear(); // It may have said that a file is missing.
     }
-}
-
-void FileTree::showSelectedFile()
-{
-    m_loadingContents.cancel();
-    m_contents.clear();
-    m_viewer->clear();
-    if (!m_selected) {
-        return;
-    }
-    if (m_selected->kind == TreeFile::Kind::Submodule) {
-        m_viewer->showNotice(i18n("This is a submodule at commit %1.", QString::fromLatin1(m_selected->id)));
-        return;
-    }
-    m_loadingContents = m_repository->loadBlob(m_selected->id, sizeLimit, [this](const std::expected<std::optional<QByteArray>, GitError> &result) {
-        if (!result) {
-            readFailed(result.error());
-        } else if (!*result) {
-            m_viewer->showNotice(i18n("This file is too large to be shown."));
-        } else if (m_selected->kind == TreeFile::Kind::SymbolicLink) {
-            m_viewer->showNotice(i18n("This is a symbolic link to %1.", pathText(**result)));
-        } else {
-            m_contents = **result;
-            m_viewer->showFile(m_selected->path, m_contents);
-        }
-    });
 }
 
 void FileTree::readFailed(const GitError &error)

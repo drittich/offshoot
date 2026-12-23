@@ -323,10 +323,32 @@ void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Hea
     startLoading();
 }
 
+void RevisionGrid::showCommits(const QList<Commit> &commits, const QString &selected, const QString &message)
+{
+    m_history.cancel();
+    m_isLoading = false;
+    m_rowsAreOld = true;
+    m_head = {.branch = {}, .commit = selected, .shortCommit = {}};
+    if (commits.isEmpty()) {
+        m_rowsAreOld = false;
+        resetRows();
+        m_model->finish();
+        showMessage(QStringLiteral("noCommitsMessage"), message);
+        Q_EMIT selectedCommitChanged();
+        return;
+    }
+    showRows(commits);
+    m_model->finish();
+    m_wanted.clear();
+    if (!m_selected.isValid()) {
+        selectRow(0);
+    }
+}
+
 void RevisionGrid::resetRows()
 {
     m_model->clear();
-    if (m_repository->hasWorkTree()) {
+    if (m_repository && m_repository->hasWorkTree()) {
         m_model->addUncommittedRows(m_head.commit);
     }
     // The message is centred in what these rows leave free.

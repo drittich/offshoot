@@ -22,6 +22,8 @@ public:
     struct Group {
         QString title;
         Comparison comparison;
+        /// Shows only the file with this path. All files if empty.
+        QByteArray path = {};
     };
 
     explicit DiffPanel(QWidget *parent = nullptr);
@@ -35,6 +37,8 @@ public:
     void clear();
 
     FileList *fileList() const;
+    /// What the selected file is compared in, or nothing if no file is selected.
+    std::optional<Comparison> selectedComparison() const;
     FileViewer *viewer() const;
     /// The border between the list and the diff, whose position the owner may want to remember.
     QSplitter *splitter() const;

@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 
+class FileContents;
 class FileMatches;
 class FileTreeModel;
 class FileViewer;
@@ -74,8 +75,6 @@ private:
     /// The rows shown, or null if there is a message in their place.
     QTreeView *currentView() const;
     void updateSelection();
-    /// Shows the contents of the file now selected, in place of the previous one.
-    void showSelectedFile();
     void readFailed(const GitError &error);
 
     QLineEdit *m_search;
@@ -86,6 +85,7 @@ private:
     FileTreeModel *m_model;
     FileMatches *m_matches;
     FileViewer *m_viewer;
+    FileContents *m_contents;
     QSplitter *m_splitter;
 
     std::shared_ptr<Repository> m_repository;
@@ -98,7 +98,6 @@ private:
     /// Set while the rows change, when the views' own signals mean nothing.
     bool m_isUpdating = false;
     Request m_loadingFiles;
-    Request m_loadingContents;
 
     /// The path of the row that the user selected last, as in FileTreeModel::pathAt(). It may not be in this commit.
     QByteArray m_wanted;
@@ -107,6 +106,4 @@ private:
     bool m_wasSearching = false;
     QSet<QByteArray> m_openFolders;
     std::optional<TreeFile> m_selected;
-    /// What the selected file contains, kept until the user has decided whether to show it if it is large.
-    QByteArray m_contents;
 };

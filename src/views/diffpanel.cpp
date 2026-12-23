@@ -43,7 +43,9 @@ DiffPanel::DiffPanel(QWidget *parent)
 
 void DiffPanel::showComparisons(const std::shared_ptr<Repository> &repository, const QList<Group> &groups)
 {
-    const bool isSame = repository == m_repository && std::ranges::equal(groups, m_groups, {}, &Group::comparison, &Group::comparison);
+    const bool isSame = repository == m_repository && std::ranges::equal(groups, m_groups, [](const Group &a, const Group &b) {
+        return a.comparison == b.comparison && a.path == b.path;
+    });
     const bool canChange = std::ranges::any_of(groups, &Comparison::canChange, &Group::comparison);
     if (isSame && !m_needsLoading && !canChange) {
         return;
@@ -81,6 +83,13 @@ FileList *DiffPanel::fileList() const
     return m_files;
 }
 
+std::optional<Comparison> DiffPanel::selectedComparison() const
+{
+    return m_files->selectedFile().transform([this](const FileList::Entry &selected) {
+        return m_groups[selected.group].comparison;
+    });
+}
+
 FileViewer *DiffPanel::viewer() const
 {
     return m_viewer;
@@ -94,7 +103,8 @@ QSplitter *DiffPanel::splitter() const
 void DiffPanel::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
-    if (m_needsLoading && !m_files->isHidden()) {
+    const bool hasGivenFile = m_files->isHidden() && std::ranges::all_of(m_groups, &QByteArray::isEmpty, &Group::path); // From showFile().
+    if (m_needsLoading && !hasGivenFile) {
         load();
     }
 }
@@ -113,13 +123,19 @@ void DiffPanel::loadNextGroup()
         return;
     }
     const Group &group = m_groups[m_loaded.size()];
-    m_loadingFiles = m_repository->loadChanges(group.comparison, [this, title = group.title](const std::expected<QList<ChangedFile>, GitError> &result) {
+    m_loadingFiles = m_repository->loadChanges(group.comparison, [this, title = group.title, path = group.path](const std::expected<QList<ChangedFile>, GitError> &result) {
         if (!result) {
             m_needsLoading = true;
             Q_EMIT loadFailed(result.error());
             return;
         }
-        m_loaded.append({title, *result});
+        QList<ChangedFile> files = *result;
+        if (!path.isEmpty()) {
+            files.removeIf([&path](const ChangedFile &file) {
+                return file.path != path;
+            });
+        }
+        m_loaded.append({title, files});
         loadNextGroup();
     });
 }
