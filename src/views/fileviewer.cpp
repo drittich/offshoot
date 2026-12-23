@@ -346,5 +346,8 @@ void FileViewer::goToLine(int number)
 
 void FileViewer::contextMenuEvent(QContextMenuEvent *event)
 {
+    if (event->reason() == QContextMenuEvent::Mouse && showsText()) {
+        m_text->moveCursorForMenu(event->globalPos()); // The menu's commands act on the line that was clicked.
+    }
     Q_EMIT contextMenuRequested(event->globalPos());
 }

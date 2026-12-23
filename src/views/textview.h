@@ -28,6 +28,14 @@ public:
     /// The diff shown. Empty while a whole file is shown.
     const FileDiff &diff() const;
 
+    /// The added and removed lines of the diff in which something is selected, or without a selection the one the cursor
+    /// is on. They are positions in diff().lines.
+    QList<int> selectedChanges() const;
+    /// The added and removed lines of the hunk that the cursor is in.
+    QList<int> hunkChanges() const;
+    /// Moves the cursor to a place that was right-clicked, unless it is in the selection.
+    void moveCursorForMenu(const QPoint &globalPosition);
+
     void setSyntaxShown(bool shown);
     void setChangedWordsShown(bool shown);
 
@@ -54,6 +62,8 @@ private:
     /// The lines that start a change: the first of each run of added and removed ones.
     bool startsChange(int line) const;
     void goToChange(int line);
+    /// The added and removed lines from one line to another.
+    QList<int> changesBetween(int first, int last) const;
     void placeGutter();
     void paintGutter(QPaintEvent *event);
     /// Paints the line colours behind the text or the numbers.

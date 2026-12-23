@@ -25,6 +25,14 @@ public:
         Comparison comparison;
     };
 
+    /// Where a diff that is shown came from.
+    struct ShownDiff {
+        Comparison comparison;
+        ChangedFile file;
+        /// How it was read. The viewer's own options may already be different while it is read again.
+        DiffOptions options;
+    };
+
     explicit DiffPanel(QWidget *parent = nullptr);
 
     /// Shows these comparisons in place of the previous ones. While the panel is hidden, it reads nothing.
@@ -39,6 +47,11 @@ public:
 
     /// Puts a bar above the files and the diff.
     void addBar(QWidget *bar);
+
+    /// Describes the diff in the viewer's text. Nothing if there is none, or if it is known to be outdated.
+    std::optional<ShownDiff> shownDiff() const;
+    /// Says that the diff shown is about to change. It stays until it has been read again, but shownDiff() is empty.
+    void markOutdated();
 
     FileList *fileList() const;
     FileViewer *viewer() const;
@@ -78,4 +91,5 @@ private:
     std::optional<std::pair<QByteArray, Comparison>> m_shown;
     /// The size limit for it. 0 once the user has asked for it whatever its size.
     qsizetype m_sizeLimit = 0;
+    std::optional<ShownDiff> m_shownDiff;
 };

@@ -51,6 +51,7 @@ commands->add({.id = u"viewer.toggleSyntax"_s, .text = …, .shortcuts = {Qt::Ke
 - Arguments are `QByteArray`. Keep file paths as the bytes git printed; converting them to `QString` and back can corrupt them.
 - Capture `m_git` by value and the request as a `std::weak_ptr`, never `this`. A read may outlive the `Repository`.
 - For several commands in a row, call `run` again from `finished` with the same request (see `loadHead`).
+- To use a read inside a change, wrap it in `readWithinChange`, which keeps it from being stopped (see `discard`).
 
 The caller keeps the `Request` in a member. Starting the next read by assigning over it cancels the old one, and none of the old callbacks run. Don't add your own staleness checks.
 
@@ -96,9 +97,7 @@ If a change can succeed in several ways, use `runWithResult` and report the resu
 
 ### Add a confirmation
 
-Ask with `confirmAction(window, {...}, confirmed)` before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
-
-From a window of its own, pass that window as the last argument, so that the question appears over it.
+Ask with `confirmAction(window, {...}, confirmed)`, or in a second window `confirmAction(mainWindow(), {...}, confirmed, this)`, before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
 
 If you have to read something first, use `prepare`. It keeps other changes disabled meanwhile:
 
@@ -160,6 +159,9 @@ Then:
 - `runCommit` creates the commit. `commit` asks first if that would amend a commit that is on a remote. When a commit succeeds, remove its draft even if the window is gone, as `runCommit` does.
 - `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
 - `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
+- `Repository::changeLines` stages, unstages or discards lines of a diff. It reads the diff again with the entire file, refuses if that doesn't agree with the diff shown, and builds a patch from it (`partialpatch.cpp`). Because the patch holds the whole file, Git can't apply it anywhere else or to another version.
+- `Repository::discard` takes whole files. It refuses if one has changed since `m_stamps` were taken, which is before the diffs are read, and never deletes anything that is in the way of a file.
+- After starting a change to lines, call `m_diff->markOutdated()`, so that the next key press waits for the new diff.
 
 ## Add a panel
 
@@ -237,7 +239,8 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 - Pass every `FileViewer` to `window->viewerCommands()->addViewer(viewer)`, which gives it the keys and context menu for reading. A window of its own needs its own `ViewerCommands`.
 - To add a viewer command, add it in `ViewerCommands::addCommands` and list its id in `commandIds()`. It runs for the viewer that has, or last had, the focus. F3 is `viewer.findNext`: `FindBar::hasSearch()` says whether there is a search to continue.
 - `diffOptions()` holds the user's choice of context and whitespace. Read diffs with it. On `diffOptionsChanged`, read the diff again and call `showDiff` without clearing first, so that the reader keeps their place. `DiffPanel` does all this.
-- A diff read with `ignoreWhitespace` leaves changes out, so never build a patch from it. One with no context lines needs `git apply --unidiff-zero`.
+- A diff read with `ignoreWhitespace` leaves changes out, so never build a patch from it.
+- `TextView::selectedChanges()` and `hunkChanges()` give the changed lines at the selection or the cursor. `DiffPanel::shownDiff()` says what the diff shown compares and how it was read, and is empty while the diff is outdated. A right click moves the cursor to the clicked line.
 - For contents, `Repository::loadBlob` reads a blob, and `readWorkingFile` a file on disk.
 - `TextColors` sets the syntax and changed-word formats in short steps after the text appears, so wait for them in tests.
 
