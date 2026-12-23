@@ -1,6 +1,6 @@
 # 35: Create a worktree
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 33, 34
 Spec: ../spec.md (user stories 136)
 
