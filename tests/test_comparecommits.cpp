@@ -13,6 +13,8 @@
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTextBrowser>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -674,7 +676,9 @@ void TestCompareCommits::refreshKeepsTheOrderOfTheSelection()
     QCOMPARE(app.selectedSubjects(), QStringList({u"Four"_s, u"One"_s}));
     QCOMPARE(sides(app), expected);
     QTRY_COMPARE(changedLines(app), QStringList({u"-Four"_s, u"+One"_s}));
-    app.press(Qt::CTRL | Qt::Key_2);
+    // Offscreen the closed menu still counts as the active window, so keys would go there.
+    QTabBar *tabs = app.find<QTabWidget>(u"detailTabs"_s)->tabBar();
+    QTest::mouseClick(tabs, Qt::LeftButton, {}, tabs->tabRect(0).center());
     QTRY_VERIFY(shownCommit(app).contains(repository.id(u"HEAD~1"_s)));
 }
 
