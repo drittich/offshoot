@@ -3,8 +3,8 @@
 namespace
 {
 /// The fields of one commit, each followed by a NUL (-z supplies the last one).
-constexpr char historyFormat[] = "--format=%H%x00%h%x00%s%x00%aN%x00%at";
-constexpr int historyFieldCount = 5;
+constexpr char historyFormat[] = "--format=%H%x00%h%x00%s%x00%aN%x00%at%x00%P";
+constexpr int historyFieldCount = 6;
 
 /// Splits a stream of NUL-terminated fields into commits, whatever chunks it arrives in.
 class HistoryParser
@@ -31,6 +31,7 @@ public:
                     .subject = QString::fromUtf8(fields[2]),
                     .author = QString::fromUtf8(fields[3]),
                     .authorDate = QDateTime::fromSecsSinceEpoch(fields[4].toLongLong()),
+                    .parents = QString::fromLatin1(fields[5]).split(u' ', Qt::SkipEmptyParts),
                 });
                 fields.clear();
                 consumed = searchFrom;

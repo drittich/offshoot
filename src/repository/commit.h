@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QString>
+#include <QStringList>
 
 struct Commit {
     QString id;
@@ -9,4 +10,6 @@ struct Commit {
     QString subject;
     QString author;
     QDateTime authorDate;
+    /// Full ids, first parent first. Empty for a root commit.
+    QStringList parents;
 };

@@ -1,6 +1,6 @@
 # 01: Open a repository and see its commits
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: None (can start immediately)
 Spec: ../spec.md (user stories 1, 2, 3, 4, 9, 10, 11, 15, 19)
 
