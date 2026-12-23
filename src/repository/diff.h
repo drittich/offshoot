@@ -25,6 +25,18 @@ struct Comparison {
     }
 };
 
+/// How to show a file's changes.
+struct DiffOptions {
+    /// Unchanged lines to show around each change.
+    int contextLines = 3;
+    /// Show all unchanged lines instead.
+    bool entireFile = false;
+    /// Leave out changes in spaces and tabs. Such a patch doesn't describe the whole change, so it can't be applied.
+    bool ignoreWhitespace = false;
+
+    bool operator==(const DiffOptions &) const = default;
+};
+
 /// A file that differs between the two sides of a comparison. Paths are the bytes Git gave.
 struct ChangedFile {
     enum class Status {

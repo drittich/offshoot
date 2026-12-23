@@ -10,5 +10,6 @@ void addFeatures(MainWindow *window)
     addBranchAndTagCommands(window);
     addGridFilters(window);
     addGridNavigation(window);
+    addRemoteCommands(window);
     addWorkingTree(window);
 }

@@ -1,5 +1,8 @@
 #include "git/gitrunner.h"
 
+#include "git/credentials.h"
+#include "git/transfer.h"
+
 #include <KLocalizedString>
 
 #include <QDir>
@@ -8,8 +11,8 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTimer>
 
-#include <signal.h>
 #include <unistd.h>
 
 #include <utility>
@@ -92,6 +95,28 @@ void Request::cancel()
 
 namespace
 {
+/// Finds a graphical program that asks for passwords, preferring KDE's.
+QString findPasswordPrompt()
+{
+    if (const QString kde = QStandardPaths::findExecutable(QStringLiteral("ksshaskpass")); !kde.isEmpty()) {
+        return kde;
+    }
+    const QString other = QStandardPaths::findExecutable(QStringLiteral("ssh-askpass"));
+    return other.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("ssh-askpass"), {QStringLiteral("/usr/libexec/openssh")}) : other;
+}
+
+/// Makes git and ssh ask in a window. Git prefers GIT_ASKPASS and core.askPass, if the user has set them.
+void setPasswordPrompt(QProcessEnvironment &environment)
+{
+    const QString variable = QStringLiteral("SSH_ASKPASS");
+    if (environment.value(variable).isEmpty()) {
+        if (const QString prompt = findPasswordPrompt(); !prompt.isEmpty()) {
+            environment.insert(variable, prompt);
+        }
+    }
+    environment.insert(QStringLiteral("SSH_ASKPASS_REQUIRE"), QStringLiteral("force"));
+}
+
 QProcessEnvironment gitEnvironment()
 {
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -109,6 +134,7 @@ QProcessEnvironment gitEnvironment()
     }
     environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
+    setPasswordPrompt(environment);
     // Git takes this to mean no editor at all.
     environment.insert(QStringLiteral("GIT_EDITOR"), QStringLiteral(":"));
     environment.insert(QStringLiteral("GIT_SEQUENCE_EDITOR"), QStringLiteral(":"));
@@ -154,33 +180,10 @@ void setExactArguments(QProcess *process, const QString &program, const GitArgum
     process->setChildProcessModifier([path = QFile::encodeName(program), argv, envp] {
         // Runs between fork and exec: only async-signal-safe calls are allowed here.
         // A new session has no terminal, so ssh and friends can't prompt on one.
-        // Undoes what start() below did, now that no signal handler can run by mistake.
-        ::signal(SIGTERM, SIG_DFL);
-        sigset_t terminate;
-        ::sigemptyset(&terminate);
-        ::sigaddset(&terminate, SIGTERM);
-        ::sigprocmask(SIG_UNBLOCK, &terminate, nullptr);
         ::setsid();
         ::execve(path.constData(), argv->data(), envp->data());
         // On failure QProcess goes on to run the program itself, fails too, and reports it.
     });
-}
-
-/**
- * Starts git with SIGTERM held back until the new process is ready for it.
- *
- * A read can be cancelled before its process has become git. Until then it is a copy of this one, and
- * would run this one's signal handler: a crash handler would then examine the copy as if it had crashed.
- */
-void start(QProcess *process)
-{
-    sigset_t terminate;
-    sigset_t previous;
-    ::sigemptyset(&terminate);
-    ::sigaddset(&terminate, SIGTERM);
-    ::pthread_sigmask(SIG_BLOCK, &terminate, &previous);
-    process->start(QIODevice::ReadOnly);
-    ::pthread_sigmask(SIG_SETMASK, &previous, nullptr);
 }
 
 QString displayCommand(const GitArguments &arguments)
@@ -189,7 +192,21 @@ QString displayCommand(const GitArguments &arguments)
     for (const QByteArray &argument : arguments) {
         command += QLatin1Char(' ') + QString::fromUtf8(argument);
     }
-    return command;
+    return withoutCredentials(command);
+}
+
+/// Git's messages for people: progress lines as they ended up, and no credentials.
+QString displayOutput(const QByteArray &output)
+{
+    QList<QByteArray> lines = output.split('\n');
+    for (QByteArray &line : lines) {
+        // Each carriage return starts the line again.
+        while (line.endsWith('\r')) {
+            line.chop(1);
+        }
+        line.remove(0, line.lastIndexOf('\r') + 1);
+    }
+    return withoutCredentials(QString::fromUtf8(lines.join('\n')).trimmed());
 }
 
 /// A process ready to start. It has no parent, so nothing kills it when a window closes.
@@ -215,7 +232,7 @@ void reportResult(QProcess *process, const GitArguments &arguments, const GitRun
         result.exitCode = status == QProcess::NormalExit ? exitCode : -1;
         result.output = process->readAllStandardOutput();
         const QByteArray messages = process->processChannelMode() == QProcess::MergedChannels ? result.output : process->readAllStandardError();
-        result.error = {displayCommand(arguments), QString::fromUtf8(messages).trimmed()};
+        result.error = {displayCommand(arguments), displayOutput(messages)};
         if (status == QProcess::CrashExit && result.error.output.isEmpty()) {
             result.error.output = i18n("Git stopped unexpectedly.");
         }
@@ -290,7 +307,7 @@ void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArg
     });
 
     request->setProcess(process);
-    start(process);
+    process->start(QIODevice::ReadOnly);
 }
 
 void GitRunner::runChange(const GitArguments &arguments, Finished finished) const
@@ -304,5 +321,41 @@ void GitRunner::runChange(const GitArguments &arguments, Finished finished) cons
         }
         finished(result);
     });
-    start(process);
+    process->start(QIODevice::ReadOnly);
+}
+
+void GitRunner::runTransfer(const std::shared_ptr<Transfer> &transfer, const GitArguments &arguments, Finished finished) const
+{
+    if (transfer->isCancelled()) {
+        QTimer::singleShot(0, transfer.get(), [transfer, arguments, finished] {
+            GitResult result;
+            result.error = {displayCommand(arguments), i18n("Cancelled.")};
+            finished(result);
+        });
+        return;
+    }
+
+    QProcess *process = newProcess(m_directory, gitEnvironment(), arguments);
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    const auto output = std::make_shared<QByteArray>();
+    QObject::connect(process, &QProcess::readyReadStandardOutput, process, [process, transfer, output] {
+        const QByteArray added = process->readAllStandardOutput();
+        *output += added;
+        transfer->receive(added);
+    });
+    reportResult(process, arguments, [process, transfer, output, finished, directory = m_directory](GitResult result) {
+        process->deleteLater();
+        transfer->setProcess(nullptr);
+        if (!output->isEmpty()) {
+            result.output = *output;
+            result.error.output = displayOutput(*output);
+        }
+        if (!result.ok()) {
+            result.error.lockFile = findLockFile(result.error.output, directory);
+        }
+        finished(result);
+    });
+    transfer->setProcess(process);
+    Q_EMIT transfer->commandStarted(displayCommand(arguments));
+    process->start(QIODevice::ReadOnly);
 }

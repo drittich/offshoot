@@ -119,7 +119,8 @@ void BenchmarkHistory::filtering()
     AppDriver app({repository.path()});
     const auto rows = [&app] {
         const auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
-        return grid ? grid->model()->rowCount() : 0;
+        // Without the rows for the working directory and the index.
+        return grid ? std::max(0, grid->model()->rowCount() - 2) : 0;
     };
     QTRY_COMPARE_WITH_TIMEOUT(rows(), count, 60'000);
 
