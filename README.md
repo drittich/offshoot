@@ -29,6 +29,18 @@ cmake --build build
 
 `path` can be any folder inside a repository. Without it, press Ctrl+O to choose one.
 
+## Install as an RPM
+
+```sh
+sudo dnf install rpm-build dnf-plugins-core
+packaging/build-rpm.sh -bs                              # source package, which lists the build dependencies
+sudo dnf builddep build/rpm/SRPMS/*.src.rpm
+packaging/build-rpm.sh                                  # builds, runs the tests and validates the launcher entry
+sudo dnf install build/rpm/RPMS/*/git-client-[0-9]*.rpm
+```
+
+The package contains the last commit, not uncommitted changes. Build it on the machine it's for, or one with the same updates: it won't install where Qt is older. `sudo dnf remove git-client` uninstalls it and keeps your settings.
+
 ## Test
 
 ```sh

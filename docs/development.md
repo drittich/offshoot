@@ -53,6 +53,24 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
 
+## Add a dependency
+
+For a library, such as KF6 SyntaxHighlighting:
+
+1. `CMakeLists.txt`: add the component to `find_package(KF6 ...)`.
+2. `src/CMakeLists.txt`: link it, here `KF6::SyntaxHighlighting`.
+3. `packaging/app.spec.in`: add `BuildRequires: cmake(KF6SyntaxHighlighting)`. rpmbuild finds the runtime library by itself. If the code needs a minimum KDE Frameworks version, add that to `BuildRequires` and also add `Requires: <package>%{?_isa} >= <version>`, because the library names don't carry one.
+4. `README.md`: add the `-devel` package to the `dnf install` line.
+
+For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Recommends:` if the app works without it.
+
+## Packaging
+
+- `packaging/build-rpm.sh` fills in `packaging/app.spec.in` from the values at the top of the root `CMakeLists.txt` and builds the last commit into `build/rpm/`.
+- `data/` holds the launcher entry, software-centre metadata and icon. They install under `APP_ID`, which the app also sets as its desktop file name so that Plasma matches windows to the launcher entry.
+- `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
+- `APP_ID` and `APP_LICENSE` are placeholders. Once a licence is chosen, set its SPDX id, add the licence text with `%license` in the spec, and remove the filter in `packaging/rpmlint.toml`.
+
 ## Add a test
 
 Create `tests/test_<feature>.cpp`:
