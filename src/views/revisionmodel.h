@@ -32,6 +32,9 @@ public:
     void append(const QList<Commit> &commits);
     void setRefs(const QList<Ref> &refs);
 
+    /// The row of a commit, searching from row @p from, or -1.
+    int rowOf(const QString &commit, int from = 0) const;
+
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;

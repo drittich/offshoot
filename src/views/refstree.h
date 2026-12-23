@@ -29,8 +29,11 @@ public:
 Q_SIGNALS:
     void loaded(const Refs &refs);
     void loadFailed(const GitError &error);
+    /// The user chose a ref. This is its commit, or for a stash the commit it was made on.
+    void commitChosen(const QString &commit);
 
 private:
+    void choose(const QTreeWidgetItem *item);
     void show(const Refs &refs);
     void search(const QString &text);
     void filter();

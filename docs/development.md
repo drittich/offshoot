@@ -46,6 +46,13 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 3. On `MainWindow::repositoryChanged`, clear it and cancel its requests. On `MainWindow::refreshed`, reload from `repository()` and `head()`.
 4. Report failures with `MainWindow::showError(message, error)`.
 
+## Branches, tags and stashes
+
+- `Repository::loadRefs` reads them all into `Refs`. Give Git a ref's `fullName`, not its `name`, which can be ambiguous.
+- `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
+- `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
+- A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
+
 ## Add a test
 
 Create `tests/test_<feature>.cpp`:

@@ -39,6 +39,16 @@ void RevisionModel::setRefs(const QList<Ref> &refs)
     }
 }
 
+int RevisionModel::rowOf(const QString &commit, int from) const
+{
+    for (qsizetype row = from; row < m_commits.size(); ++row) {
+        if (m_commits.at(row).id == commit) {
+            return row;
+        }
+    }
+    return -1;
+}
+
 int RevisionModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : m_commits.size();

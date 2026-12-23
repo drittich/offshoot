@@ -2,10 +2,13 @@
 #include "harness/appdriver.h"
 #include "harness/environment.h"
 #include "harness/fixtures.h"
+#include "windows/mainwindow.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QDeadlineTimer>
 #include <QLineEdit>
+#include <QSignalSpy>
 #include <QTreeView>
 
 using namespace Qt::StringLiterals;
@@ -85,6 +88,49 @@ void openFolder(const AppDriver &app, const QString &text)
     app.press(Qt::Key_Right);
 }
 
+/// The subjects of the selected commits.
+QStringList selectedSubjects(const AppDriver &app)
+{
+    const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
+    const QStringList subjects = app.subjects();
+    QStringList selected;
+    for (int row = 0; grid && row < subjects.size(); ++row) {
+        if (grid->selectionModel()->isRowSelected(row)) {
+            selected << subjects[row];
+        }
+    }
+    return selected;
+}
+
+/// A history long enough to arrive in many pieces, with the tag "first" on its last row.
+TestRepository longHistory()
+{
+    const TestRepository repository;
+    QByteArray stream;
+    for (int number = 1; number <= 30000; ++number) {
+        const QByteArray subject = number == 1 ? "Root" : "Later";
+        stream += "commit refs/heads/main\ncommitter Test User <test@example.com> " + QByteArray::number(1700000000 + number) + " +0000\ndata "
+            + QByteArray::number(subject.size()) + '\n' + subject + "\n\n";
+        if (number == 1) {
+            stream += "reset refs/tags/first\nfrom refs/heads/main\n\n";
+        }
+    }
+    repository.write(u"stream"_s, stream);
+    repository.git({u"-c"_s, u"alias.import=!git fast-import --quiet <stream"_s, u"import"_s});
+    return repository;
+}
+
+/// Handles events only until the condition holds, unlike QTRY_VERIFY, which goes on for longer.
+template<typename Condition>
+bool waitJustUntil(Condition condition)
+{
+    const QDeadlineTimer deadline(10000);
+    while (!condition() && !deadline.hasExpired()) {
+        QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+    }
+    return condition();
+}
+
 /// Creates a bare repository, adds it as a remote and pushes main and all tags to it.
 void addRemote(const TestRepository &repository, const QString &name)
 {
@@ -112,6 +158,12 @@ private Q_SLOTS:
     void openingAnotherRepositoryReplacesTheTree();
     void searchNarrowsTheTree();
     void searchSurvivesRefresh();
+    void selectingARefSelectsItsCommit();
+    void selectingAStashSelectsTheCommitItWasMadeOn();
+    void refWithoutACommitLeavesTheSelection();
+    void refWhoseCommitIsStillLoadingIsSelectedLater();
+    void anotherChoiceReplacesACommitStillLoading();
+    void refSelectedDuringARefreshStaysSelected();
 };
 
 void TestRefs::commitsCarryLabels()
@@ -342,6 +394,9 @@ void TestRefs::searchNarrowsTheTree()
     AppDriver app({repository.path()});
     QTRY_VERIFY(treeRow(app, u"topic"_s).isValid());
     const QStringList before = treeRows(app);
+    // The key belongs to the panel, so it does nothing in the grid.
+    app.press(Qt::Key_F3);
+    QVERIFY(!app.find<QLineEdit>(u"refsSearch"_s)->hasFocus());
     click(app, u"main"_s);
 
     app.press(Qt::Key_F3);
@@ -382,6 +437,127 @@ void TestRefs::searchSurvivesRefresh()
     app.press(Qt::Key_F5);
 
     QTRY_COMPARE(treeRows(app), QStringList({u"Branches (4)"_s, u"  topic"_s, u"    one"_s, u"    two"_s}));
+}
+
+void TestRefs::selectingARefSelectsItsCommit()
+{
+    const TestRepository repository = Fixtures::merged();
+    repository.git({u"tag"_s, u"-m"_s, u"Annotated"_s, u"v1"_s, u"main~1"_s});
+    repository.git({u"tag"_s, u"-m"_s, u"A tag of a tag"_s, u"v1-again"_s, u"v1"_s});
+    repository.git({u"tag"_s, u"base"_s, u"main~2"_s});
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 4);
+    QTRY_VERIFY(treeRow(app, u"feature"_s).isValid());
+
+    click(app, u"feature"_s);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Feature work"_s}));
+    // Focus stays in the tree, so the arrow keys carry on from there.
+    app.press(Qt::Key_Down);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Merge feature"_s}));
+
+    openFolder(app, u"Tags (3)"_s);
+    click(app, u"base"_s);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Base"_s}));
+    click(app, u"v1-again"_s);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Main work"_s}));
+
+    // Clicking the same ref again returns to it.
+    auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, grid->visualRect(grid->model()->index(0, 0)).center());
+    QCOMPARE(selectedSubjects(app), QStringList({u"Merge feature"_s}));
+    click(app, u"v1-again"_s);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Main work"_s}));
+}
+
+void TestRefs::selectingAStashSelectsTheCommitItWasMadeOn()
+{
+    TestRepository repository = Fixtures::linear();
+    repository.write(u"Commit 1.txt"_s, "changed\n");
+    repository.git({u"stash"_s, u"push"_s, u"--quiet"_s, u"-m"_s, u"Half done"_s});
+    repository.commit(u"Later work"_s);
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 4);
+    QTRY_VERIFY(treeRow(app, u"Stashes (1)"_s).isValid());
+    openFolder(app, u"Stashes (1)"_s);
+
+    click(app, u"stash@{0}: On main: Half done"_s);
+
+    QCOMPARE(selectedSubjects(app), QStringList({u"Commit 3"_s}));
+}
+
+void TestRefs::refWithoutACommitLeavesTheSelection()
+{
+    const TestRepository repository = Fixtures::linear();
+    repository.git({u"tag"_s, u"tree"_s, u"HEAD^{tree}"_s});
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 3);
+    QTRY_VERIFY(treeRow(app, u"main"_s).isValid());
+    openFolder(app, u"Tags (1)"_s);
+    click(app, u"main"_s);
+
+    click(app, u"tree"_s);
+
+    QCOMPARE(selectedSubjects(app), QStringList({u"Commit 3"_s}));
+}
+
+void TestRefs::refWhoseCommitIsStillLoadingIsSelectedLater()
+{
+    const TestRepository repository = longHistory();
+    AppDriver app({repository.path()});
+    QVERIFY(waitJustUntil([&app] {
+        return treeRow(app, u"Tags (1)"_s).isValid();
+    }));
+    openFolder(app, u"Tags (1)"_s);
+    click(app, u"first"_s);
+    QVERIFY2(!app.subjects().contains(u"Root"_s), "The history finished loading too early for this test");
+
+    QTRY_COMPARE_WITH_TIMEOUT(selectedSubjects(app), QStringList({u"Root"_s}), 20000);
+    const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
+    QVERIFY(grid->viewport()->rect().intersects(grid->visualRect(grid->currentIndex())));
+}
+
+void TestRefs::anotherChoiceReplacesACommitStillLoading()
+{
+    const TestRepository repository = longHistory();
+    AppDriver app({repository.path()});
+    QVERIFY(waitJustUntil([&app] {
+        return treeRow(app, u"Tags (1)"_s).isValid();
+    }));
+    openFolder(app, u"Tags (1)"_s);
+    click(app, u"first"_s);
+    QVERIFY(waitJustUntil([&app] {
+        return !app.subjects().isEmpty();
+    }));
+    QVERIFY2(!app.subjects().contains(u"Root"_s), "The history finished loading too early for this test");
+
+    auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, grid->visualRect(grid->model()->index(1, 0)).center());
+
+    QTRY_VERIFY_WITH_TIMEOUT(app.subjects().contains(u"Root"_s), 20000);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Later"_s}));
+    QCOMPARE(grid->currentIndex().row(), 1);
+}
+
+void TestRefs::refSelectedDuringARefreshStaysSelected()
+{
+    const TestRepository repository = Fixtures::merged();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 4);
+    QTRY_VERIFY(treeRow(app, u"feature"_s).isValid());
+
+    repository.git({u"branch"_s, u"new"_s});
+    QSignalSpy refreshed(app.window(), &MainWindow::refreshed);
+    QSignalSpy reset(app.find<QAbstractItemView>(u"revisionGrid"_s)->model(), &QAbstractItemModel::modelReset);
+    app.press(Qt::Key_F5);
+    QVERIFY(waitJustUntil([&refreshed] {
+        return !refreshed.isEmpty();
+    }));
+    QVERIFY(reset.isEmpty());
+    click(app, u"feature"_s);
+    QCOMPARE(selectedSubjects(app), QStringList({u"Feature work"_s}));
+
+    QTRY_VERIFY(!reset.isEmpty());
+    QTRY_COMPARE(selectedSubjects(app), QStringList({u"Feature work"_s}));
 }
 
 APP_TEST_MAIN(TestRefs)

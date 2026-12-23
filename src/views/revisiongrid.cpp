@@ -44,11 +44,19 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     m_layout->addWidget(m_view);
     m_layout->addWidget(m_emptyMessage);
     setFocusProxy(m_view);
+
+    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this](const QItemSelection &selected) {
+        if (!selected.isEmpty()) {
+            m_wanted.clear();
+        }
+    });
 }
 
 void RevisionGrid::clear()
 {
     m_history.cancel();
+    m_isLoading = false;
+    m_wanted.clear();
     m_model->clear();
     m_model->setRefs({});
     m_layout->setCurrentWidget(m_view);
@@ -59,20 +67,55 @@ void RevisionGrid::setRefs(const Refs &refs)
     m_model->setRefs(refs.all);
 }
 
+void RevisionGrid::selectCommit(const QString &id)
+{
+    m_wanted = id;
+    selectWanted(0);
+    if (m_isLoading && !m_wanted.isEmpty()) {
+        // Until it arrives, the previous selection would be misleading.
+        m_view->clearSelection();
+    }
+    if (m_rowsAreOld) {
+        // These rows are about to be replaced, and the selection with them.
+        m_wanted = id;
+    } else if (!m_isLoading) {
+        m_wanted.clear();
+    }
+}
+
+void RevisionGrid::selectWanted(int from)
+{
+    if (m_wanted.isEmpty()) {
+        return;
+    }
+    if (const int row = m_model->rowOf(m_wanted, from); row >= 0) {
+        m_wanted.clear();
+        const QModelIndex index = m_model->index(row, 0);
+        m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        m_view->scrollTo(index);
+    }
+}
+
 void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Head &head)
 {
     m_rowsAreOld = true;
+    m_isLoading = true;
     m_history = repository->loadHistory(
         head,
         [this](const QList<Commit> &commits) {
             if (std::exchange(m_rowsAreOld, false)) {
                 m_model->clear();
             }
+            const int firstNew = m_model->rowCount();
             m_model->append(commits);
+            selectWanted(firstNew);
             m_layout->setCurrentWidget(m_view);
         },
         [this](const std::expected<void, GitError> &result) {
+            m_isLoading = false;
+            m_wanted.clear();
             if (!result) {
+                m_rowsAreOld = false;
                 Q_EMIT loadFailed(result.error());
                 return;
             }

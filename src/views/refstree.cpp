@@ -20,6 +20,8 @@ enum ItemRole {
     KeyRole = Qt::UserRole,
     /// What the search matches. Only refs have it, not folders.
     SearchRole,
+    /// The commit to go to when the row is chosen.
+    CommitRole,
 };
 
 /// Positions of the top-level rows that start open.
@@ -83,6 +85,7 @@ public:
         }
         QTreeWidgetItem *item = group(parent, QString::fromUtf8(ref.fullName), parts.last(), icon);
         item->setData(0, SearchRole, ref.name);
+        item->setData(0, CommitRole, ref.commit);
         item->setToolTip(0, ref.name);
         return item;
     }
@@ -178,6 +181,7 @@ QList<QTreeWidgetItem *> buildRows(const Refs &refs)
             const QString text = i18nc("@item stash: its message", "%1: %2", ref.name, ref.message);
             QTreeWidgetItem *item = builder.group(stashes, ref.commit, text, QStringLiteral("vcs-stash"));
             item->setData(0, SearchRole, text);
+            item->setData(0, CommitRole, ref.base);
             item->setToolTip(0, text);
             break;
         }
@@ -220,6 +224,9 @@ RefsTree::RefsTree(QWidget *parent)
     layout->addWidget(m_tree, 1);
     setFocusProxy(m_tree);
 
+    connect(m_tree, &QTreeWidget::currentItemChanged, this, &RefsTree::choose);
+    // Clicking the current ref again returns to its commit.
+    connect(m_tree, &QTreeWidget::itemClicked, this, &RefsTree::choose);
     connect(m_search, &QLineEdit::textChanged, this, &RefsTree::search);
 
     auto *find = new QAction(this);
@@ -259,6 +266,14 @@ void RefsTree::load(const std::shared_ptr<Repository> &repository)
         show(*result);
         Q_EMIT loaded(*result);
     });
+}
+
+void RefsTree::choose(const QTreeWidgetItem *item)
+{
+    const QString commit = item ? item->data(0, CommitRole).toString() : QString();
+    if (!commit.isEmpty()) {
+        Q_EMIT commitChosen(commit);
+    }
 }
 
 void RefsTree::show(const Refs &refs)

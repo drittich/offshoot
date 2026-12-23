@@ -12,7 +12,9 @@ namespace
 {
 constexpr int padding = 4;
 constexpr int gap = 4;
-constexpr int longestLabel = 40; // characters
+// In characters.
+constexpr int longestLabel = 40;
+constexpr int shortestCut = 8;
 
 QString describe(const Ref &ref)
 {
@@ -69,14 +71,16 @@ int paintLabel(QPainter *painter, const Ref &ref, const QRect &space, const QFon
     QFont font = baseFont;
     font.setBold(ref.isCurrent);
     const QFontMetrics metrics(font);
-    const QString text = metrics.elidedText(ref.name, Qt::ElideRight, longestLabel * metrics.averageCharWidth());
     const int height = qMin(space.height() - 2, metrics.height() + 2);
     // The current branch starts with an arrow, and a tag with its point.
     const int lead = ref.isCurrent || ref.kind == Ref::Kind::Tag ? height / 2 : 0;
-    const int width = 2 * padding + lead + metrics.horizontalAdvance(text);
-    if (width > space.width()) {
+    const int available = space.width() - 2 * padding - lead;
+    const int textWidth = metrics.horizontalAdvance(ref.name);
+    if (textWidth > available && available < shortestCut * metrics.averageCharWidth()) {
         return 0;
     }
+    const QString text = metrics.elidedText(ref.name, Qt::ElideRight, qMin(available, longestLabel * metrics.averageCharWidth()));
+    const int width = 2 * padding + lead + metrics.horizontalAdvance(text);
 
     const QRect box(space.left(), space.top() + (space.height() - height) / 2, width, height);
     const QColor color = labelColor(ref.kind, palette);
@@ -137,7 +141,7 @@ void RefLabelDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opti
             painter->setFont(cell.font);
             painter->setPen(cell.palette.color(cell.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text));
             const QString more = QStringLiteral("…");
-            painter->drawText(labels, Qt::AlignLeft | Qt::AlignVCenter, more);
+            painter->drawText(QRect(labels.topLeft(), space.bottomRight()), Qt::AlignLeft | Qt::AlignVCenter, more);
             labels.setLeft(labels.left() + cell.fontMetrics.horizontalAdvance(more) + gap);
             break;
         }
