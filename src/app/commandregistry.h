@@ -31,6 +31,8 @@ enum class MenuId {
     CopyCommit,
     /// The context menu of the left panel's branches, remote branches, tags and stashes.
     Ref,
+    /// The context menu of the left panel's worktrees.
+    Worktree,
     /// The context menu of the text and diff viewers.
     Viewer,
     /// The context menu of the Diff tab's changed files.

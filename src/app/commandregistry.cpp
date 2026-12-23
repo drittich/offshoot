@@ -35,6 +35,7 @@ QString menuTitle(MenuId id)
         return i18nc("@title:menu", "Copy to &Clipboard");
     case MenuId::Commit:
     case MenuId::Ref:
+    case MenuId::Worktree:
     case MenuId::Viewer:
     case MenuId::ChangedFile:
     case MenuId::TreeFile:
@@ -224,6 +225,7 @@ QMenu *CommandRegistry::createMenu(MenuId id)
     static const QHash<MenuId, QString> contextMenuNames{
         {MenuId::Commit, QStringLiteral("commitMenu")},
         {MenuId::Ref, QStringLiteral("refMenu")},
+        {MenuId::Worktree, QStringLiteral("worktreeMenu")},
         {MenuId::Viewer, QStringLiteral("viewerMenu")},
         {MenuId::ChangedFile, QStringLiteral("changedFileMenu")},
         {MenuId::TreeFile, QStringLiteral("treeFileMenu")},
