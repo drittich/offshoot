@@ -71,11 +71,25 @@ window->actions()->run(i18n("The tag “%1” could not be created.", name), [=]
 
 `ActionRunner` does the rest: it runs one change at a time, refreshes the window afterwards whether it succeeded or not, and shows a failure with the command, everything git and its hooks printed, and any lock file in the way. Don't refresh or report failures yourself, and never delete a lock file.
 
-- A change always runs to its end. Closing the window waits for it, and closing or switching the repository leaves it running.
+- A change always runs to its end, unless it uses the network (see below). Closing the window waits for it, and closing or switching the repository leaves it running.
 - Git can't open an editor, so pass every message as an argument. Check user settings that would ask for one, such as `tag.gpgSign`.
 - Give Git a ref's `fullName` where it accepts one. `git branch` doesn't: it needs the bytes after `refs/heads/`.
 - `refNameProblem` explains why a new branch or tag can't have a name. `RefNameDialog` is a dialog built on it.
 - Open dialogs with `openActionDialog(window, dialog)`, which closes them if another repository is opened. Set the initial focus yourself.
+
+### Use the network
+
+`features/remotes.cpp` and `Repository::fetch` are the examples.
+
+1. The `Repository` method also takes a `std::shared_ptr<Transfer>`. Run git with `m_git.runTransfer(transfer, arguments, finished)`, and pass `--progress`, because Git doesn't see a terminal.
+2. Start it with `window->actions()->runNetwork(title, failure, change)`. It works like `run`, and also shows the live output with a Cancel button.
+
+- Cancelling sends SIGTERM to git and everything it started, including ssh and an open password prompt. Git then removes its own lock files. If git hasn't ended after five seconds, all of them are killed, which can leave a lock file.
+- **Use `runTransfer` only for commands that can stop at any point.** `git pull` isn't one, because it also changes the working tree. Run `git fetch` with `runTransfer`, then merge or rebase with `runChange`.
+- With several commands in a row, `runTransfer` won't start another after Cancel, but `runChange` will. Check `transfer->isCancelled()` before that.
+- A cancelled change isn't reported as a failure, and `ActionRunner::finished` says that it was cancelled. A push may have reached the remote before it was cancelled.
+- Every git command asks for passwords through `SSH_ASKPASS`, `ksshaskpass` or another `ssh-askpass`, in that order. A cancelled prompt makes git fail.
+- `GitError` and the live output never contain credentials. `GitResult::output` can, so don't show it. Show a remote's address with `shownAddress`.
 
 ### Add a confirmation
 
@@ -113,6 +127,7 @@ The repository may change while the user is thinking. Where that could lose some
 - `Repository::loadRefs` reads them all into `Refs`. Give Git a ref's `fullName`, not its `name`, which can be ambiguous.
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
+- `Repository::loadRemotes` reads the remotes' addresses, and `Remotes::defaultFor(branch)` gives the one to use for a branch.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
 
 ## File lists and diffs
@@ -172,6 +187,8 @@ Tests go through the main window, and check only what a user sees or what `git` 
 - **Confirmation:** find the `QMessageBox` called `confirmation` and check that it states the loss. Its go-ahead button is `confirmButton`. Also test that Enter and Escape both leave the repository unchanged.
 - **Failure:** cause a real one, for example with `TestRepository::setHook`, and read the labels `failureMessage` and `failureOutput`.
 - **While it runs:** `hold()` makes git wait before it changes a ref, until `release()`. Wait for `isHolding()` before checking anything.
+
+- **Network:** use local bare repositories. `tests/test_fetch.cpp` has stubs that stand in for ssh, an HTTPS login and the password prompt, and that hang. Without a stub of its own, a test's password prompts always fail.
 
 The shared behaviour of `ActionRunner` is tested there already, so other actions don't need to repeat it.
 
