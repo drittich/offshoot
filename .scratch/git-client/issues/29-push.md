@@ -1,6 +1,6 @@
 # 29: Push
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 23, 27, 28
 Spec: ../spec.md (user stories 105, 116, 117, 118, 119, 120, 124)
 
