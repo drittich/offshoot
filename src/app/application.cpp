@@ -22,16 +22,14 @@ void setUpApplication()
     QApplication::setWindowIcon(QIcon::fromTheme(QString::fromLatin1(AppInfo::id)));
 }
 
-std::unique_ptr<MainWindow> launchMainWindow(const QStringList &arguments)
+MainWindow *launchMainWindow(const QStringList &arguments)
 {
     QCommandLineParser parser;
     parser.addPositionalArgument(QStringLiteral("path"), i18n("Repository to open, or any folder inside it."), QStringLiteral("[path]"));
     KAboutData::applicationData().setupCommandLine(&parser);
     parser.process(arguments);
 
-    auto window = std::make_unique<MainWindow>();
-    // KMainWindow deletes itself when closed, but here the caller owns it.
-    window->setAttribute(Qt::WA_DeleteOnClose, false);
+    auto *window = new MainWindow;
     window->show();
     if (const QStringList paths = parser.positionalArguments(); !paths.isEmpty()) {
         window->openRepository(paths.first());

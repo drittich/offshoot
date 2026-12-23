@@ -20,16 +20,19 @@ AppDriver::AppDriver(const QStringList &arguments)
     prepareSettings();
     m_window = launchMainWindow(QStringList{QApplication::applicationFilePath()} + arguments);
     m_window->activateWindow();
-    if (!QTest::qWaitForWindowActive(m_window.get())) {
+    if (!QTest::qWaitForWindowActive(m_window.data())) {
         qFatal("The main window did not become active");
     }
 }
 
-AppDriver::~AppDriver() = default;
+AppDriver::~AppDriver()
+{
+    delete m_window.data();
+}
 
 MainWindow *AppDriver::window() const
 {
-    return m_window.get();
+    return m_window.data();
 }
 
 QString AppDriver::title() const
@@ -58,13 +61,13 @@ void AppDriver::press(const QKeySequence &keys) const
     if (!QApplication::activeWindow()) {
         // Offscreen there is no window manager to do this when a dialog closes.
         m_window->activateWindow();
-        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        QVERIFY(QTest::qWaitForWindowActive(m_window.data()));
     }
     QWidget *target = QApplication::focusWidget();
     if (!target) {
         target = QApplication::activeWindow();
     }
-    QTest::keySequence(target ? target : m_window.get(), keys);
+    QTest::keySequence(target ? target : m_window.data(), keys);
 }
 
 QAction *AppDriver::menuItem(const QString &menu, const QString &item) const
