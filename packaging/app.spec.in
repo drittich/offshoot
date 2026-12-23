@@ -1,4 +1,7 @@
 # Template: packaging/build-rpm.sh fills in the @...@ values from CMakeLists.txt.
+# "--without tests" leaves out building and running the tests.
+%bcond tests 1
+
 Name:           @APP_NAME@
 Version:        @APP_VERSION@
 Release:        1%{?dist}
@@ -22,7 +25,9 @@ BuildRequires:  cmake(KF6WidgetsAddons)
 BuildRequires:  cmake(KF6XmlGui)
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6Gui)
+%if %{with tests}
 BuildRequires:  cmake(Qt6Test)
+%endif
 BuildRequires:  cmake(Qt6Widgets)
 # For the checks
 BuildRequires:  appstream
@@ -51,7 +56,7 @@ repository and shows its history.
 
 %build
 # The macro turns tests off unless told otherwise.
-%cmake_kf6 -DBUILD_TESTING:BOOL=ON
+%cmake_kf6 -DBUILD_TESTING:BOOL=%{?with_tests:ON}%{!?with_tests:OFF}
 %cmake_build
 
 %install
@@ -62,7 +67,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/@APP_ID@.desktop
 # The app has no website yet, so a missing homepage is not treated as a warning.
 appstreamcli validate --no-net --override=url-homepage-missing=info %{buildroot}%{_metainfodir}/@APP_ID@.metainfo.xml
 # KDE's appstreamtest checks the installed copy of the metadata, if there is one, not this build's.
+%if %{with tests}
 %ctest --no-tests=error --exclude-regex '^appstreamtest$'
+%endif
 
 %files
 %doc README.md

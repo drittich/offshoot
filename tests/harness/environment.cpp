@@ -105,3 +105,18 @@ QString newTemporaryDirectory()
     QDir().mkpath(path);
     return path;
 }
+
+bool isInThisPart(int row)
+{
+    const QByteArray setting = qgetenv("TEST_PART"); // "2/6" is the second of six.
+    if (setting.isEmpty()) {
+        return true;
+    }
+    const QList<QByteArray> numbers = setting.split('/');
+    const int part = numbers.value(0).toInt();
+    const int count = numbers.value(1).toInt();
+    if (part < 1 || part > count) {
+        qFatal("TEST_PART is \"%s\", which isn't a part such as \"2/6\"", setting.constData());
+    }
+    return row % count == part - 1;
+}

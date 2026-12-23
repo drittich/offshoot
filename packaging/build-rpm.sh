@@ -1,9 +1,15 @@
 #!/bin/bash
 # Builds the RPMs from the last commit into build/rpm/.
 #
-# Usage: packaging/build-rpm.sh [rpmbuild-options]
+# Usage: packaging/build-rpm.sh [--quick] [rpmbuild-options]
 # The default option is -ba (source and binary packages); -bs builds only the source package.
+# --quick builds only the binary package and leaves out the tests. Use it for a commit that has passed them.
 set -euo pipefail
+
+if [[ ${1:-} == --quick ]]; then
+    shift
+    set -- -bb --without tests "$@"
+fi
 
 cd "$(dirname "$0")/.."
 
