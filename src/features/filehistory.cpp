@@ -24,20 +24,25 @@ std::optional<FileRevision> selectedChangedFile(const MainWindow *window)
         return {};
     }
     const ChangedFile &file = selected->file;
-    const FileRevision before{.commit = comparison->from.commit, .path = file.oldPath.isEmpty() ? file.path : file.oldPath};
-    if (comparison->to.isUncommitted()) {
+    const auto &[from, to] = *comparison;
+    // Uncommitted work is based on HEAD.
+    const QString &head = window->head().commit;
+    const FileRevision before{.commit = from.isUncommitted() ? head : from.commit, .path = file.oldPath.isEmpty() ? file.path : file.oldPath};
+    if (to.isUncommitted()) {
         const bool isNew = file.status == ChangedFile::Status::Added || file.status == ChangedFile::Status::Untracked;
-        const QString commit = before.commit.isEmpty() ? window->head().commit : before.commit;
-        return isNew || commit.isEmpty() ? std::nullopt : std::optional(FileRevision{commit, before.path});
+        const FileRevision committed = isNew ? FileRevision{.commit = head, .path = file.path} : before;
+        // A file added since an earlier commit can be in HEAD.
+        const bool cannotBeInHead = isNew && (from.kind != Revision::Kind::Commit || from.commit == head);
+        return cannotBeInHead || committed.commit.isEmpty() ? std::nullopt : std::optional(committed);
     }
-    if (file.status == ChangedFile::Status::Deleted && !before.commit.isEmpty()) {
-        // If the two aren't parent and child, the second may never have had the file.
-        const std::optional<Commit> after = window->revisionGrid()->findCommit(comparison->to.commit);
-        if (!after || !after->parents.contains(before.commit)) {
-            return before;
+    if (file.status == ChangedFile::Status::Deleted) {
+        // Unless they are parent and child, the second commit may never have had the file.
+        const std::optional<Commit> after = window->revisionGrid()->findCommit(to.commit);
+        if (!after || !after->parents.contains(from.commit)) {
+            return before.commit.isEmpty() ? std::nullopt : std::optional(before);
         }
     }
-    return FileRevision{comparison->to.commit, file.path};
+    return FileRevision{.commit = to.commit, .path = file.path};
 }
 
 /// The file selected in the tab that is in front.

@@ -26,4 +26,5 @@ From a changed file or the file tree I can open a File History window showing on
 - Uncommitted changes open the history of the committed file. H is disabled for a file that no commit has yet, and for folders.
 - A parent link in the Commit tab goes to the main window if that commit didn't change the file.
 - The window opens on the Diff tab. Ctrl+1 goes to the commits and Ctrl+2 to Ctrl+4 to the tabs; the spec has no keys for this window. Ctrl+5 is free for Blame.
-- History appears when the search has finished, not row by row. It hasn't been timed on a very large repository.
+- History appears when the search has finished, not row by row. The Git commands for a renamed file in a generated repository of 100,000 commits took about 7 seconds together, run by hand at a load average of about 60.
+- If a file's rename is staged and it then has further unstaged changes, H on the Working directory row finds nothing, because HEAD doesn't have the new name. H on the Commit index row works.

@@ -160,6 +160,7 @@ private Q_SLOTS:
     void unusualPathsWork_data();
     void unusualPathsWork();
     void uncommittedChangesHaveHistory();
+    void comparedCommitsHaveHistory();
     void refreshAddsNewCommits();
     void mainWindowStaysUsableWhileLoading();
     void closingWhileLoadingIsSafe();
@@ -513,6 +514,30 @@ void TestFileHistory::uncommittedChangesHaveHistory()
 
     openHistory(app, u"Commit index"_s, u"moved"_s);
     QCOMPARE(app.subjects(), QStringList({u"Edit again"_s, u"Rename"_s, u"Edit"_s, u"Create"_s}));
+}
+
+void TestFileHistory::comparedCommitsHaveHistory()
+{
+    TestRepository repository;
+    repository.commit(u"Base"_s);
+    repository.git({u"switch"_s, u"--quiet"_s, u"--create"_s, u"side"_s});
+    repository.write(u"only here"_s, "text\n");
+    repository.commit(u"Side"_s);
+    repository.git({u"switch"_s, u"--quiet"_s, u"main"_s});
+    repository.commit(u"Main"_s);
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.selectedSubjects().isEmpty());
+    app.clickCommit(u"Side"_s);
+    app.clickCommit(u"Main"_s, Qt::ControlModifier);
+    app.press(Qt::CTRL | Qt::Key_3);
+    QTRY_VERIFY(app.find<QTreeWidget>(u"fileList"_s)->topLevelItemCount() > 0);
+
+    // The target never had this file, so it seems deleted there.
+    chooseChangedFile(app, u"only here, deleted"_s);
+    app.press(Qt::Key_H);
+
+    waitForHistory(app);
+    QCOMPARE(app.subjects(), QStringList(u"Side"_s));
 }
 
 void TestFileHistory::refreshAddsNewCommits()
