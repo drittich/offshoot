@@ -43,6 +43,8 @@ public:
     void openRepository(const QString &path);
     /// Opens a repository from the recent list. If it is gone, says so and offers to remove it from the list.
     void openRecentRepository(const QString &root);
+    /// Opens another worktree of the open repository. If that isn't possible, says why and keeps the current one.
+    void openWorktree(const Worktree &worktree);
     /// Closes the open repository and returns to the start view.
     void closeRepository();
     /// Reads the open repository again.

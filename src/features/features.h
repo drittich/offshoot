@@ -14,6 +14,7 @@ void addFileTree(MainWindow *window);
 void addExternalTools(MainWindow *window);
 void addFileHistory(MainWindow *window);
 void addRefs(MainWindow *window);
+void addOpenWorktree(MainWindow *window);
 void addBranchAndTagCommands(MainWindow *window);
 void addCheckout(MainWindow *window);
 void addReset(MainWindow *window);

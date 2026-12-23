@@ -25,7 +25,7 @@
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
 - To place a command in a second menu, call `commands->addToMenu(id, menu, section)`.
 - `MenuId::ChangedFile` is the context menu of the Diff tab's file list, and `MenuId::TreeFile` that of the File tree tab. See "File tree".
-- `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`, as `features/checkout.cpp` does.
+- `MenuId::Ref` is the context menu of the left panel's refs, and `MenuId::Worktree` that of its worktrees. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`, as `features/checkout.cpp` does.
 
 ### Shortcuts
 
@@ -224,7 +224,8 @@ Then:
 - `Worktree::path` holds bytes. Show it with `pathText`, and pass the bytes to Git.
 - `isMissing` means that the folder is gone, also for a locked worktree, about which Git says nothing. `isPrunable` means that Git would remove the entry, although the folder may still exist.
 - If the Git directory is elsewhere, as in a submodule, Git gives that as the main worktree's path. `loadWorktrees` corrects this only while the main one is open.
-- `RefsTree` lists them. `selectedRef()` is empty for a worktree, so commands about refs are disabled there. `selectedWorktree()` gives the worktree, and `MenuId::Worktree` is its context menu.
+- `RefsTree` lists them. `selectedWorktree()` gives the selected one. `selectedRef()` is empty for a worktree, so commands about refs are disabled there.
+- Open one with `MainWindow::openWorktree`, not `openRepository`. It explains a folder that is missing, disconnected or can't be named in a `QString`, and never opens a repository around it instead.
 - The history starts at the HEADs of other worktrees too, unless it is limited to certain branches.
 - `features/worktreeremoval.cpp` removes them. `loadWorktreeRemoval` finds everything that would be lost, and `removeWorktree` reads it all again and refuses if anything differs. Anything new that could be lost belongs in `WorktreeRemoval`.
 - Git deletes ignored files, and other worktrees and repositories inside the folder, without having to be forced. It wants to be forced if there are submodules, even if nothing is lost.

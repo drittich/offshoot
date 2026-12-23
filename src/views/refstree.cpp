@@ -301,6 +301,8 @@ RefsTree::RefsTree(QWidget *parent)
     connect(m_tree, &QTreeWidget::itemDoubleClicked, this, [this] {
         if (selectedRef()) {
             Q_EMIT refDoubleClicked();
+        } else if (selectedWorktree()) {
+            Q_EMIT worktreeDoubleClicked();
         }
     });
     connect(m_search, &QLineEdit::textChanged, this, &RefsTree::search);
