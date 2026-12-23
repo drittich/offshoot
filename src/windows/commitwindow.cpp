@@ -10,6 +10,7 @@
 #include "views/textview.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
+#include "windows/conflictwindow.h"
 #include "windows/mainwindow.h"
 #include "windows/messageeditor.h"
 #include "windows/viewercommands.h"
@@ -527,6 +528,10 @@ QList<ChangedFile> CommitWindow::stageableFiles() const
 void CommitWindow::stage(const QList<ChangedFile> &files)
 {
     m_unstaged->preferNextFile();
+    if (std::ranges::contains(files, ChangedFile::Status::Conflicted, &ChangedFile::status)) {
+        stageResolved(mainWindow(), files, this);
+        return;
+    }
     mainWindow()->actions()->run(
         i18n("The files could not be staged."),
         [files](const Repository &repository, const auto &done) {

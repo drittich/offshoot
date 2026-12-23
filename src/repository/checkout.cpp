@@ -5,7 +5,6 @@
 
 #include <KLocalizedString>
 
-#include <QDir>
 #include <QFile>
 
 #include <algorithm>
@@ -29,16 +28,6 @@ GitArguments switchArguments(const CheckoutTarget &target)
         arguments << "--detach" << target.commit.toLatin1();
     }
     return arguments;
-}
-
-/// Whether an operation is under way that a checkout can't go together with, and a stash would even cancel.
-bool isOperationUnfinished(const QString &gitDirectory)
-{
-    return std::ranges::any_of(
-        std::initializer_list<const char *>{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"},
-        [directory = QDir(gitDirectory)](const char *name) {
-            return directory.exists(QLatin1String(name));
-        });
 }
 
 /**
@@ -151,22 +140,6 @@ QList<ChangedFile> WorkingTreeStatus::tracked() const
         }
     }
     return files;
-}
-
-void Repository::unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const
-{
-    m_git.runChange({"rev-parse", "--absolute-git-dir"}, [done, then](const GitResult &result) {
-        if (!result.ok()) {
-            done(std::unexpected(result.error));
-        } else if (isOperationUnfinished(QFile::decodeName(result.output.chopped(1)))) {
-            done(std::unexpected(GitError{
-                .command = {},
-                .output = i18n("A merge, rebase, cherry-pick or revert is unfinished in this working tree. Finish or abort it first."),
-            }));
-        } else {
-            then();
-        }
-    });
 }
 
 void Repository::checkOut(const CheckoutTarget &target, Callback<void> done) const
