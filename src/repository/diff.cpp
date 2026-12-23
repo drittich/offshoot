@@ -154,6 +154,9 @@ FileDiff parsePatch(const QByteArray &patch)
 /// Laying out a line takes the UI much longer than the same text on many lines.
 constexpr qsizetype longestQuickLine = 50'000;
 
+/// More lines of context than any file has.
+constexpr int everyLine = 1'000'000'000;
+
 /// The command that writes the diff of one file, in the format that @p options choose.
 GitArguments fileDiffCommand(const Comparison &comparison, const ChangedFile &file, GitArguments options)
 {
@@ -210,13 +213,14 @@ Request Repository::loadChanges(const Comparison &comparison, Callback<QList<Cha
     return Request(request);
 }
 
-Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile &file, qsizetype sizeLimit, Callback<FileDiff> done) const
+Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile &file, const DiffOptions &options, qsizetype sizeLimit, Callback<FileDiff> done) const
 {
     const auto request = GitRunner::newRequest();
     const auto patch = std::make_shared<QByteArray>();
-    const auto countLines = [weak = std::weak_ptr(request), git = m_git, comparison, file, done] {
+    const GitArguments whitespace = options.ignoreWhitespace ? GitArguments{"--ignore-all-space"} : GitArguments();
+    const auto countLines = [weak = std::weak_ptr(request), git = m_git, comparison, file, whitespace, done] {
         // Starting another command stops the one that was writing the patch.
-        git.run(weak.lock(), fileDiffCommand(comparison, file, {"--numstat", "-z"}), [done, file](const GitResult &result) {
+        git.run(weak.lock(), fileDiffCommand(comparison, file, GitArguments{"--numstat", "-z"} + whitespace), [done, file](const GitResult &result) {
             if (!diffSucceeded(result, file)) {
                 done(std::unexpected(result.error));
                 return;
@@ -229,9 +233,10 @@ Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile
             done(FileDiff{.patch = {}, .lines = {}, .isTooLarge = true, .addedLines = fields.value(0).toInt(), .removedLines = fields.value(1).toInt()});
         });
     };
+    const QByteArray context = "-U" + QByteArray::number(options.entireFile ? everyLine : options.contextLines);
     m_git.run(
         request,
-        fileDiffCommand(comparison, file, {"-p", "-U3", "--src-prefix=a/", "--dst-prefix=b/"}),
+        fileDiffCommand(comparison, file, GitArguments{"-p", context, "--src-prefix=a/", "--dst-prefix=b/"} + whitespace),
         [patch, sizeLimit, done, file, root = m_root](const GitResult &result) {
             if (patch->isEmpty() && file.status == ChangedFile::Status::Untracked && QFileInfo(root + u'/' + QFile::decodeName(file.path)).isDir()) {
                 done(FileDiff{}); // Git can't compare a repository or a link to a folder with nothing.

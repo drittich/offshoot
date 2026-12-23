@@ -18,6 +18,7 @@ class QTabWidget;
 class RefsTree;
 class RevisionGrid;
 class StartView;
+class ViewerCommands;
 
 /**
  * The application's main window: it owns the open repository and the panels that show it.
@@ -49,6 +50,8 @@ public:
     CommandRegistry *commands() const;
     /// Runs everything that changes the repository.
     ActionRunner *actions() const;
+    /// The keys and context menu that every text viewer needs.
+    ViewerCommands *viewerCommands() const;
     RevisionGrid *revisionGrid() const;
     CommitView *commitView() const;
 
@@ -87,6 +90,7 @@ private:
 
     CommandRegistry *m_commands;
     ActionRunner *m_actions;
+    ViewerCommands *m_viewerCommands;
     /// Close the window once the running change has succeeded.
     bool m_isClosing = false;
     KMessageWidget *m_message;
