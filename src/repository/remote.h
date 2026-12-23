@@ -37,6 +37,8 @@ struct Remotes {
     QHash<QString, bool> rebasesBranch;
     /// Whether "git pull" rebases the other branches.
     bool rebases = false;
+    /// Whether "git push" sends a branch to its upstream even if that has another name.
+    bool pushesToUpstream = false;
     /// Whether a fetch from all remotes prunes unless told otherwise.
     bool prunes = false;
 

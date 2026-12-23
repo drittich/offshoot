@@ -563,7 +563,7 @@ void TestBranchesAndTags::refMenuOffersWhatApplies_data()
     const QString remove = u"Delete…"_s;
     QTest::newRow("branch") << QString() << u"topic"_s << QStringList{checkOut, createBranch, createTag, rename, remove};
     QTest::newRow("current branch") << QString() << u"main (1↑)"_s << QStringList{createBranch, createTag, rename};
-    QTest::newRow("remote branch") << u"origin (1)"_s << u"main"_s << QStringList{checkOut, merge, createBranch, createTag};
+    QTest::newRow("remote branch") << u"origin (1)"_s << u"main"_s << QStringList{checkOut, merge, createBranch, createTag, remove};
     QTest::newRow("tag") << u"Tags (2)"_s << u"v1"_s << QStringList{checkOut, createBranch, createTag, remove};
     QTest::newRow("tag of a file") << u"Tags (2)"_s << u"file"_s << QStringList{remove};
     QTest::newRow("stash") << u"Stashes (1)"_s << u"stash@{0}: On main: Work"_s << QStringList{u"Apply Stash"_s, u"Pop Stash"_s, u"Drop Stash…"_s};

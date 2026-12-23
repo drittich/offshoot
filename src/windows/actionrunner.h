@@ -14,6 +14,16 @@ class MainWindow;
 class QWidget;
 class Transfer;
 
+/// What to add to the dialog that reports a failure.
+struct FailureAdvice {
+    /// Why the change failed and what to do now. Empty adds nothing.
+    QString text = {};
+    /// A button that does it, such as "Pull". Empty for none.
+    QString button = {};
+    QString icon = {};
+    std::function<void()> run = {};
+};
+
 /**
  * Runs everything that changes the repository, one change at a time.
  *
@@ -34,6 +44,9 @@ public:
     template<typename T>
     using Read = std::function<Request(const Repository &, Repository::Callback<T>)>;
 
+    /// Called if a change fails, to explain that better than its output does.
+    using Advise = std::function<FailureAdvice()>;
+
     explicit ActionRunner(MainWindow *window);
     ~ActionRunner() override;
 
@@ -48,7 +61,7 @@ public:
      * Runs a change that uses the network. A dialog shows its output and can cancel it, which isn't reported as a failure.
      * @p title says what is happening, such as "Fetching from “origin”".
      */
-    void runNetwork(const QString &title, const QString &failure, const NetworkChange &change);
+    void runNetwork(const QString &title, const QString &failure, const NetworkChange &change, const Advise &advise = {});
     /// Whether the running change can be cancelled.
     bool canCancel() const;
     void cancel();
@@ -79,15 +92,17 @@ public:
     void runNetworkWithResult(const QString &title,
                               const QString &failure,
                               const std::function<void(const Repository &, const std::shared_ptr<Transfer> &, Repository::Callback<T>)> &change,
-                              const std::function<void(const T &)> &then)
+                              const std::function<void(const T &)> &then,
+                              const Advise &advise = {})
     {
         if (!canStart(failure)) {
             return;
         }
         const auto keep = keepResult(then);
-        runNetwork(title, failure, [keep, change](const Repository &repository, const std::shared_ptr<Transfer> &transfer, const auto &done) {
+        const NetworkChange run = [keep, change](const Repository &repository, const std::shared_ptr<Transfer> &transfer, const auto &done) {
             change(repository, transfer, keep(done));
-        });
+        };
+        runNetwork(title, failure, run, advise);
     }
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another
@@ -145,7 +160,8 @@ private:
     std::shared_ptr<Repository> openRepository() const;
     bool canStart(const QString &failure);
     void setPreparing(bool preparing);
-    void showFailure(const QString &failure, const GitError &error, QWidget *origin = nullptr);
+    void start(const QString &failure, const Change &change, QWidget *origin, const Advise &advise);
+    void showFailure(const QString &failure, const GitError &error, QWidget *origin = nullptr, const FailureAdvice &advice = {});
 
     MainWindow *m_window;
     Request m_preparing;

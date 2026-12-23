@@ -13,9 +13,9 @@
 
 RemoteBranchFields::RemoteBranchFields(const Remotes &remotes, const Refs &refs, const QString &localBranch, QWidget *parent)
     : QWidget(parent)
+    , m_remotes(remotes)
     , m_refs(refs)
     , m_localBranch(localBranch)
-    , m_upstream(remotes.upstreamOf(localBranch))
     , m_remote(new QComboBox)
     , m_branch(new QComboBox)
     , m_problem(createText({}))
@@ -53,6 +53,16 @@ RemoteBranchFields::RemoteBranchFields(const Remotes &remotes, const Refs &refs,
     connect(m_branch, &QComboBox::editTextChanged, this, &RemoteBranchFields::check);
 }
 
+void RemoteBranchFields::suggestFor(const QString &localBranch)
+{
+    m_localBranch = localBranch;
+    m_suggestsNewBranch = true;
+    if (const Remote *suggested = m_remotes.defaultFor(localBranch)) {
+        m_remote->setCurrentText(suggested->name);
+    }
+    listBranches();
+}
+
 QString RemoteBranchFields::remote() const
 {
     return m_remote->currentText();
@@ -83,9 +93,9 @@ void RemoteBranchFields::listBranches()
         }
     }
     QString suggested;
-    if (m_upstream && m_upstream->remote == remote()) {
-        suggested = m_upstream->branch;
-    } else if (names.contains(m_localBranch)) {
+    if (const std::optional<PullSource> upstream = m_remotes.upstreamOf(m_localBranch); upstream && upstream->remote == remote()) {
+        suggested = upstream->branch;
+    } else if (m_suggestsNewBranch || names.contains(m_localBranch)) {
         suggested = m_localBranch;
     }
     m_branch->clear();

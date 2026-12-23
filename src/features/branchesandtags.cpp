@@ -1,4 +1,5 @@
 #include "features/features.h"
+#include "features/push.h"
 
 #include "app/commandregistry.h"
 #include "views/refstree.h"
@@ -292,8 +293,19 @@ void addRefMenuCommands(MainWindow *window)
         .menu = MenuId::Ref,
         .section = 30,
         .changesRepository = true,
-        .run = [window, tree] { deleteRef(window, *tree->selectedRef()); },
-        .isAvailable = applies(canDelete),
+        .run =
+            [window, tree] {
+                if (const Ref ref = *tree->selectedRef(); ref.kind == Ref::Kind::RemoteBranch) {
+                    deleteRemoteBranch(window, ref);
+                } else {
+                    deleteRef(window, ref);
+                }
+            },
+        .isAvailable =
+            [window, tree] {
+                const std::optional<Ref> ref = tree->selectedRef();
+                return ref && (canDelete(*ref) || canDeleteRemoteBranch(window, *ref));
+            },
     });
 }
 }

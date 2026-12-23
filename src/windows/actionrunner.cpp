@@ -41,13 +41,18 @@ bool ActionRunner::isRunning() const
 
 void ActionRunner::run(const QString &failure, const Change &change, QWidget *origin)
 {
+    start(failure, change, origin, {});
+}
+
+void ActionRunner::start(const QString &failure, const Change &change, QWidget *origin, const Advise &advise)
+{
     if (!canStart(failure)) {
         return;
     }
     m_isRunning = true;
     m_window->commands()->setChangesAllowed(false);
     // The change goes on even if the window is gone by then.
-    change(*openRepository(), [self = QPointer(this), failure, origin = QPointer(origin)](const std::expected<void, GitError> &result) {
+    change(*openRepository(), [self = QPointer(this), failure, origin = QPointer(origin), advise](const std::expected<void, GitError> &result) {
         if (!self) {
             return;
         }
@@ -57,13 +62,13 @@ void ActionRunner::run(const QString &failure, const Change &change, QWidget *or
         self->m_window->commands()->setChangesAllowed(true);
         self->m_window->refresh();
         if (!result && !cancelled) {
-            self->showFailure(failure, result.error(), origin);
+            self->showFailure(failure, result.error(), origin, advise ? advise() : FailureAdvice{});
         }
         Q_EMIT self->finished(result.has_value(), cancelled);
     });
 }
 
-void ActionRunner::runNetwork(const QString &title, const QString &failure, const NetworkChange &change)
+void ActionRunner::runNetwork(const QString &title, const QString &failure, const NetworkChange &change, const Advise &advise)
 {
     if (!canStart(failure)) {
         return;
@@ -75,9 +80,10 @@ void ActionRunner::runNetwork(const QString &title, const QString &failure, cons
         dialog->deleteLater();
     });
     dialog->show();
-    run(failure, [change, transfer = m_transfer](const Repository &repository, const auto &done) {
+    const Change run = [change, transfer = m_transfer](const Repository &repository, const auto &done) {
         change(repository, transfer, done);
-    });
+    };
+    start(failure, run, nullptr, advise);
 }
 
 bool ActionRunner::canCancel() const
@@ -113,7 +119,7 @@ void ActionRunner::setPreparing(bool preparing)
     m_window->commands()->setChangesAllowed(!m_isPreparing && !m_isRunning);
 }
 
-void ActionRunner::showFailure(const QString &failure, const GitError &error, QWidget *origin)
+void ActionRunner::showFailure(const QString &failure, const GitError &error, QWidget *origin, const FailureAdvice &advice)
 {
     auto *dialog = new QDialog(origin ? origin : m_window);
     dialog->setObjectName(QStringLiteral("failureDialog"));
@@ -121,6 +127,9 @@ void ActionRunner::showFailure(const QString &failure, const GitError &error, QW
     dialog->setWindowTitle(i18nc("@title:window", "Command Failed"));
 
     QString text = failure;
+    if (!advice.text.isEmpty()) {
+        text += QStringLiteral("\n\n") + advice.text;
+    }
     if (!error.lockFile.isEmpty()) {
         text += QStringLiteral("\n\n")
             + i18n("This lock file exists:\n%1\n\nAnother Git command may be using the repository. If you are sure that none is, the file was left "
@@ -141,6 +150,18 @@ void ActionRunner::showFailure(const QString &failure, const GitError &error, QW
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    if (!advice.button.isEmpty()) {
+        QPushButton *remedy = buttons->addButton(advice.button, QDialogButtonBox::AcceptRole);
+        remedy->setObjectName(QStringLiteral("failureRemedy"));
+        remedy->setIcon(QIcon::fromTheme(advice.icon));
+        connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+        // The advice is about the repository that is open now.
+        connect(dialog, &QDialog::accepted, m_window, [this, run = advice.run, repository = openRepository()] {
+            if (repository == openRepository()) {
+                run();
+            }
+        });
+    }
 
     auto *layout = new QVBoxLayout(dialog);
     layout->addWidget(message);

@@ -43,6 +43,10 @@ Remotes parseRemotes(const QByteArray &output)
             remotes.rebases = asksForRebase(value);
             continue;
         }
+        if (key == "push.default") {
+            remotes.pushesToUpstream = value == "upstream" || value == "tracking"; // The old name of the same.
+            continue;
+        }
         // The name in the middle may itself contain dots.
         const qsizetype nameStart = key.indexOf('.') + 1;
         const qsizetype nameEnd = key.lastIndexOf('.');
@@ -144,7 +148,7 @@ QString remoteNameProblem(const QString &name, const QList<Remote> &existing)
 Request Repository::loadRemotes(Callback<Remotes> done) const
 {
     const auto request = GitRunner::newRequest();
-    const GitArguments arguments{"config", "-z", "--get-regexp", "^(remote\\..*\\.(url|pushurl|prune)|branch\\..*\\.(remote|merge|rebase)|fetch\\.prune|pull\\.rebase)$"};
+    const GitArguments arguments{"config", "-z", "--get-regexp", "^(remote\\..*\\.(url|pushurl|prune)|branch\\..*\\.(remote|merge|rebase)|fetch\\.prune|pull\\.rebase|push\\.default)$"};
     m_git.run(request, arguments, [done](const GitResult &result) {
         // Exit code 1 means that nothing matches.
         if (result.ok() || result.exitCode == 1) {

@@ -21,6 +21,7 @@ void addFeatures(MainWindow *window)
     addUnfinishedOperation(window);
     addRemoteCommands(window);
     addPull(window);
+    addPush(window);
     addWorkingTree(window);
     addCommit(window);
     addCorrections(window);

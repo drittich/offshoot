@@ -67,9 +67,11 @@ private:
     /// Why nothing can be committed now, in words for the user. Empty if it can.
     QString commitProblem() const;
     void updateCommitState();
-    /// Asks first if that would amend a commit that is on a remote.
-    void commit();
-    void runCommit();
+    /// Whether there is a branch to push and a remote to push it to.
+    bool canPush() const;
+    /// Asks first if that would amend a commit that is on a remote. With @p thenPush, pushes the branch once the commit exists.
+    void commit(bool thenPush);
+    void runCommit(bool thenPush);
 
     /// Reads the files again.
     void reload();
