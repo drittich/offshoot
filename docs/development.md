@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | `src/git/` | `GitRunner` runs git processes. `Request` is the handle to a running read. | Qt only |
 | `src/repository/` | `Repository`, the UI's only way to Git, and plain structs such as `Commit`. Command lines and parsing stay here. | `git/` |
-| `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/` |
+| `src/graph/` | `GraphLayout` arranges commits into the lanes and lines of the commit graph. | Qt Core only |
+| `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/` |
 | `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
 | `src/app/` | Startup, `CommandRegistry`, `RecentRepositories` (stored settings) and the generated `appinfo.h`. | |
@@ -101,5 +102,15 @@ Harness, in `tests/harness/`:
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
 - **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)` and `subjects()`. `find` sees only visible widgets, in any window.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
-- **`Fixtures`** has `empty`, `linear`, `merged`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
+- **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.
+
+## Check performance
+
+```sh
+cmake --build build --target benchmark
+```
+
+This opens a generated repository of 100,000 commits, and fails if the first rows take a second or more. It isn't part of the normal test run, and its result depends on what else the machine is doing.
+
+`RevisionModel` inserts rows in batches, because a view lays out all its rows again after each insertion. After `append` a commit may not have a row yet, so react to `rowsInserted` instead.

@@ -107,6 +107,8 @@ QProcessEnvironment gitEnvironment()
     environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
     environment.insert(QStringLiteral("GIT_OPTIONAL_LOCKS"), QStringLiteral("0"));
+    // Otherwise git log writes to a pipe after every single commit.
+    environment.insert(QStringLiteral("GIT_FLUSH"), QStringLiteral("0"));
     return environment;
 }
 

@@ -1,11 +1,13 @@
 #pragma once
 
+#include "graph/graphlayout.h"
 #include "repository/commit.h"
 #include "repository/ref.h"
 
 #include <QAbstractTableModel>
 #include <QHash>
 #include <QList>
+#include <QTimer>
 
 /// The rows and columns of the revision grid.
 class RevisionModel : public QAbstractTableModel
@@ -18,18 +20,25 @@ public:
         AuthorColumn,
         DateColumn,
         ShaColumn,
+        /// Shown first, but numbered last so that a row's first column has its subject.
+        GraphColumn,
         ColumnCount,
     };
 
     enum Role {
+        /// The GraphRow to draw, for any column.
+        GraphRole = Qt::UserRole,
         /// The commit's refs as a QList<Ref>, in the order to show them.
         RefsRole = Qt::UserRole + 100,
     };
 
-    using QAbstractTableModel::QAbstractTableModel;
+    explicit RevisionModel(QObject *parent = nullptr);
 
     void clear();
+    /// Adds rows at the end. While many are arriving, they may appear a moment later.
     void append(const QList<Commit> &commits);
+    /// Call when the history has been read, or has failed, so no more commits will come.
+    void finish();
     void setRefs(const QList<Ref> &refs);
 
     /// The row of a commit, searching from row @p from, or -1.
@@ -41,6 +50,13 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
 private:
+    void insertWaiting();
+    QString describeGraph(int row) const;
+
     QList<Commit> m_commits;
+    GraphLayout m_graph;
+    /// Commits that have no row yet.
+    QList<Commit> m_waiting;
+    QTimer m_insertTimer;
     QHash<QString, QList<Ref>> m_refs;
 };

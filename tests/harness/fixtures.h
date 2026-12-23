@@ -14,6 +14,9 @@ TestRepository linear(int count = 3);
 /// "Base" on main, then "Feature work" on branch feature and "Main work" on main, merged by "Merge feature".
 TestRepository merged();
 
+/// @p count generated commits, "Change 1" being the root: main keeps merging four short-lived topics.
+TestRepository large(int count);
+
 /// linear() with HEAD detached at "Commit 2". Main still points at "Commit 3".
 TestRepository detachedHead();
 

@@ -20,3 +20,8 @@ foreach(test_source IN LISTS test_sources)
     add_test(NAME ${test_name} COMMAND ${test_name})
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 300)
 endforeach()
+
+# Opt-in performance check: build and run it with "cmake --build build --target benchmark".
+add_executable(benchmark_history EXCLUDE_FROM_ALL benchmark_history.cpp)
+target_link_libraries(benchmark_history PRIVATE testharness)
+add_custom_target(benchmark COMMAND benchmark_history USES_TERMINAL)
