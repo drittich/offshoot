@@ -35,11 +35,11 @@ By pictures made without a display, with KDE's platform theme and the Breeze sty
 - [x] Text, graph, labels, diffs and blame are readable. Fixed: dim symbols and comments on changed lines, and line numbers slightly lower than their lines.
 - [x] Nothing overlaps or is cut off. Fixed: overlapping text in the Reset dialog and cut off text in others with a large font or a small screen, a very narrow Message column, and cut off keys in the shortcut editor.
 - [x] Every key of the spec's table works in its context, from every panel (tests).
-- [x] Dialogs: initial focus, Tab order, unique letters, Escape (tests of 24 dialogs). Unique letters in all of the main window's menus, and context menus from the keyboard (tests).
+- [x] Dialogs: initial focus, Tab order, unique letters, Escape (tests of 26 dialogs). Unique letters in all of the main window's menus, and context menus from the keyboard (tests).
 
 Seen but left alone: on a selected row without the focus, Breeze Light draws some icons white on pale blue. The icons come from the theme.
 
-Not in the pictures: the progress dialog during a transfer, adding or editing a remote, the branch filter and the question before a detached checkout. The last three are in the keyboard and large font tests. The progress dialog is in neither. The failure dialog is in the pictures but not in those tests. Both have only a button or two, and the focus starts on Cancel or Close.
+Not in the pictures: the progress dialog during a transfer, adding or editing a remote, the branch filter and the question before a detached checkout. All four, and the failure dialog, are in the keyboard and large font tests. (The progress and failure dialogs were added to them after the final review.)
 
 ### Checklist: not checked, needs a person
 

@@ -172,6 +172,8 @@ void TestDialogKeys::everyControlCanBeReached_data()
     QTest::newRow("pull") << none << none << u"remote.pull"_s << u"pullDialog"_s << none;
     QTest::newRow("push") << none << none << u"remote.push"_s << u"pushDialog"_s << none;
     QTest::newRow("fetch") << none << none << u"remote.fetch"_s << u"fetchDialog"_s << u"fetchRemote"_s;
+    QTest::newRow("transfer") << none << none << u"remote.quickFetch"_s << u"transferDialog"_s << u"transferCancel"_s;
+    QTest::newRow("failure") << none << none << u"remote.quickFetch"_s << u"failureDialog"_s << none;
     QTest::newRow("remotes") << none << none << u"remote.manage"_s << u"remotesDialog"_s << u"remotesList"_s;
     QTest::newRow("add remote") << none << none << u"remote.manage"_s << u"remoteDialog"_s << u"remoteName"_s;
     QTest::newRow("filter by branch") << none << none << u"grid.matchingBranches"_s << u"branchFilterDialog"_s << none;
@@ -187,6 +189,14 @@ QWidget *TestDialogKeys::openDialog()
     QFETCH(const QString, ref);
     QFETCH(const QString, command);
     QFETCH(const QString, dialog);
+    if (dialog == u"transferDialog") {
+        // A connection that never answers.
+        m_repository->git({u"remote"_s, u"set-url"_s, u"origin"_s, u"ssh://host.invalid/remote.git"_s});
+        m_repository->git({u"config"_s, u"ssh.variant"_s, u"simple"_s});
+        m_repository->git({u"config"_s, u"core.sshCommand"_s, u"sh -c 'exec sleep 60'"_s});
+    } else if (dialog == u"failureDialog") {
+        m_repository->git({u"remote"_s, u"set-url"_s, u"origin"_s, newTemporaryDirectory() + u"/missing.git"_s});
+    }
     QAction *action = m_app->window()->commands()->action(command);
     if (!commit.isEmpty()) {
         m_app->clickCommit(commit);

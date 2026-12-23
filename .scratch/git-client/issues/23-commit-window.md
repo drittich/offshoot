@@ -30,3 +30,5 @@ I can open a Commit window, choose which files to include, write a message and c
 - Ctrl+N and Ctrl+P stay within the list whose file is shown.
 - For ticket 24: until it keeps unfinished messages, closing the window or the repository drops the message without asking, even if a commit that is still running then fails.
 - The message prepared by Git for a merge or squash isn't filled in; tickets 18 and 19 can add that.
+- Known limit: each stage or unstage refreshes everything, including the history, as any change by the app does. The Commit window doesn't wait for the history.
+- Known limit: a local command can't be cancelled, so a commit hook that hangs has to be ended outside the app. Until then the app makes no other changes. Fetch, pull and push can be cancelled.
