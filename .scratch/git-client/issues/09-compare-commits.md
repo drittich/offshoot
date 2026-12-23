@@ -1,6 +1,6 @@
 # 09: Compare two commits
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 06, 08
 Spec: ../spec.md (user stories 38, 39, 40, 41, 42, 44)
 
