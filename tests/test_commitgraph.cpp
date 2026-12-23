@@ -21,8 +21,12 @@ namespace
 QString describeRow(const QTreeView *grid, int row)
 {
     // Accessible descriptions reach the screen reader through this interface.
-    QAccessibleInterface *cell = QAccessible::queryAccessibleInterface(const_cast<QTreeView *>(grid))->tableInterface()->cellAt(row, 0);
-    return cell->text(QAccessible::Description);
+    QAccessibleTableInterface *table = QAccessible::queryAccessibleInterface(const_cast<QTreeView *>(grid))->tableInterface();
+    // The view lays out newly loaded rows a moment after the model has them.
+    if (!QTest::qWaitFor([table, row] { return row < table->rowCount(); })) {
+        return u"The view has no row %1"_s.arg(row);
+    }
+    return table->cellAt(row, 0)->text(QAccessible::Description);
 }
 
 QString describe(const AppDriver &app, const QString &subject)

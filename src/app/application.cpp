@@ -17,14 +17,14 @@ void setUpApplication()
     KAboutData::setApplicationData(about);
 }
 
-std::unique_ptr<MainWindow> launchMainWindow(const QStringList &arguments)
+MainWindow *launchMainWindow(const QStringList &arguments)
 {
     QCommandLineParser parser;
     parser.addPositionalArgument(QStringLiteral("path"), i18n("Repository to open, or any folder inside it."), QStringLiteral("[path]"));
     KAboutData::applicationData().setupCommandLine(&parser);
     parser.process(arguments);
 
-    auto window = std::make_unique<MainWindow>();
+    auto *window = new MainWindow;
     window->show();
     if (const QStringList paths = parser.positionalArguments(); !paths.isEmpty()) {
         window->openRepository(paths.first());

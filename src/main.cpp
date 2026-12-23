@@ -7,6 +7,6 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     setUpApplication();
-    const auto window = launchMainWindow(app.arguments());
+    launchMainWindow(app.arguments());
     return app.exec();
 }

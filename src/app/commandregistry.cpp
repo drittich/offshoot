@@ -34,6 +34,7 @@ QString menuTitle(MenuId id)
     case MenuId::CopyCommit:
         return i18nc("@title:menu", "Copy to &Clipboard");
     case MenuId::Commit:
+    case MenuId::Ref:
     case MenuId::None:
         break;
     }
@@ -70,9 +71,15 @@ QAction *CommandRegistry::add(const Command &command)
         m_window->addAction(action);
     }
 
-    if (command.isAvailable) {
-        m_availability.insert(action, command.isAvailable);
-        action->setEnabled(command.isAvailable());
+    std::function<bool()> isAvailable = command.isAvailable;
+    if (command.changesRepository) {
+        isAvailable = [this, applies = command.isAvailable] {
+            return m_changesAllowed && (!applies || applies());
+        };
+    }
+    if (isAvailable) {
+        m_availability.insert(action, isAvailable);
+        action->setEnabled(isAvailable());
     }
     if (command.menu != MenuId::None) {
         placeInMenu(action, menu(command.menu), command.section);
@@ -88,6 +95,17 @@ QAction *CommandRegistry::action(const QString &id) const
     QAction *action = m_actions->action(id);
     Q_ASSERT_X(action, "CommandRegistry", qPrintable(id));
     return action;
+}
+
+void CommandRegistry::addToMenu(const QString &id, MenuId menuId, int section)
+{
+    placeInMenu(action(id), menu(menuId), section);
+}
+
+void CommandRegistry::setChangesAllowed(bool allowed)
+{
+    m_changesAllowed = allowed;
+    updateAvailability();
 }
 
 void CommandRegistry::updateAvailability()
@@ -184,9 +202,9 @@ QMenu *CommandRegistry::menu(MenuId id)
 
 QMenu *CommandRegistry::createMenu(MenuId id)
 {
-    if (id == MenuId::Commit) {
+    if (id == MenuId::Commit || id == MenuId::Ref) {
         auto *contextMenu = new QMenu(m_window);
-        contextMenu->setObjectName(QStringLiteral("commitMenu"));
+        contextMenu->setObjectName(id == MenuId::Commit ? QStringLiteral("commitMenu") : QStringLiteral("refMenu"));
         return contextMenu;
     }
     if (id == MenuId::CopyCommit) {
@@ -211,14 +229,17 @@ QMenu *CommandRegistry::createMenu(MenuId id)
 
 void CommandRegistry::placeInMenu(QAction *action, QMenu *target, int newSection)
 {
-    action->setData(newSection);
+    const auto setSection = [this, target](const QAction *entry, int section) {
+        m_sections.insert({target, entry}, section);
+    };
+    setSection(action, newSection);
 
-    // Each section after the first starts with a separator carrying the section's number.
+    // Each section after the first starts with a separator that belongs to it.
     QAction *before = nullptr;
     bool sectionExists = false;
     const QList<QAction *> existing = target->actions();
     for (QAction *other : existing) {
-        const int section = other->data().toInt();
+        const int section = m_sections.value({target, other});
         if (section > newSection) {
             before = other;
             break;
@@ -231,8 +252,8 @@ void CommandRegistry::placeInMenu(QAction *action, QMenu *target, int newSection
     }
     if (before && !before->isSeparator()) {
         // The new section goes first, so the one that was first now needs a separator.
-        target->insertSeparator(before)->setData(before->data());
+        setSection(target->insertSeparator(before), m_sections.value({target, before}));
     } else {
-        target->insertSeparator(action)->setData(newSection);
+        setSection(target->insertSeparator(action), newSection);
     }
 }

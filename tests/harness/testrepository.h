@@ -33,6 +33,14 @@ public:
     /// The full id a revision resolves to.
     QString id(const QString &revision = QStringLiteral("HEAD")) const;
 
+    /// Installs a hook, a shell script without its first line, replacing any of the same name.
+    void setHook(const QString &name, const QByteArray &script) const;
+    /// From now on, git waits before it changes any ref, until release() is called.
+    void hold() const;
+    /// Whether git is waiting because of hold().
+    bool isHolding() const;
+    void release() const;
+
 private:
     struct Existing {
         QString path;
