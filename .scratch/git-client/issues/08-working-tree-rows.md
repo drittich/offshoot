@@ -1,6 +1,6 @@
 # 08: Working directory and Commit index rows
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 06
 Spec: ../spec.md (user stories 23)
 
