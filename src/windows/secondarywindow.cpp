@@ -1,6 +1,7 @@
 #include "windows/secondarywindow.h"
 
 #include "app/commandregistry.h"
+#include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
 
@@ -84,6 +85,13 @@ void SecondaryWindow::showError(const QString &message, const GitError &error)
 void SecondaryWindow::hideMessage()
 {
     m_message->hide();
+}
+
+void SecondaryWindow::showInMainWindow(const QString &commit)
+{
+    m_mainWindow->revisionGrid()->selectCommit(commit);
+    m_mainWindow->raise();
+    m_mainWindow->activateWindow();
 }
 
 void SecondaryWindow::setContents(QWidget *contents)

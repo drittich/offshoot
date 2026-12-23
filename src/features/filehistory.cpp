@@ -55,22 +55,49 @@ std::optional<FileRevision> selectedFile(const MainWindow *window)
     const std::optional<Commit> commit = window->revisionGrid()->selectedCommit();
     return file && commit ? std::optional(FileRevision{commit->id, file->path}) : std::nullopt;
 }
+
+/// If the selected file is an uncommitted change, its path on disk, or empty if it is gone.
+QByteArray selectedWorkingPath(const MainWindow *window)
+{
+    const std::optional<FileList::Entry> selected = window->diffPanel()->fileList()->selectedFile();
+    const std::optional<Comparison> comparison = window->diffPanel()->selectedComparison();
+    const bool isUncommitted = window->detailTabs()->currentWidget() != window->fileTree() && selected && comparison && comparison->to.isUncommitted();
+    return isUncommitted && selected->file.status != ChangedFile::Status::Deleted ? selected->file.path : QByteArray();
+}
+
+/// Adds a command about the selected file to the lists of both tabs.
+void addFileCommand(MainWindow *window, Command command)
+{
+    command.panel = window->diffPanel()->fileList();
+    command.menu = MenuId::ChangedFile;
+    command.section = 40;
+    command.isAvailable = [window] { return selectedFile(window).has_value(); };
+    window->commands()->add(command);
+    window->commands()->addPanel(command.id, window->fileTree());
+    window->commands()->addToMenu(command.id, MenuId::TreeFile, 40);
+}
 }
 
 void addFileHistory(MainWindow *window)
 {
-    const QString id = QStringLiteral("file.history");
-    window->commands()->add({
-        .id = id,
+    addFileCommand(window, {
+        .id = QStringLiteral("file.history"),
         .text = i18nc("@action", "File &History"),
         .icon = QStringLiteral("view-history"),
         .shortcuts = {Qt::Key_H},
-        .panel = window->diffPanel()->fileList(),
-        .menu = MenuId::ChangedFile,
-        .section = 40,
         .run = [window] { (new FileHistoryWindow(window, *selectedFile(window)))->present(); },
-        .isAvailable = [window] { return selectedFile(window).has_value(); },
+        .isAvailable = {},
     });
-    window->commands()->addPanel(id, window->fileTree());
-    window->commands()->addToMenu(id, MenuId::TreeFile, 40);
+    addFileCommand(window, {
+        .id = QStringLiteral("file.blame"),
+        .text = i18nc("@action", "&Blame"),
+        .icon = QStringLiteral("view-list-details"),
+        .shortcuts = {Qt::Key_B},
+        .run = [window] {
+            auto *history = new FileHistoryWindow(window, *selectedFile(window), selectedWorkingPath(window));
+            history->showBlame();
+            history->present();
+        },
+        .isAvailable = {},
+    });
 }

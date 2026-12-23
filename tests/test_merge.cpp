@@ -674,8 +674,6 @@ void TestMerge::recognisesOtherOperations_data()
 {
     QTest::addColumn<QStringList>("command");
     QTest::addColumn<QString>("name");
-    QTest::newRow("rebase") << QStringList{u"rebase"_s, u"topic"_s} << u"rebase"_s;
-    QTest::newRow("rebase with apply") << QStringList{u"rebase"_s, u"--apply"_s, u"topic"_s} << u"rebase"_s;
     QTest::newRow("cherry-pick") << QStringList{u"cherry-pick"_s, u"topic"_s} << u"cherry-pick"_s;
     QTest::newRow("several cherry-picks, one committed by hand") << QStringList{u"cherry-pick"_s, u"topic"_s, u"extra"_s} << u"cherry-pick"_s;
     QTest::newRow("revert") << QStringList{u"revert"_s, u"topic~1"_s} << u"revert"_s;

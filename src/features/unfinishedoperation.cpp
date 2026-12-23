@@ -1,6 +1,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "features/rebase.h"
 #include "views/operationnotice.h"
 #include "views/pathtext.h"
 #include "windows/actiondialogs.h"
@@ -18,49 +19,6 @@
 
 namespace
 {
-/// The texts that name the operation.
-struct Texts {
-    QString continueFailure;
-    QString skipFailure;
-    QString abortFailure;
-    QString abortQuestion;
-    QString abortButton;
-    QString loss;
-};
-
-Texts textsFor(Operation::Kind kind)
-{
-    switch (kind) {
-    case Operation::Kind::CherryPick:
-        return {
-            .continueFailure = i18n("The cherry-pick could not be completed."),
-            .skipFailure = i18n("The commit could not be skipped."),
-            .abortFailure = i18n("The cherry-pick could not be aborted."),
-            .abortQuestion = i18n("Abort the cherry-pick?"),
-            .abortButton = i18nc("@action:button", "Abort Cherry-Pick"),
-            .loss = i18n("Everything staged since the cherry-pick began will be lost."),
-        };
-    case Operation::Kind::Revert:
-        return {
-            .continueFailure = i18n("The revert could not be completed."),
-            .skipFailure = i18n("The commit could not be skipped."),
-            .abortFailure = i18n("The revert could not be aborted."),
-            .abortQuestion = i18n("Abort the revert?"),
-            .abortButton = i18nc("@action:button", "Abort Revert"),
-            .loss = i18n("Everything staged since the revert began will be lost."),
-        };
-    default:
-        return {
-            .continueFailure = i18n("The merge could not be completed."),
-            .skipFailure = {},
-            .abortFailure = i18n("The merge could not be aborted."),
-            .abortQuestion = i18n("Abort the merge?"),
-            .abortButton = i18nc("@action:button", "Abort Merge"),
-            .loss = i18n("Everything staged since the merge began will be lost."),
-        };
-    }
-}
-
 /// Says so if commits were left out. Everything else shows in the history or the notice.
 void reportResult(MainWindow *window, const Operation &operation, const ApplyResult &result)
 {
@@ -76,16 +34,77 @@ void reportResult(MainWindow *window, const Operation &operation, const ApplyRes
     }
 }
 
+QString continueFailure(Operation::Kind kind)
+{
+    switch (kind) {
+    case Operation::Kind::CherryPick:
+        return i18n("The cherry-pick could not be completed.");
+    case Operation::Kind::Revert:
+        return i18n("The revert could not be completed.");
+    default:
+        return i18n("The merge could not be completed.");
+    }
+}
+
 void continueOperation(MainWindow *window)
 {
     const Operation operation = window->operationNotice()->operation();
+    if (operation.kind == Operation::Kind::Rebase) {
+        continueRebase(window);
+        return;
+    }
     window->actions()->runWithResult<ApplyResult>(
-        textsFor(operation.kind).continueFailure,
+        continueFailure(operation.kind),
         [=](const Repository &repository, const auto &done) {
             repository.continueOperation(operation, done);
         },
-        [=](const ApplyResult &result) { reportResult(window, operation, result); },
+        [=](const ApplyResult &result) {
+            reportResult(window, operation, result);
+        },
         QApplication::activeWindow()); // The window for resolving conflicts has this command too.
+}
+
+struct AbortTexts {
+    QString question;
+    QString consequences;
+    QString button;
+    QString failure;
+};
+
+AbortTexts abortTexts(const Operation &operation)
+{
+    if (operation.kind == Operation::Kind::Rebase) {
+        return {
+            .question = i18n("Abort the rebase?"),
+            .consequences = (operation.rebasedBranch.isEmpty() ? i18n("HEAD goes back to where it was before.")
+                                                               : i18n("“%1” goes back to where it was before.", operation.rebasedBranch))
+                + QLatin1Char(' ') + i18n("Everything done since the rebase began will be lost, including all uncommitted changes to tracked files."),
+            .button = i18nc("@action:button", "Abort Rebase"),
+            .failure = i18n("The rebase could not be aborted."),
+        };
+    }
+    if (operation.isApplying()) {
+        const bool isRevert = operation.kind == Operation::Kind::Revert;
+        QString consequences = isRevert ? i18n("Everything staged since the revert began will be lost.")
+                                        : i18n("Everything staged since the cherry-pick began will be lost.");
+        if (operation.abortEffect == Operation::AbortEffect::RemovesCommits) {
+            consequences += QLatin1Char(' ') + i18n("Any commits already created from this series will be removed.");
+        } else if (operation.abortEffect == Operation::AbortEffect::KeepsEverything) {
+            consequences = i18n("The remaining commits will be left out. The commits already created and your uncommitted changes stay.");
+        }
+        return {
+            .question = isRevert ? i18n("Abort the revert?") : i18n("Abort the cherry-pick?"),
+            .consequences = consequences,
+            .button = isRevert ? i18nc("@action:button", "Abort Revert") : i18nc("@action:button", "Abort Cherry-Pick"),
+            .failure = isRevert ? i18n("The revert could not be aborted.") : i18n("The cherry-pick could not be aborted."),
+        };
+    }
+    return {
+        .question = i18n("Abort the merge?"),
+        .consequences = i18n("Everything staged since the merge began will be lost."),
+        .button = i18nc("@action:button", "Abort Merge"),
+        .failure = i18n("The merge could not be aborted."),
+    };
 }
 
 /// Asks before the files that are or were in conflict are reset. @p confirmation says the rest that will be lost.
@@ -121,7 +140,7 @@ void confirmLeaving(MainWindow *window,
 void skipCommit(MainWindow *window)
 {
     const Operation operation = window->operationNotice()->operation();
-    const QString failure = textsFor(operation.kind).skipFailure;
+    const QString failure = i18n("The commit could not be skipped.");
     const QString question = operation.kind == Operation::Kind::Revert ? i18n("Skip the revert of “%1”?", operation.subject)
                                                                        : i18n("Skip the cherry-pick of “%1”?", operation.subject);
     confirmLeaving(window,
@@ -131,7 +150,7 @@ void skipCommit(MainWindow *window)
                        .question = question,
                        .consequences = i18n("Everything staged for this commit will be lost."),
                        .button = i18nc("@action:button", "Skip Commit"),
-                       .icon = QStringLiteral("media-skip-forward"),
+                       .icon = QStringLiteral("go-next-skip"),
                    },
                    [=] {
                        window->actions()->runWithResult<ApplyResult>(
@@ -146,27 +165,23 @@ void skipCommit(MainWindow *window)
 void abortOperation(MainWindow *window)
 {
     const Operation operation = window->operationNotice()->operation();
-    const Texts texts = textsFor(operation.kind);
+    const AbortTexts texts = abortTexts(operation);
+    const Confirmation confirmation{
+        .question = texts.question,
+        .consequences = texts.consequences,
+        .button = texts.button,
+        .icon = QStringLiteral("edit-undo"),
+    };
     const auto abort = [=] {
-        window->actions()->run(texts.abortFailure, [=](const Repository &repository, const auto &done) {
+        window->actions()->run(texts.failure, [=](const Repository &repository, const auto &done) {
             repository.abortOperation(operation, done);
         });
     };
-    Confirmation confirmation{
-        .question = texts.abortQuestion,
-        .consequences = texts.loss,
-        .button = texts.abortButton,
-        .icon = QStringLiteral("edit-undo"),
-    };
     if (operation.abortEffect == Operation::AbortEffect::KeepsEverything) {
-        confirmation.consequences = i18n("The remaining commits will be left out. The commits already created and your uncommitted changes stay.");
         confirmAction(window, confirmation, abort);
-        return;
+    } else {
+        confirmLeaving(window, operation, texts.failure, confirmation, abort);
     }
-    if (operation.abortEffect == Operation::AbortEffect::RemovesCommits) {
-        confirmation.consequences += QLatin1Char(' ') + i18n("Any commits already created from this series will be removed.");
-    }
-    confirmLeaving(window, operation, texts.abortFailure, confirmation, abort);
 }
 }
 
@@ -216,13 +231,20 @@ void addUnfinishedOperation(MainWindow *window)
     QAction *skipAction = commands->add({
         .id = QStringLiteral("operation.skip"),
         .text = i18nc("@action", "S&kip Commit…"),
-        .icon = QStringLiteral("media-skip-forward"),
+        .icon = QStringLiteral("go-next-skip"),
         .shortcuts = {},
         .menu = MenuId::Commands,
         .section = 40,
         .changesRepository = true,
-        .run = [window] { skipCommit(window); },
-        .isAvailable = [notice] { return notice->operation().canBeSkipped(); },
+        .run =
+            [window] {
+                if (window->operationNotice()->operation().kind == Operation::Kind::Rebase) {
+                    skipRebasedCommit(window);
+                } else {
+                    skipCommit(window);
+                }
+            },
+        .isAvailable = [notice] { return notice->operation().canBeSkipped; },
     });
     QAction *abortAction = commands->add({
         .id = QStringLiteral("operation.abort"),
@@ -251,7 +273,7 @@ void addUnfinishedOperation(MainWindow *window)
         }
         if (notice->operation().canBeFinished()) {
             notice->addAction(continueAction);
-            if (notice->operation().canBeSkipped()) {
+            if (notice->operation().canBeSkipped) {
                 notice->addAction(skipAction);
             }
             notice->addAction(abortAction);

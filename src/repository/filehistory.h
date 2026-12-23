@@ -21,4 +21,6 @@ struct FileHistory {
     QHash<QString, QByteArray> paths;
     /// The last commit that changed the file up to the revision asked for, or empty if there is none.
     QString latestChange;
+    /// The file's path in HEAD, or empty if the history doesn't include HEAD. If HEAD doesn't have the file, the last path it had.
+    QByteArray pathAtHead;
 };

@@ -7,6 +7,7 @@ void addFeatures(MainWindow *window)
     addCommitDetails(window);
     addDiff(window);
     addFileTree(window);
+    addExternalTools(window);
     addFileHistory(window);
     addRefs(window);
     addBranchAndTagCommands(window);
@@ -16,6 +17,7 @@ void addFeatures(MainWindow *window)
     addGridNavigation(window);
     addMergeCommands(window);
     addCherryPick(window);
+    addRebase(window);
     addUnfinishedOperation(window);
     addRemoteCommands(window);
     addWorkingTree(window);

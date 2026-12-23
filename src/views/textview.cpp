@@ -6,10 +6,14 @@
 
 #include <QEvent>
 #include <QFontDatabase>
+#include <QHelpEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QScrollBar>
+#include <QSet>
 #include <QTextBlock>
+#include <QToolTip>
+#include <QtMath>
 
 #include <algorithm>
 #include <functional>
@@ -29,6 +33,15 @@ protected:
     void paintEvent(QPaintEvent *event) override
     {
         m_view->paintGutter(event);
+    }
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::ToolTip) {
+            m_view->showNoteToolTip(static_cast<QHelpEvent *>(event));
+            return true;
+        }
+        return QWidget::event(event);
     }
 
 private:
@@ -111,8 +124,10 @@ TextView::TextView(QWidget *parent)
     setTabStopDistance(4 * fontMetrics().horizontalAdvance(QLatin1Char(' ')));
 
     connect(this, &QPlainTextEdit::updateRequest, this, [this](const QRect &area, int scrolledBy) {
-        if (scrolledBy) {
+        if (scrolledBy && m_notes.isEmpty()) {
             m_gutter->scroll(0, scrolledBy);
+        } else if (scrolledBy) {
+            m_gutter->update(); // The note at the top moves with the view.
         } else {
             m_gutter->update(0, area.y(), m_gutter->width(), area.height());
         }
@@ -170,12 +185,71 @@ void TextView::setLines(const QByteArray &bytes, const QList<DiffLine> &lines, c
     }
     // The old lines no longer describe the text while it is being replaced.
     m_lines.clear();
+    m_notes.clear();
+    updateNoteWidths();
     m_colors->setText({}, 0, fileName);
     setPlainText(text);
     m_lines = lines;
     m_colors->setText(lines, m_diff.lines.isEmpty() ? 0 : 1, fileName);
     updateGutterWidth();
     describeCurrentLine();
+}
+
+void TextView::setNotes(const QList<LineNote> &notes)
+{
+    m_notes = notes;
+    updateNoteWidths();
+    updateGutterWidth();
+    m_gutter->update();
+    describeCurrentLine();
+}
+
+const LineNote *TextView::noteAt(int line) const
+{
+    const auto after = std::ranges::upper_bound(m_notes, line, {}, &LineNote::line);
+    if (after == m_notes.begin()) {
+        return nullptr;
+    }
+    const LineNote &note = *std::prev(after);
+    return line < note.line + note.lineCount ? &note : nullptr;
+}
+
+void TextView::updateNoteWidths()
+{
+    m_noteWidths.clear();
+    // A long name must not take the place of the text.
+    const QFontMetricsF metrics(font());
+    const qreal widest = 24 * metrics.averageCharWidth();
+    QSet<std::pair<qsizetype, QString>> measured;
+    for (const LineNote &note : std::as_const(m_notes)) {
+        m_noteWidths.resize(std::max(m_noteWidths.size(), note.columns.size()));
+        for (qsizetype column = 0; column < note.columns.size(); ++column) {
+            const QString &text = note.columns[column];
+            if (!measured.contains({column, text})) {
+                measured.insert({column, text});
+                // One more, so that rounding doesn't cut anything off.
+                m_noteWidths[column] = std::max(m_noteWidths[column], qCeil(std::min(widest, metrics.horizontalAdvance(text))) + 1);
+            }
+        }
+    }
+}
+
+void TextView::showNoteToolTip(const QHelpEvent *event)
+{
+    const int y = viewport()->mapFromGlobal(event->globalPos()).y();
+    const QTextBlock block = cursorForPosition(QPoint(0, y)).block();
+    const QRectF area = blockBoundingGeometry(block).translated(contentOffset());
+    const LineNote *note = y >= area.top() && y < area.bottom() ? noteAt(block.blockNumber()) : nullptr;
+    QToolTip::showText(event->globalPos(), note ? note->toolTip : QString(), this);
+}
+
+bool TextView::viewportEvent(QEvent *event)
+{
+    if (event->type() == QEvent::ToolTip && !m_notes.isEmpty()) {
+        showNoteToolTip(static_cast<QHelpEvent *>(event));
+        return true;
+    }
+    return QPlainTextEdit::viewportEvent(event);
 }
 
 void TextView::setSyntaxShown(bool shown)
@@ -318,7 +392,8 @@ QList<int> TextView::hunkChanges() const
 
 void TextView::moveCursorForMenu(const QPoint &globalPosition)
 {
-    const QPoint position = viewport()->mapFromGlobal(globalPosition);
+    QPoint position = viewport()->mapFromGlobal(globalPosition);
+    position.setX(std::max(position.x(), 0)); // The numbers and notes belong to their line.
     const QTextCursor clicked = cursorForPosition(position);
     const QTextCursor current = textCursor();
     const bool isInSelection = current.hasSelection() && clicked.position() >= current.selectionStart() && clicked.position() <= current.selectionEnd();
@@ -333,7 +408,11 @@ void TextView::updateGutterWidth()
     m_oldDigits = m_diff.lines.isEmpty() ? 0 : digits(m_lines, &DiffLine::oldNumber);
     m_newDigits = digits(m_lines, &DiffLine::newNumber);
     const int digitWidth = fontMetrics().horizontalAdvance(QLatin1Char('0'));
-    setViewportMargins((m_oldDigits + m_newDigits) * digitWidth + (m_oldDigits > 0 ? 4 : 2) * gutterPadding, 0, 0, 0);
+    int notesWidth = 0;
+    for (const int width : std::as_const(m_noteWidths)) {
+        notesWidth += width + 2 * gutterPadding;
+    }
+    setViewportMargins(notesWidth + (m_oldDigits + m_newDigits) * digitWidth + (m_oldDigits > 0 ? 4 : 2) * gutterPadding, 0, 0, 0);
     placeGutter();
 }
 
@@ -355,6 +434,7 @@ void TextView::changeEvent(QEvent *event)
     if (event->type() == QEvent::PaletteChange) {
         updateColors();
     } else if (event->type() == QEvent::FontChange) {
+        updateNoteWidths();
         updateGutterWidth();
     }
 }
@@ -413,6 +493,10 @@ void TextView::paintGutter(QPaintEvent *event)
 
     painter.setFont(font());
     painter.setPen(palette().color(QPalette::PlaceholderText));
+    paintNotes(&painter, event->rect());
+    for (const int width : std::as_const(m_noteWidths)) {
+        painter.translate(width + 2 * gutterPadding, 0);
+    }
     const int digitWidth = fontMetrics().horizontalAdvance(QLatin1Char('0'));
     const int oldRight = gutterPadding + m_oldDigits * digitWidth;
     const int newRight = (m_oldDigits > 0 ? oldRight + 2 * gutterPadding : gutterPadding) + m_newDigits * digitWidth;
@@ -432,6 +516,32 @@ void TextView::paintGutter(QPaintEvent *event)
     }
 }
 
+void TextView::paintNotes(QPainter *painter, const QRect &area) const
+{
+    const QColor border = mix(palette().color(QPalette::Base), palette().color(QPalette::Text), 0.2F);
+    const QTextBlock top = firstVisibleBlock();
+    for (QTextBlock block = top; block.isValid(); block = block.next()) {
+        const QRectF position = blockBoundingGeometry(block).translated(contentOffset());
+        if (position.top() > area.bottom()) {
+            break;
+        }
+        const LineNote *note = noteAt(block.blockNumber());
+        // At the top of the view, the note of a line above it still applies.
+        if (!note || (note->line != block.blockNumber() && block != top)) {
+            continue;
+        }
+        if (note->line == block.blockNumber() && note->line > 0) {
+            painter->fillRect(QRectF(0, position.top(), m_gutter->width(), 1), border);
+        }
+        qreal left = gutterPadding;
+        for (qsizetype column = 0; column < note->columns.size(); ++column) {
+            const QString text = fontMetrics().elidedText(note->columns[column], Qt::ElideRight, m_noteWidths[column]);
+            painter->drawText(QRectF(left, position.top(), m_noteWidths[column], position.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
+            left += m_noteWidths[column] + 2 * gutterPadding;
+        }
+    }
+}
+
 void TextView::describeCurrentLine()
 {
     const DiffLine line = m_lines.value(textCursor().blockNumber());
@@ -444,6 +554,9 @@ void TextView::describeCurrentLine()
         description = i18n("line %1", QString::number(line.newNumber));
     } else if (line.kind == DiffLine::Kind::Context) {
         description = i18n("old line %1, new line %2", QString::number(line.oldNumber), QString::number(line.newNumber));
+    }
+    if (const LineNote *note = noteAt(textCursor().blockNumber())) {
+        description += QStringLiteral(", ") + note->description;
     }
     if (description != accessibleDescription()) {
         setAccessibleDescription(description);

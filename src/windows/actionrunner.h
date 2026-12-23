@@ -78,7 +78,7 @@ public:
                 }
             },
             Qt::SingleShotConnection);
-        run(failure, [value, change](const Repository &repository, const Repository::Callback<void> &done) {
+        const Change run = [value, change](const Repository &repository, const Repository::Callback<void> &done) {
             change(repository, [value, done](const std::expected<T, GitError> &result) {
                 if (result) {
                     *value = *result;
@@ -87,7 +87,8 @@ public:
                     done(std::unexpected(result.error()));
                 }
             });
-        }, origin);
+        };
+        this->run(failure, run, origin);
     }
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another

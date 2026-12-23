@@ -111,7 +111,7 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
 
-For a dialog of options that each need explaining, use `createText` and `addOption` from `windows/dialogoptions.h`.
+For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`.
 
 If the user confirms the loss of certain files, pass that list to the change. Read the files at risk again there, and stop if `unconfirmedFilesError` finds one that wasn't listed. `Repository::reset` is an example.
 
@@ -169,7 +169,17 @@ Then:
 - If the revision is in the history of HEAD, later changes are included. Otherwise the history ends at the revision.
 - `RevisionGrid::showCommits` shows a given list of commits instead of reading the history.
 - To add a tab, use `m_tabs` in `createContents()`, and update it in `showSelectedCommit()` and when the tab changes, as `showFile()` does. `pathInSelectedCommit()` is the file's path there; never use the path that the window was opened with.
+- The Blame tab shows the selected commit, or the working directory if the user was looking at an uncommitted change or chose it with the button. `FileHistory::pathAtHead` gives the path there.
 - `selectedFile` in `features/filehistory.cpp` gives the file selected in the Diff or File tree tab, with a commit that has it in its history. For a deleted file, that commit doesn't have the file itself.
+
+### Blame
+
+- `BlameView` shows a file with a note beside each block of lines, and follows a line to earlier versions of the file. `addBlameCommands` gives it its keys, tool bar and menu entries, for any `SecondaryWindow`.
+- `Repository::loadBlame` gives each line an `Origin`: the commit, the path there, and the file before that commit. `previous` is empty exactly when there is no earlier version. Don't work it out from the commit's parents, because a rename or merge makes that wrong.
+- `loadPreviousLine` takes the line's number in its origin, not the one displayed.
+- Call `BlameView::stop()` when the view is hidden, because Git can take long. What was read already stays.
+- `TextView::setNotes` shows texts and tool tips beside lines, and works in any text view until its text changes.
+- To make blame wait in a test, use `SlowBlame` in `tests/test_blame.cpp`.
 
 ## Add a panel
 
@@ -207,9 +217,24 @@ Then:
 ## Unfinished operations
 
 - `window->operationNotice()->operation()` says whether a merge, rebase, cherry-pick, revert or `git am` is unfinished, or files are in conflict. It is read from the repository's actual state on every refresh, so it doesn't matter who started it.
-- To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Adapt the texts in `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`, which so far speak of a merge.
-- To add a button to the notice, such as Skip, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
+- To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Add its texts to `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`.
+- The notice shows Skip if `Operation::canBeSkipped`, which `identify` sets. `operation.skip` dispatches on the kind.
+- To add a button to the notice, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
+- If going on or aborting discards work that the user confirmed, wrap it in `unlessOperationChanged`. It fails if the operation is at another point by then.
 - A command that Git refuses meanwhile should check for `Operation::Kind::None` in its `isAvailable`, as Merge does. Inside a change, use `unlessOperationUnfinished`. Both recognise operations with `identify` in `operation.cpp`.
+
+### Cherry-pick and revert
+
+- `Repository::applyCommit`, `continueOperation` and `skipCommit` report an `ApplyResult`. They run Git through `ApplyStep`, which skips commits that would change nothing, because Git would stop at each of them. The user is told instead.
+- A revert of one commit that stops without conflicts isn't unfinished to Git, so there is no Skip or Abort. `ApplyStep::start` undoes what it left behind.
+- `Operation::abortEffect` says what aborting does to a series started on the command line: it can remove commits, or keep everything if the user has committed since.
+- After a context menu was used in a test, Qt's offscreen platform still sends keys to it. Trigger `menuItem(...)` instead of pressing keys.
+
+### Rebase
+
+- `Repository::rebase`, `continueRebase` and `skipRebasedCommit` report a `RebaseOutcome`. It is finished, or Git stopped again and the notice explains why.
+- Git silently drops a commit when nothing is left of its changes. `leftOut` finds those and the skipped ones by comparing the commits before and after. `features/rebase.cpp` lists them for the user.
+- `Repository::rebase` overrides the user's settings for automatic stashing, keeping merges and moving other branches, so that the preview holds.
 
 ### Conflicts
 
@@ -228,6 +253,8 @@ For a library, such as KF6 SyntaxHighlighting:
 2. `src/CMakeLists.txt`: link it, here `KF6::SyntaxHighlighting`.
 3. `packaging/app.spec.in`: add `BuildRequires: cmake(KF6SyntaxHighlighting)`. rpmbuild finds the runtime library by itself. If the code needs a minimum KDE Frameworks version, add that to `BuildRequires` and also add `Requires: <package>%{?_isa} >= <version>`, because the library names don't carry one.
 4. `README.md`: add the `-devel` package to the `dnf install` line.
+
+The developer's machine may have KDE Frameworks libraries of different versions, and CMake then doesn't find a library whose dependencies are older than itself. This is why the app doesn't use KIO.
 
 For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Recommends:` if the app works without it.
 
@@ -278,6 +305,15 @@ In tests, `TextView`'s accessible description gives the kind and numbers of the 
 - The panel's keys also work in its `FileViewer`, unless the viewer has the same key.
 - Availability is already updated when the selection in either list or the tab changes.
 - `FileTreeModel` works out a folder's rows when they are first needed. Don't go through all of its rows; use `files()` instead.
+
+## Open files in other programs
+
+- `FileTools` has the commands `file.difftool`, `file.edit`, `file.openTemporary` and `file.saveAs`, for the main window and for a window with lists of its own. Give it a list and a function that returns the selected file as a `FileTools::Selection`, as `CommitWindow` does. Then call `addPanel` for each further list and `addViewer` for each viewer that shows the selected file's diff. F3 in a viewer opens the difftool while there is no search.
+- `windows/externalprogram.h` starts any other program: `openInEditor`, `openWithDefaultApplication`, `openTerminal` and `startProgram`. They return at once and report only a program that can't be started or fails within ten seconds.
+- For a git command that opens a program, use `GitRunner::runTool`. It has no `Request`, so nothing stops it.
+- Both let the program outlive the app. Never give such a process a parent or a pipe for its output: the program would end with the app, and with it the user's unsaved work.
+- `storedFile(file)` gives the version of a file that Git has, if it isn't only on disk, and `Repository::saveVersion` writes it as a checkout would.
+- Tests must never start a real program. Put stubs for `xdg-open` and `konsole` first on `PATH`, as `tests/test_externaltools.cpp` does.
 
 ## Filter the grid
 
