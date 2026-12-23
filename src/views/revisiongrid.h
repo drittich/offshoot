@@ -99,6 +99,8 @@ Q_SIGNALS:
     void selectedCommitChanged();
     /// selectedRevisions() are others, or selectedCommitChanged() was emitted.
     void selectionChanged();
+    /// The user clicked a row, even one that was selected already.
+    void rowClicked();
     /// The user asked for the menu of the selected commits.
     void contextMenuRequested(const QPoint &globalPosition);
 

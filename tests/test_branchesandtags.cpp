@@ -566,7 +566,7 @@ void TestBranchesAndTags::refMenuOffersWhatApplies_data()
     QTest::newRow("remote branch") << u"origin (1)"_s << u"main"_s << QStringList{checkOut, merge, createBranch, createTag};
     QTest::newRow("tag") << u"Tags (2)"_s << u"v1"_s << QStringList{checkOut, createBranch, createTag, remove};
     QTest::newRow("tag of a file") << u"Tags (2)"_s << u"file"_s << QStringList{remove};
-    QTest::newRow("stash") << u"Stashes (1)"_s << u"stash@{0}: On main: Work"_s << QStringList();
+    QTest::newRow("stash") << u"Stashes (1)"_s << u"stash@{0}: On main: Work"_s << QStringList{u"Apply Stash"_s, u"Pop Stash"_s, u"Drop Stash…"_s};
 }
 
 void TestBranchesAndTags::refMenuOffersWhatApplies()
@@ -601,7 +601,7 @@ void TestBranchesAndTags::refMenuOffersWhatApplies()
 
     QVERIFY(app.shows(u"refMenu"_s));
     QCOMPARE(app.enabledEntries(u"refMenu"_s), enabled);
-    QCOMPARE(app.enabledEntries(u"refMenu"_s).size() + app.disabledEntries(u"refMenu"_s).size(), 6);
+    QCOMPARE(app.enabledEntries(u"refMenu"_s).size() + app.disabledEntries(u"refMenu"_s).size(), 9);
 }
 
 void TestBranchesAndTags::refMenuActsOnItsRef()

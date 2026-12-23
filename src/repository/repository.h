@@ -128,6 +128,23 @@ public:
     /// Finds the other working tree that has a branch checked out. An empty path means that none has.
     Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
 
+    /// Lists the files that a stash holds changes to, including its untracked files.
+    Request loadStashFiles(const Ref &stash, Callback<QList<QByteArray>> done) const;
+    /**
+     * Stashes the changes to tracked files, and the untracked files if asked. Does nothing if there are none.
+     * Without a message, Git describes the stash by its commit. Fails while another operation is unfinished.
+     */
+    void stash(const QString &message, bool includeUntracked, Callback<void> done) const;
+    /**
+     * Puts a stash's changes back into the working tree and keeps the stash. Like the two below, it finds the stash by
+     * its commit, whatever its number is by now, and fails if it is gone. If the changes conflict, it fails and leaves
+     * the conflicts in the working tree. Otherwise a failure changes nothing.
+     */
+    void applyStash(const Ref &stash, Callback<void> done) const;
+    /// Applies a stash, then drops it if there were no conflicts. With @p onlyIfLatest, fails if there is a newer one.
+    void popStash(const Ref &stash, bool onlyIfLatest, Callback<void> done) const;
+    void dropStash(const Ref &stash, Callback<void> done) const;
+
     /// Finds the untracked and ignored files that a hard reset to @p commit replaces with files of its own.
     Request loadUntrackedInTheWay(const QString &commit, Callback<QList<ChangedFile>> done) const;
     /**

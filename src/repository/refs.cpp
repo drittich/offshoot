@@ -93,6 +93,8 @@ void parseStashes(const QByteArray &output, Refs &refs)
     const QList<QByteArray> fields = output.split('\0');
     for (int number = 0; (number + 1) * stashFieldCount <= fields.size(); ++number) {
         const qsizetype first = number * stashFieldCount;
+        // The commit it was made on, the index, and the untracked files if it has any.
+        const QStringList parents = QString::fromLatin1(fields[first + 1]).split(u' ');
         const QByteArray name = "stash@{" + QByteArray::number(number) + '}';
         refs.all.append(Ref{
             .kind = Ref::Kind::Stash,
@@ -100,7 +102,8 @@ void parseStashes(const QByteArray &output, Refs &refs)
             .name = QString::fromLatin1(name),
             .commit = QString::fromLatin1(fields[first]),
             .message = QString::fromUtf8(fields[first + 2]),
-            .base = QString::fromLatin1(fields[first + 1]).section(u' ', 0, 0),
+            .base = parents.value(0),
+            .untracked = parents.value(2),
         });
     }
 }

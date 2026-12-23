@@ -173,7 +173,10 @@ Then:
 - `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - `Repository::loadRemotes` reads the remotes' addresses, and `Remotes::defaultFor(branch)` gives the one to use for a branch.
-- A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
+- A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't. Never give Git a number that was read earlier: `applyStash`, `popStash` and `dropStash` find the stash by its commit first.
+- To stash as part of a larger change, use `pushStash` from `repository/stash.h`. It says whether there was anything to stash. Check first that no merge or similar is unfinished, because stashing cancels it.
+- `git stash apply --index` unstages whatever is staged when it fails, so it is used only while nothing is staged.
+- `ShownStash` says whether the Diff tab shows a stash instead of the selected commit. The grid then has the commit the stash was made on selected, and commands about commits use that one.
 
 ## Move around the grid
 
