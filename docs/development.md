@@ -123,6 +123,32 @@ Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never 
 - To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, or `selectedRevision()` if uncommitted work matters too, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
 - After loading, the grid selects the commit selected before, or else HEAD.
 
+## Add a window
+
+`CommitWindow`, opened by `features/commit.cpp`, is the example. Derive from `SecondaryWindow` and pass it the main window. That gives it:
+
+- **`commands()`**, a `CommandRegistry` of its own. Shortcuts for the whole window work only while that window is active, and panel shortcuts work as in the main window. Commands with `changesRepository` are disabled in every window while a change runs. Prefix ids with the window, as in `commitWindow.stage`. There is no menu bar unless a command names a menu; `action(id)` gives a button or your own `QMenu` its entry.
+- **`viewerCommands()`**, for the window's file viewers.
+- **`repository()`**, which never changes. The window closes when another repository is opened or this one is closed.
+- **`showMessage` and `showError`**, the banner above the contents. Pass the contents to `setContents`.
+- **Ctrl+W**, which closes it.
+
+Then:
+
+- Show it with `present()`. If there should be only one, keep it in a `QPointer` and check `isHidden()` too, because a closed window is deleted a moment later.
+- Read on `MainWindow::refreshed`, and refresh with `mainWindow()->refresh()`, so that all windows agree.
+- Run changes with `mainWindow()->actions()->run(failure, change, this)`. The last argument puts the failure dialog over your window. To react to success, wrap `done` as `CommitWindow::commit` does, holding the window in a `QPointer`.
+- To delay closing, override `queryClose()`. The main window closes the others first, and stays open if one refuses. Never refuse once `mainWindow()->repository()` is another one.
+- The window isn't a child of the main window, because the desktop would then keep it in front. `MainWindow` still deletes it, and closing it doesn't end the program.
+- Disconnect from `qApp` signals in the destructor if their slots use the window's widgets.
+
+### The Commit window
+
+- `showStatus` fills both lists. `commitProblem()` says why nothing can be committed, and the Commit button is enabled when it is empty: add further conditions there.
+- `message()` is the message as it will be committed, without the comment lines that came from the template.
+- `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
+- `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
+
 ## Add a panel
 
 1. Write a widget in `src/views/`. Give each control a user would look for an `objectName`, and an accessible name where it has no visible label.
@@ -168,8 +194,8 @@ For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Reco
 
 These views are shared, and know nothing of the grid or of a commit's parents:
 
-- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again.
-- `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`.
+- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again. `showFile` shows one file's diff without the list, for a window with lists of its own.
+- `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`. With `setMultipleSelection(true)`, use `selectedFiles()` and `selectionChanged`; `selectedFile()` is then the one selected last. Connect to `contextMenuRequested` to offer a menu.
 - `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 
@@ -241,7 +267,7 @@ The shared behaviour of `ActionRunner` is tested there already, so other actions
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)`, `doubleClickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)`, `doubleClickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window, and prefers the active one. If the active window may not have the widget yet, check its `window()`. After closing a dialog over a second window, activate that window again before pressing keys. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`, `setHook(name, script)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.

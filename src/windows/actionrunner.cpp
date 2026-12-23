@@ -39,7 +39,7 @@ bool ActionRunner::isRunning() const
     return m_isRunning;
 }
 
-void ActionRunner::run(const QString &failure, const Change &change)
+void ActionRunner::run(const QString &failure, const Change &change, QWidget *origin)
 {
     if (!canStart(failure)) {
         return;
@@ -47,7 +47,7 @@ void ActionRunner::run(const QString &failure, const Change &change)
     m_isRunning = true;
     m_window->commands()->setChangesAllowed(false);
     // The change goes on even if the window is gone by then.
-    change(*openRepository(), [self = QPointer(this), failure](const std::expected<void, GitError> &result) {
+    change(*openRepository(), [self = QPointer(this), failure, origin = QPointer(origin)](const std::expected<void, GitError> &result) {
         if (!self) {
             return;
         }
@@ -57,7 +57,7 @@ void ActionRunner::run(const QString &failure, const Change &change)
         self->m_window->commands()->setChangesAllowed(true);
         self->m_window->refresh();
         if (!result && !cancelled) {
-            self->showFailure(failure, result.error());
+            self->showFailure(failure, result.error(), origin);
         }
         Q_EMIT self->finished(result.has_value(), cancelled);
     });
@@ -113,9 +113,9 @@ void ActionRunner::setPreparing(bool preparing)
     m_window->commands()->setChangesAllowed(!m_isPreparing && !m_isRunning);
 }
 
-void ActionRunner::showFailure(const QString &failure, const GitError &error)
+void ActionRunner::showFailure(const QString &failure, const GitError &error, QWidget *origin)
 {
-    auto *dialog = new QDialog(m_window);
+    auto *dialog = new QDialog(origin ? origin : m_window);
     dialog->setObjectName(QStringLiteral("failureDialog"));
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->setWindowTitle(i18nc("@title:window", "Command Failed"));
