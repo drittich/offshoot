@@ -8,10 +8,12 @@
 #include <memory>
 
 class CommandRegistry;
+class CommitView;
 class KMessageWidget;
 class QAction;
-class QStackedWidget;
 class QSplitter;
+class QStackedWidget;
+class QTabWidget;
 class RefsTree;
 class RevisionGrid;
 class StartView;
@@ -27,6 +29,7 @@ class MainWindow : public KMainWindow
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
 
     /// Opens the repository containing @p path. If there is none, says so and keeps the current one.
     void openRepository(const QString &path);
@@ -44,7 +47,18 @@ public:
 
     CommandRegistry *commands() const;
     RevisionGrid *revisionGrid() const;
+    CommitView *commitView() const;
+
+    /// The left panel.
     RefsTree *refsTree() const;
+    /// Whether the left panel is switched on. The setting is remembered.
+    bool isLeftPanelShown() const;
+    void setLeftPanelShown(bool shown);
+
+    /// The tabs below the grid. A feature adds its own with addTab().
+    QTabWidget *detailTabs() const;
+    /// Brings one of the tabs to the front and gives it focus.
+    void showDetailTab(QWidget *tab);
 
     /// Shows a failure in the banner above the panels until it is closed or superseded.
     /// @p remedy, if given, becomes a button beside it; the window takes ownership.
@@ -55,11 +69,15 @@ Q_SIGNALS:
     void repositoryChanged();
     /// The state of HEAD was read, after opening and on every refresh. Panels should reload.
     void refreshed();
+    void leftPanelShownChanged(bool shown);
 
 private:
     void setRepository(const std::shared_ptr<Repository> &repository);
     void offerRemoval(const QString &root, const QString &message, const GitError &error = {});
     void updateTitle();
+    QWidget *createPanels();
+    void restoreLayout();
+    void saveLayout() const;
 
     CommandRegistry *m_commands;
     KMessageWidget *m_message;
@@ -68,8 +86,12 @@ private:
     StartView *m_startPage;
     RevisionGrid *m_grid;
     RefsTree *m_refsTree;
-    /// The refs tree beside the grid.
-    QSplitter *m_repositoryPage;
+    CommitView *m_commitView;
+    QTabWidget *m_detailTabs;
+    /// The left panel beside everything else.
+    QSplitter *m_mainSplitter;
+    /// The grid above the tabs.
+    QSplitter *m_detailSplitter;
 
     std::shared_ptr<Repository> m_repository;
     Head m_head;

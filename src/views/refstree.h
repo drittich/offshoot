@@ -26,6 +26,9 @@ public:
     /// Reads the refs. The ones already shown stay until the new ones arrive.
     void load(const std::shared_ptr<Repository> &repository);
 
+    /// Moves to the search field, with its text selected.
+    void startSearch();
+
 Q_SIGNALS:
     void loaded(const Refs &refs);
     void loadFailed(const GitError &error);

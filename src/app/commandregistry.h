@@ -11,9 +11,12 @@
 class KActionCollection;
 class KMainWindow;
 class QAction;
+class QKeyEvent;
 class QMenu;
+class QWidget;
 
-/// The menu bar's menus, left to right. A menu exists once a command is placed in it.
+/// Where a command can be placed: first the menu bar's menus, left to right, then the context menus.
+/// A menu exists once a command is placed in it.
 enum class MenuId {
     None,
     Repository,
@@ -21,6 +24,10 @@ enum class MenuId {
     View,
     Commands,
     Tools,
+    /// The context menu of the revision grid's commits.
+    Commit,
+    /// Its "Copy to Clipboard" submenu.
+    CopyCommit,
 };
 
 /// Everything there is to know about one user action.
@@ -32,6 +39,9 @@ struct Command {
     QString icon;
     /// The default shortcuts, which the user can change.
     QList<QKeySequence> shortcuts;
+    /// The panel whose shortcuts these are: they work only while the focus is in it, and there they win
+    /// over the same key elsewhere in the window. Null for the whole window.
+    QWidget *panel = nullptr;
     MenuId menu = MenuId::None;
     /// Commands in the same menu are ordered by section, with a separator between sections.
     int section = 0;
@@ -56,15 +66,23 @@ public:
     /// The action of a registered command. The id must exist.
     QAction *action(const QString &id) const;
 
+    /// The menu that commands with this id are placed in.
+    QMenu *menu(MenuId id);
+
     /// Re-evaluates every isAvailable. Call it when something they depend on has changed.
     void updateAvailability();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
-    QMenu *menu(MenuId id);
-    void placeInMenu(QAction *action, const Command &command);
+    QAction *panelAction(QWidget *focused, const QKeyEvent &event) const;
+    QMenu *createMenu(MenuId id);
+    void placeInMenu(QAction *action, QMenu *target, int newSection);
 
     KMainWindow *m_window;
     KActionCollection *m_actions;
     QHash<QAction *, std::function<bool()>> m_availability;
     QHash<MenuId, QMenu *> m_menus;
+    QMultiHash<QWidget *, QAction *> m_panelActions;
 };

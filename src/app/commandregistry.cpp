@@ -6,9 +6,15 @@
 #include <KToolBar>
 
 #include <QAction>
+#include <QApplication>
+#include <QComboBox>
 #include <QIcon>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 
 namespace
 {
@@ -25,6 +31,9 @@ QString menuTitle(MenuId id)
         return i18nc("@title:menu", "&Commands");
     case MenuId::Tools:
         return i18nc("@title:menu", "&Tools");
+    case MenuId::CopyCommit:
+        return i18nc("@title:menu", "Copy to &Clipboard");
+    case MenuId::Commit:
     case MenuId::None:
         break;
     }
@@ -37,7 +46,7 @@ CommandRegistry::CommandRegistry(KMainWindow *window)
     , m_window(window)
     , m_actions(new KActionCollection(this))
 {
-    m_actions->addAssociatedWidget(window);
+    qApp->installEventFilter(this);
 }
 
 QAction *CommandRegistry::add(const Command &command)
@@ -50,13 +59,23 @@ QAction *CommandRegistry::add(const Command &command)
     });
     m_actions->addAction(command.id, action);
     m_actions->setDefaultShortcuts(action, command.shortcuts);
+    if (command.panel) {
+        action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        command.panel->addAction(action);
+        m_panelActions.insert(command.panel, action);
+        connect(command.panel, &QObject::destroyed, this, [this, panel = command.panel] {
+            m_panelActions.remove(panel);
+        });
+    } else {
+        m_window->addAction(action);
+    }
 
     if (command.isAvailable) {
         m_availability.insert(action, command.isAvailable);
         action->setEnabled(command.isAvailable());
     }
     if (command.menu != MenuId::None) {
-        placeInMenu(action, command);
+        placeInMenu(action, menu(command.menu), command.section);
     }
     if (command.inToolBar) {
         m_window->toolBar()->addAction(action);
@@ -78,10 +97,103 @@ void CommandRegistry::updateAvailability()
     }
 }
 
+namespace
+{
+/// Whether the widget uses keys for editing text. It then gets each key first.
+bool isTextField(const QWidget *widget)
+{
+    if (const auto *line = qobject_cast<const QLineEdit *>(widget)) {
+        return !line->isReadOnly();
+    }
+    if (const auto *text = qobject_cast<const QTextEdit *>(widget)) {
+        return !text->isReadOnly();
+    }
+    if (const auto *text = qobject_cast<const QPlainTextEdit *>(widget)) {
+        return !text->isReadOnly();
+    }
+    if (const auto *combo = qobject_cast<const QComboBox *>(widget)) {
+        return combo->isEditable();
+    }
+    return qobject_cast<const QAbstractSpinBox *>(widget);
+}
+
+bool matches(const QKeyEvent &event, const QList<QKeySequence> &shortcuts)
+{
+    const Qt::KeyboardModifiers modifiers = event.modifiers() & ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
+    const auto key = Qt::Key(event.key());
+    if (shortcuts.contains(QKeySequence(modifiers | key))) {
+        return true;
+    }
+    // Shift may only have been needed to type the symbol, as with Ctrl++.
+    const bool symbol = key < Qt::Key_Escape && !QChar::isLetter(uint(key)) && key != Qt::Key_Space;
+    return symbol && (modifiers & Qt::ShiftModifier) && shortcuts.contains(QKeySequence((modifiers & ~Qt::ShiftModifier) | key));
+}
+}
+
+QAction *CommandRegistry::panelAction(QWidget *focused, const QKeyEvent &event) const
+{
+    for (QWidget *widget = focused; widget && widget != m_window; widget = widget->isWindow() ? nullptr : widget->parentWidget()) {
+        const auto [begin, end] = m_panelActions.equal_range(widget);
+        for (auto it = begin; it != end; ++it) {
+            if (matches(event, it.value()->shortcuts())) {
+                return it.value();
+            }
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Gives panels priority. Left to itself, Qt would find a key used by both a panel and the window
+ * ambiguous and run neither.
+ *
+ * Qt first offers each key to the focused widget and its parents as a ShortcutOverride. Accepting that
+ * keeps Qt's own shortcuts out of it, and the key press that follows runs the command. A text field is
+ * passed over, so it can claim what it uses for editing before the offer reaches its parent.
+ */
+bool CommandRegistry::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress) || m_panelActions.isEmpty() || !watched->isWidgetType()) {
+        return false;
+    }
+    auto *widget = static_cast<QWidget *>(watched);
+    if (isTextField(widget) || QApplication::activePopupWidget()) {
+        return false;
+    }
+    auto *keyEvent = static_cast<QKeyEvent *>(event);
+    QAction *action = panelAction(widget, *keyEvent);
+    if (!action) {
+        return false;
+    }
+    keyEvent->accept();
+    if (event->type() == QEvent::KeyPress && (!keyEvent->isAutoRepeat() || action->autoRepeat())) {
+        action->trigger(); // Does nothing if the command isn't available.
+    }
+    return true;
+}
+
 QMenu *CommandRegistry::menu(MenuId id)
 {
     if (QMenu *existing = m_menus.value(id)) {
         return existing;
+    }
+    QMenu *created = createMenu(id);
+    m_menus.insert(id, created);
+    return created;
+}
+
+QMenu *CommandRegistry::createMenu(MenuId id)
+{
+    if (id == MenuId::Commit) {
+        auto *contextMenu = new QMenu(m_window);
+        contextMenu->setObjectName(QStringLiteral("commitMenu"));
+        return contextMenu;
+    }
+    if (id == MenuId::CopyCommit) {
+        auto *submenu = new QMenu(menuTitle(id), menu(MenuId::Commit));
+        submenu->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
+        placeInMenu(submenu->menuAction(), menu(MenuId::Commit), 100);
+        return submenu;
     }
     // Insert before the first existing menu that belongs further right.
     QAction *before = nullptr;
@@ -94,14 +206,12 @@ QMenu *CommandRegistry::menu(MenuId id)
     }
     auto *menu = new QMenu(menuTitle(id), m_window);
     m_window->menuBar()->insertMenu(before, menu);
-    m_menus.insert(id, menu);
     return menu;
 }
 
-void CommandRegistry::placeInMenu(QAction *action, const Command &command)
+void CommandRegistry::placeInMenu(QAction *action, QMenu *target, int newSection)
 {
-    QMenu *target = menu(command.menu);
-    action->setData(command.section);
+    action->setData(newSection);
 
     // Each section after the first starts with a separator carrying the section's number.
     QAction *before = nullptr;
@@ -109,11 +219,11 @@ void CommandRegistry::placeInMenu(QAction *action, const Command &command)
     const QList<QAction *> existing = target->actions();
     for (QAction *other : existing) {
         const int section = other->data().toInt();
-        if (section > command.section) {
+        if (section > newSection) {
             before = other;
             break;
         }
-        sectionExists = sectionExists || section == command.section;
+        sectionExists = sectionExists || section == newSection;
     }
     target->insertAction(before, action);
     if (sectionExists || existing.isEmpty()) {
@@ -123,6 +233,6 @@ void CommandRegistry::placeInMenu(QAction *action, const Command &command)
         // The new section goes first, so the one that was first now needs a separator.
         target->insertSeparator(before)->setData(before->data());
     } else {
-        target->insertSeparator(action)->setData(command.section);
+        target->insertSeparator(action)->setData(newSection);
     }
 }

@@ -3,9 +3,11 @@
 #include "git/request.h"
 #include "repository/repository.h"
 
+#include <QPersistentModelIndex>
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 class QLabel;
 class QStackedLayout;
@@ -26,6 +28,11 @@ public:
     /// Loads the history. The rows already shown stay until the first new ones arrive.
     void load(const std::shared_ptr<Repository> &repository, const Head &head);
 
+    /// The selected commit; of several, the one selected last.
+    std::optional<Commit> selectedCommit() const;
+    /// The loaded commits that have this one as a parent.
+    QList<Commit> childrenOf(const QString &id) const;
+
     /// Shows these refs as labels on their commits.
     void setRefs(const Refs &refs);
 
@@ -35,8 +42,16 @@ public:
 
 Q_SIGNALS:
     void loadFailed(const GitError &error);
+    /// selectedCommit() is another commit, or the same one after a refresh.
+    void selectedCommitChanged();
+    /// The user asked for the menu of the selected commits.
+    void contextMenuRequested(const QPoint &globalPosition);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
+    void updateSelectedCommit();
     /// Selects the wanted commit if it is in row @p from or below.
     void selectWanted(int from);
 
@@ -50,4 +65,5 @@ private:
     /// The commit to select when it arrives, or empty.
     QString m_wanted;
     Request m_history;
+    QPersistentModelIndex m_selected;
 };
