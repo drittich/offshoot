@@ -5,6 +5,7 @@
 #include "app/recentrepositories.h"
 #include "features/features.h"
 #include "views/commitview.h"
+#include "views/operationnotice.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
@@ -32,6 +33,7 @@ MainWindow::MainWindow(QWidget *parent)
     , m_commands(new CommandRegistry(this))
     , m_actions(new ActionRunner(this))
     , m_message(new KMessageWidget)
+    , m_operationNotice(new OperationNotice)
     , m_pages(new QStackedWidget)
     , m_startPage(new StartView)
     , m_grid(new RevisionGrid)
@@ -59,6 +61,7 @@ MainWindow::MainWindow(QWidget *parent)
     layout->setContentsMargins({});
     layout->setSpacing(0);
     layout->addWidget(m_message);
+    layout->addWidget(m_operationNotice);
     layout->addWidget(m_pages, 1);
     setCentralWidget(central);
 
@@ -317,6 +320,11 @@ void MainWindow::showDetailTab(QWidget *tab)
     tab->setFocus(Qt::ShortcutFocusReason);
 }
 
+OperationNotice *MainWindow::operationNotice() const
+{
+    return m_operationNotice;
+}
+
 RefsTree *MainWindow::refsTree() const
 {
     return m_refsTree;
@@ -342,6 +350,12 @@ void MainWindow::showError(const QString &message, const GitError &error, QActio
     m_message->setMessageType(KMessageWidget::Error);
     m_message->setText(lines.join(QLatin1Char('\n')));
     m_message->show();
+}
+
+void MainWindow::showSuccess(const QString &message)
+{
+    showError(message);
+    m_message->setMessageType(KMessageWidget::Positive);
 }
 
 void MainWindow::updateTitle()

@@ -9,5 +9,7 @@ void addFeatures(MainWindow *window)
     addRefs(window);
     addBranchAndTagCommands(window);
     addGridFilters(window);
+    addMergeCommands(window);
+    addUnfinishedOperation(window);
     addWorkingTree(window);
 }

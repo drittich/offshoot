@@ -5,8 +5,9 @@
 
 #include <utility>
 
-Repository::Repository(const QString &root, bool hasWorkTree)
+Repository::Repository(const QString &root, const QString &gitDirectory, bool hasWorkTree)
     : m_root(root)
+    , m_gitDirectory(gitDirectory)
     , m_hasWorkTree(hasWorkTree)
     , m_git(root)
 {
@@ -53,8 +54,8 @@ QByteArray withoutFinalNewline(QByteArray output)
 Request Repository::open(const QString &path, Callback<std::shared_ptr<Repository>> done)
 {
     const auto request = GitRunner::newRequest();
-    const auto finish = [done](const QString &root, bool hasWorkTree) {
-        done(std::shared_ptr<Repository>(new Repository(QDir::cleanPath(root), hasWorkTree)));
+    const auto finish = [done](const QString &root, const QString &gitDirectory, bool hasWorkTree) {
+        done(std::shared_ptr<Repository>(new Repository(QDir::cleanPath(root), gitDirectory, hasWorkTree)));
     };
     const GitRunner git(path);
     git.run(request, {"rev-parse", "--is-inside-work-tree", "--absolute-git-dir"}, [weak = std::weak_ptr(request), git, done, finish](const GitResult &result) {
@@ -72,15 +73,15 @@ Request Repository::open(const QString &path, Callback<std::shared_ptr<Repositor
         const QFileInfo gitDirectoryInfo(gitDirectory);
         const bool insideDotGit = !insideWorkTree && gitDirectoryInfo.fileName() == QLatin1String(".git");
         if (!insideWorkTree && !insideDotGit) {
-            finish(gitDirectory, false);
+            finish(gitDirectory, gitDirectory, false);
             return;
         }
         const GitRunner workTreeGit = insideDotGit ? GitRunner(gitDirectoryInfo.path()) : git;
         workTreeGit.run(weak.lock(), {"rev-parse", "--show-toplevel"}, [done, finish, insideDotGit, gitDirectory](const GitResult &result) {
             if (result.ok()) {
-                finish(QFile::decodeName(withoutFinalNewline(result.output)), true);
+                finish(QFile::decodeName(withoutFinalNewline(result.output)), gitDirectory, true);
             } else if (insideDotGit) {
-                finish(gitDirectory, false); // A bare repository that happens to be called .git.
+                finish(gitDirectory, gitDirectory, false); // A bare repository that happens to be called .git.
             } else {
                 done(std::unexpected(result.error));
             }

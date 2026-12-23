@@ -7,6 +7,8 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
+#include <optional>
 
 class MainWindow;
 
@@ -35,6 +37,42 @@ public:
 
     /// Runs a change. @p failure is what to tell the user if it fails, such as "The tag could not be created."
     void run(const QString &failure, const Change &change);
+
+    /**
+     * Like run(), for a change that can succeed in several ways. @p then gets the result after the window has started
+     * refreshing, so it can report it with MainWindow::showSuccess(). It isn't called if the change fails or another
+     * repository has been opened.
+     */
+    template<typename T>
+    void runWithResult(const QString &failure,
+                       const std::function<void(const Repository &, Repository::Callback<T>)> &change,
+                       const std::function<void(const T &)> &then)
+    {
+        if (!canStart(failure)) {
+            return;
+        }
+        const auto value = std::make_shared<std::optional<T>>();
+        connect(
+            this,
+            &ActionRunner::finished,
+            this,
+            [this, value, then, repository = openRepository()] {
+                if (*value && repository == openRepository()) {
+                    then(**value);
+                }
+            },
+            Qt::SingleShotConnection);
+        run(failure, [value, change](const Repository &repository, const Repository::Callback<void> &done) {
+            change(repository, [value, done](const std::expected<T, GitError> &result) {
+                if (result) {
+                    *value = *result;
+                    done({});
+                } else {
+                    done(std::unexpected(result.error()));
+                }
+            });
+        });
+    }
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another
     /// repository abandons it.
