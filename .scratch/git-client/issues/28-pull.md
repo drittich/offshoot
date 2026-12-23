@@ -1,6 +1,6 @@
 # 28: Pull
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 19, 20, 27
 Spec: ../spec.md (user stories 115, 117)
 
