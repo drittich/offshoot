@@ -1,0 +1,62 @@
+#pragma once
+
+#include "git/gitrunner.h"
+#include "git/request.h"
+#include "repository/commit.h"
+
+#include <QList>
+#include <QString>
+
+#include <expected>
+#include <functional>
+#include <memory>
+
+/// What HEAD points at.
+struct Head {
+    /// The current branch without "refs/heads/", or empty when HEAD is detached.
+    QString branch;
+    /// The checked-out commit, or empty when the branch has no commits yet.
+    QString commit;
+    /// Abbreviated commit, set only when HEAD is detached.
+    QString shortCommit;
+
+    bool isDetached() const
+    {
+        return branch.isEmpty();
+    }
+};
+
+/**
+ * The one interface the UI uses to read from a Git repository.
+ *
+ * Every read is asynchronous: it returns a Request at once and calls back later. See Request for how
+ * superseded reads are discarded. A read may safely outlive the Repository.
+ */
+class Repository
+{
+public:
+    template<typename T>
+    using Callback = std::function<void(std::expected<T, GitError>)>;
+
+    /// Opens the repository containing @p path, which may be any folder in it.
+    static Request open(const QString &path, Callback<std::shared_ptr<Repository>> done);
+
+    /// The working tree's root, or the Git directory of a bare repository.
+    QString root() const;
+    /// The name of the root folder.
+    QString name() const;
+
+    Request loadHead(Callback<Head> done) const;
+
+    /**
+     * Streams the commits reachable from branches, tags and @p head, children before parents.
+     * @p commits is called with each batch, then @p done once.
+     */
+    Request loadHistory(const Head &head, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
+
+private:
+    explicit Repository(const QString &root);
+
+    QString m_root;
+    GitRunner m_git;
+};

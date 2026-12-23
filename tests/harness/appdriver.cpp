@@ -1,0 +1,123 @@
+#include "harness/appdriver.h"
+
+#include "app/application.h"
+#include "windows/mainwindow.h"
+
+#include <KLocalizedString>
+#include <KMessageWidget>
+
+#include <QAbstractItemView>
+#include <QAction>
+#include <QApplication>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMenuBar>
+
+AppDriver::AppDriver(const QStringList &arguments)
+    : m_window(launchMainWindow(QStringList{QApplication::applicationFilePath()} + arguments))
+{
+    m_window->activateWindow();
+    if (!QTest::qWaitForWindowActive(m_window.get())) {
+        qFatal("The main window did not become active");
+    }
+}
+
+AppDriver::~AppDriver() = default;
+
+MainWindow *AppDriver::window() const
+{
+    return m_window.get();
+}
+
+QString AppDriver::title() const
+{
+    return m_window->windowTitle();
+}
+
+QWidget *AppDriver::findWidget(const QString &objectName) const
+{
+    const QWidgetList widgets = QApplication::allWidgets();
+    for (QWidget *widget : widgets) {
+        if (widget->objectName() == objectName && widget->isVisible()) {
+            return widget;
+        }
+    }
+    return nullptr;
+}
+
+bool AppDriver::shows(const QString &objectName) const
+{
+    return findWidget(objectName) != nullptr;
+}
+
+void AppDriver::press(const QKeySequence &keys) const
+{
+    if (!QApplication::activeWindow()) {
+        // Offscreen there is no window manager to do this when a dialog closes.
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    }
+    QWidget *target = QApplication::focusWidget();
+    if (!target) {
+        target = QApplication::activeWindow();
+    }
+    QTest::keySequence(target ? target : m_window.get(), keys);
+}
+
+QAction *AppDriver::menuItem(const QString &menu, const QString &item) const
+{
+    const auto findIn = [](const QWidget *widget, const QString &text) -> QAction * {
+        const QList<QAction *> actions = widget->actions();
+        for (QAction *action : actions) {
+            if (KLocalizedString::removeAcceleratorMarker(action->text()) == text) {
+                return action;
+            }
+        }
+        return nullptr;
+    };
+    const QAction *menuAction = findIn(m_window->menuBar(), menu);
+    return menuAction ? findIn(menuAction->menu(), item) : nullptr;
+}
+
+void AppDriver::openWithPicker(const QString &path) const
+{
+    press(Qt::CTRL | Qt::Key_O);
+    auto *dialog = find<QFileDialog>(QStringLiteral("openRepositoryDialog"));
+    QVERIFY2(dialog, "The folder picker did not open");
+    auto *edit = dialog->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"));
+    QVERIFY(edit);
+    edit->setText(path);
+    QTest::keyClick(edit, Qt::Key_Return);
+    QVERIFY2(!dialog->isVisible(), "The folder picker did not accept the path");
+}
+
+QString AppDriver::message() const
+{
+    const auto *banner = find<KMessageWidget>(QStringLiteral("messageBanner"));
+    return banner ? banner->text() : QString();
+}
+
+QStringList AppDriver::gridColumn(const QString &heading) const
+{
+    const auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
+    if (!grid) {
+        return {};
+    }
+    const QAbstractItemModel *model = grid->model();
+    for (int column = 0; column < model->columnCount(); ++column) {
+        if (model->headerData(column, Qt::Horizontal).toString() == heading) {
+            QStringList texts;
+            for (int row = 0; row < model->rowCount(); ++row) {
+                texts << model->index(row, column).data().toString();
+            }
+            return texts;
+        }
+    }
+    qFatal("The revision grid has no column called %s", qPrintable(heading));
+}
+
+QStringList AppDriver::subjects() const
+{
+    return gridColumn(QStringLiteral("Message"));
+}

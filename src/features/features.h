@@ -1,0 +1,9 @@
+#pragma once
+
+class MainWindow;
+
+/// Adds every feature to a new main window. Each feature registers its own commands and panels.
+void addFeatures(MainWindow *window);
+
+// One function per file in this folder.
+void addRepositoryCommands(MainWindow *window);

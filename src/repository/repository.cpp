@@ -1,0 +1,112 @@
+#include "repository/repository.h"
+
+#include <QDir>
+#include <QFileInfo>
+
+#include <utility>
+
+Repository::Repository(const QString &root)
+    : m_root(root)
+    , m_git(root)
+{
+}
+
+QString Repository::root() const
+{
+    return m_root;
+}
+
+QString Repository::name() const
+{
+    return QFileInfo(m_root).fileName();
+}
+
+namespace
+{
+/// Git ends a single value with one newline. A path can contain others, so only that one goes.
+QByteArray withoutFinalNewline(QByteArray output)
+{
+    if (output.endsWith('\n')) {
+        output.chop(1);
+    }
+    return output;
+}
+}
+
+Request Repository::open(const QString &path, Callback<std::shared_ptr<Repository>> done)
+{
+    const auto request = GitRunner::newRequest();
+    const auto finish = [done](const QString &root) {
+        done(std::shared_ptr<Repository>(new Repository(QDir::cleanPath(root))));
+    };
+    const GitRunner git(path);
+    git.run(request, {"rev-parse", "--is-inside-work-tree", "--absolute-git-dir"}, [weak = std::weak_ptr(request), git, done, finish](const GitResult &result) {
+        if (!result.ok()) {
+            done(std::unexpected(result.error));
+            return;
+        }
+        // The path comes last because it may itself contain newlines.
+        const QByteArray output = withoutFinalNewline(result.output);
+        const qsizetype separator = output.indexOf('\n');
+        const bool insideWorkTree = output.first(separator) == "true";
+        const QString gitDirectory = QFile::decodeName(output.sliced(separator + 1));
+
+        // Inside the .git folder itself, the repository meant is the one around it.
+        const QFileInfo gitDirectoryInfo(gitDirectory);
+        const bool insideDotGit = !insideWorkTree && gitDirectoryInfo.fileName() == QLatin1String(".git");
+        if (!insideWorkTree && !insideDotGit) {
+            finish(gitDirectory);
+            return;
+        }
+        const GitRunner workTreeGit = insideDotGit ? GitRunner(gitDirectoryInfo.path()) : git;
+        workTreeGit.run(weak.lock(), {"rev-parse", "--show-toplevel"}, [done, finish, insideDotGit, gitDirectory](const GitResult &result) {
+            if (result.ok()) {
+                finish(QFile::decodeName(withoutFinalNewline(result.output)));
+            } else if (insideDotGit) {
+                finish(gitDirectory); // A bare repository that happens to be called .git.
+            } else {
+                done(std::unexpected(result.error));
+            }
+        });
+    });
+    return Request(request);
+}
+
+Request Repository::loadHead(Callback<Head> done) const
+{
+    const auto request = GitRunner::newRequest();
+    m_git.run(request, {"symbolic-ref", "--quiet", "HEAD"}, [weak = std::weak_ptr(request), git = m_git, done](const GitResult &result) {
+        // With --quiet, exit code 1 means only that HEAD is detached.
+        if (!result.ok() && result.exitCode != 1) {
+            done(std::unexpected(result.error));
+            return;
+        }
+        Head head;
+        head.branch = QString::fromUtf8(withoutFinalNewline(result.output));
+        if (head.branch.startsWith(QLatin1String("refs/heads/"))) {
+            head.branch.remove(0, qstrlen("refs/heads/"));
+        }
+
+        git.run(weak.lock(), {"rev-parse", "--verify", "--quiet", "HEAD"}, [weak, git, done, head](const GitResult &result) mutable {
+            // Likewise, exit code 1 means the branch has no commits yet.
+            if (!result.ok() && (result.exitCode != 1 || head.isDetached())) {
+                done(std::unexpected(result.error));
+                return;
+            }
+            head.commit = QString::fromLatin1(withoutFinalNewline(result.output));
+            if (!head.isDetached()) {
+                done(head);
+                return;
+            }
+            git.run(weak.lock(), {"rev-parse", "--short", head.commit.toLatin1()}, [done, head](const GitResult &result) mutable {
+                if (!result.ok()) {
+                    done(std::unexpected(result.error));
+                    return;
+                }
+                head.shortCommit = QString::fromLatin1(withoutFinalNewline(result.output));
+                done(head);
+            });
+        });
+    });
+    return Request(request);
+}

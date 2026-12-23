@@ -1,0 +1,9 @@
+// Generated from appinfo.h.in. The values are set in the top-level CMakeLists.txt.
+#pragma once
+
+namespace AppInfo
+{
+inline constexpr char name[] = "@APP_NAME@";
+inline constexpr char displayName[] = "@APP_DISPLAY_NAME@";
+inline constexpr char version[] = "@APP_VERSION@";
+}

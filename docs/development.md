@@ -1,0 +1,80 @@
+# Development guide
+
+## Module map
+
+| Folder | Holds | May use |
+| --- | --- | --- |
+| `src/git/` | `GitRunner` runs git processes. `Request` is the handle to a running read. | Qt only |
+| `src/repository/` | `Repository`, the UI's only way to Git, and plain structs such as `Commit`. Command lines and parsing stay here. | `git/` |
+| `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/` |
+| `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. | everything |
+| `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
+| `src/app/` | Startup, `CommandRegistry` and the generated `appinfo.h`. | |
+
+`src/**` and `tests/test_*.cpp` are globbed, so a new file needs no CMake edit. The application's name is set at the top of the root `CMakeLists.txt`; in C++ use `AppInfo`, never a literal.
+
+## Add a command
+
+1. Create `src/features/<feature>.cpp` with a function like `addRepositoryCommands(MainWindow *)`.
+2. Declare it in `features.h` and call it in `features.cpp`.
+3. In it, call `window->commands()->add({...})`. `repositorycommands.cpp` is the example.
+
+- `id` is `<area>.<verb>`. It is the key for stored shortcuts, so don't change it later.
+- `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`.
+- `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
+- Shortcuts apply to the whole window. Panel-scoped shortcuts aren't supported yet. Giving a panel's action a key that the window also uses is not enough: Qt treats the key as ambiguous and runs neither.
+
+## Add a repository read
+
+1. Declare a method on `Repository` that takes a `Callback<T>` and returns a `Request`. Implement it in its own file, as `history.cpp` does.
+2. Run git with `m_git.run(request, arguments, finished, output)`. Pass `output` only to parse while git is still running.
+3. Return `std::unexpected(result.error)` on failure, so the UI can show the command and its output.
+
+- Use plumbing or `-z` formats, and options that override the user's configuration. Put `--` before paths.
+- Arguments are `QByteArray`. Keep file paths as the bytes git printed; converting them to `QString` and back can corrupt them.
+- Capture `m_git` by value and the request as a `std::weak_ptr`, never `this`. A read may outlive the `Repository`.
+- For several commands in a row, call `run` again from `finished` with the same request (see `loadHead`).
+
+The caller keeps the `Request` in a member. Starting the next read by assigning over it cancels the old one, and none of the old callbacks run. Don't add your own staleness checks.
+
+`GitRunner` is set up for reads only: optional locks are off, and dropping the `Request` stops git. Actions that change the repository need their own path, which ticket 16 adds.
+
+## Add a panel
+
+1. Write a widget in `src/views/`. Give each control a user would look for an `objectName`, and an accessible name where it has no visible label.
+2. Create it from your feature function, or in `MainWindow` if it is part of the fixed layout.
+3. On `MainWindow::repositoryChanged`, clear it and cancel its requests. On `MainWindow::refreshed`, reload from `repository()` and `head()`.
+4. Report failures with `MainWindow::showError(message, error)`.
+
+## Add a test
+
+Create `tests/test_<feature>.cpp`:
+
+```cpp
+class TestThing : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    void showsCommits()
+    {
+        const TestRepository repository = Fixtures::linear();
+        AppDriver app({repository.path()});
+        QTRY_COMPARE(app.subjects().size(), 3);
+    }
+};
+
+APP_TEST_MAIN(TestThing)
+#include "test_thing.moc"
+```
+
+It also needs these includes: `app/application.h`, `harness/appdriver.h`, `harness/environment.h`, `harness/fixtures.h` and `<QApplication>`.
+
+Tests go through the main window, and check only what a user sees or what `git` reports. Git runs in the background, so wait with `QTRY_COMPARE` or `QTRY_VERIFY`, never a fixed delay. Run one test with `./build/bin/test_<feature> <function>`.
+
+Harness, in `tests/harness/`:
+
+- **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
+- **`AppDriver`** starts the app with command-line arguments. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)` and `subjects()`. `find` sees only visible widgets, in any window.
+- **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
+- **`Fixtures`** has `empty`, `linear`, `merged`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
+- **`newTemporaryDirectory()`** gives an empty folder outside any repository.

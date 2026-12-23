@@ -1,0 +1,31 @@
+#pragma once
+
+#include <QString>
+
+/**
+ * Cuts the process off from the developer's machine: temporary home and configuration, no system Git
+ * configuration, no session bus, fixed identity, time zone and locale, and the offscreen platform.
+ * Runs before QApplication is created; APP_TEST_MAIN does this.
+ */
+class TestEnvironment
+{
+public:
+    TestEnvironment();
+    ~TestEnvironment();
+    Q_DISABLE_COPY_MOVE(TestEnvironment)
+};
+
+/// A new empty directory, removed when the test program ends.
+QString newTemporaryDirectory();
+
+/// main() for a test file: APP_TEST_MAIN(TestClass) followed by #include "test_<feature>.moc".
+#define APP_TEST_MAIN(TestClass)                                                                                                                               \
+    int main(int argc, char *argv[])                                                                                                                           \
+    {                                                                                                                                                          \
+        TestEnvironment environment;                                                                                                                           \
+        QApplication application(argc, argv);                                                                                                                  \
+        setUpApplication();                                                                                                                                    \
+        QApplication::setQuitOnLastWindowClosed(false);                                                                                                        \
+        TestClass test;                                                                                                                                        \
+        return QTest::qExec(&test, argc, argv);                                                                                                                \
+    }

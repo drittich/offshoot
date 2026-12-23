@@ -1,0 +1,26 @@
+#pragma once
+
+#include "harness/testrepository.h"
+
+/// Ready-made repositories. Add one here when more than one test file needs it.
+namespace Fixtures
+{
+/// No commits yet, on branch main.
+TestRepository empty();
+
+/// Commits "Commit 1" to "Commit <count>" on main.
+TestRepository linear(int count = 3);
+
+/// "Base" on main, then "Feature work" on branch feature and "Main work" on main, merged by "Merge feature".
+TestRepository merged();
+
+/// linear() with HEAD detached at "Commit 2". Main still points at "Commit 3".
+TestRepository detachedHead();
+
+/// linear() with a second working tree on the new branch side, whose own commit is "Side work".
+struct WithWorktree {
+    TestRepository main;
+    TestRepository linked;
+};
+WithWorktree linkedWorktree();
+}

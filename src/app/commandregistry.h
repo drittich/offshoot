@@ -1,0 +1,70 @@
+#pragma once
+
+#include <QHash>
+#include <QKeySequence>
+#include <QList>
+#include <QObject>
+#include <QString>
+
+#include <functional>
+
+class KActionCollection;
+class KMainWindow;
+class QAction;
+class QMenu;
+
+/// The menu bar's menus, left to right. A menu exists once a command is placed in it.
+enum class MenuId {
+    None,
+    Repository,
+    Navigate,
+    View,
+    Commands,
+    Tools,
+};
+
+/// Everything there is to know about one user action.
+struct Command {
+    /// Stable identifier such as "repository.open". Shortcuts are stored under it, and tests use it.
+    QString id;
+    QString text;
+    /// Freedesktop icon name; may be empty.
+    QString icon;
+    /// The default shortcuts, which the user can change.
+    QList<QKeySequence> shortcuts;
+    MenuId menu = MenuId::None;
+    /// Commands in the same menu are ordered by section, with a separator between sections.
+    int section = 0;
+    bool inToolBar = false;
+    std::function<void()> run;
+    /// Whether the command applies now. Always, if not set.
+    std::function<bool()> isAvailable;
+};
+
+/**
+ * Defines each user action of a window once. The menu bar and toolbar fill themselves from it, and
+ * context menus use action() so that they share the same text, shortcut and availability.
+ */
+class CommandRegistry : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit CommandRegistry(KMainWindow *window);
+
+    QAction *add(const Command &command);
+    /// The action of a registered command. The id must exist.
+    QAction *action(const QString &id) const;
+
+    /// Re-evaluates every isAvailable. Call it when something they depend on has changed.
+    void updateAvailability();
+
+private:
+    QMenu *menu(MenuId id);
+    void placeInMenu(QAction *action, const Command &command);
+
+    KMainWindow *m_window;
+    KActionCollection *m_actions;
+    QHash<QAction *, std::function<bool()>> m_availability;
+    QHash<MenuId, QMenu *> m_menus;
+};
