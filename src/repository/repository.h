@@ -7,6 +7,7 @@
 #include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/confirmedfiles.h"
 #include "repository/conflict.h"
 #include "repository/diff.h"
 #include "repository/filehistory.h"
@@ -159,8 +160,8 @@ public:
     void checkOut(const CheckoutTarget &target, Callback<void> done) const;
     /// Stashes the changes to tracked files first. If the checkout then fails, they are put back.
     void stashAndCheckOut(const CheckoutTarget &target, const QString &message, Callback<void> done) const;
-    /// Discards the changes to tracked files. Fails if files other than @p discarded have changes by now.
-    void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
+    /// Discards the changes to tracked files. Fails if these aren't exactly as in @p discarded by now.
+    void discardAndCheckOut(const CheckoutTarget &target, const ConfirmedFiles &discarded, Callback<void> done) const;
     /// Lists the working trees, the main one first. A bare repository without any has only itself.
     Request loadWorktrees(Callback<QList<Worktree>> done) const;
     /// Finds the working tree, other than this one, that has a branch checked out.
@@ -201,10 +202,10 @@ public:
     Request loadUntrackedInTheWay(const QString &commit, Callback<QList<ChangedFile>> done) const;
     /**
      * Moves the current branch to @p commit, or only HEAD if it is detached. Fails without changing anything if HEAD
-     * isn't as in @p head, or if another operation is unfinished. A hard reset also fails if it would discard files
-     * other than @p discarded: those of discardedByReset() and loadUntrackedInTheWay().
+     * isn't as in @p head, or if another operation is unfinished. A hard reset also fails if what it would
+     * discard, the files of discardedByReset() and loadUntrackedInTheWay(), isn't exactly as in @p discarded by now.
      */
-    void reset(ResetMode mode, const QString &commit, const Head &head, const QList<ChangedFile> &discarded, Callback<void> done) const;
+    void reset(ResetMode mode, const QString &commit, const Head &head, const ConfirmedFiles &discarded, Callback<void> done) const;
 
     /// Reads the configured remotes.
     Request loadRemotes(Callback<Remotes> done) const;
@@ -289,7 +290,7 @@ public:
     void changeLines(LineAction action, const LineSelection &selection, Callback<void> done) const;
     /// Whether discard() takes the file. Not so for submodules, other repositories and files in conflict.
     static bool canDiscard(const ChangedFile &file);
-    /// Notes the state of files on disk, for discard() to notice whether they have changed since.
+    /// Notes the state of files on disk, to notice whether they have changed since.
     FileStamps stampFiles(const QList<ChangedFile> &files) const;
     /**
      * Makes files from WorkingTreeStatus::unstaged on disk the same as in the index, and deletes those that aren't in it.

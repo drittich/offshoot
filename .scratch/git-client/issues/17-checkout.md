@@ -22,7 +22,7 @@ I can switch to any branch or commit from the grid, left panel or a dialog, and 
 
 - Untracked files don't count as uncommitted changes here: they stay in place, and the checkout stops if it would overwrite one. That includes ignored files, which Git by default overwrites silently.
 - A stash made by a checkout leaves untracked files out. If the checkout then fails, the changes are put back; if they can't be, the message names the stash.
-- Discarding stops if files that the confirmation didn't list have changed since.
+- Discarding stops if files that the confirmation didn't list have changed since. (Corrected after the final review: it also stops if a listed file has been edited or staged again since.)
 - Nothing can be checked out while a merge, rebase, cherry-pick or revert is unfinished. Ticket 19 can offer a way out.
 - Leaving a detached HEAD whose commits are on no branch or tag asks first and lists them.
 - Creating and checking out a branch (Ctrl+B) offers the same choices, except at the current commit, where no file changes.

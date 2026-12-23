@@ -16,7 +16,7 @@ struct ResetEffects {
     /// Those of them that no other branch or tag reaches either.
     QList<Commit> lost = {};
     /// The files whose uncommitted contents a hard reset discards.
-    QList<ChangedFile> discarded = {};
+    ConfirmedFiles discarded = {};
 };
 
 /// The discarded files, with the untracked ones marked.

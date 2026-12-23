@@ -32,10 +32,10 @@ void confirmHardReset(MainWindow *window, const ResetEffects &effects)
 {
     const bool isDetached = effects.head.isDetached();
     QStringList consequences;
-    if (!effects.discarded.isEmpty()) {
+    if (!effects.discarded.files.isEmpty()) {
         consequences << i18np("The uncommitted contents of %1 file will be lost for good.",
                               "The uncommitted contents of %1 files will be lost for good.",
-                              effects.discarded.size());
+                              effects.discarded.files.size());
     }
     if (!effects.lost.isEmpty()) {
         consequences << (isDetached ? i18np("%1 commit is on no branch or tag, and will be lost.",
@@ -90,12 +90,14 @@ void loadUntrackedInTheWay(MainWindow *window, ResetEffects effects)
             return repository.loadUntrackedInTheWay(effects.target.id, done);
         },
         [=](const QList<ChangedFile> &files) mutable {
+            QList<ChangedFile> &discarded = effects.discarded.files;
             for (const ChangedFile &file : files) {
                 // One that was removed from the index only has a staged change as well.
-                if (!std::ranges::contains(effects.discarded, file.path, &ChangedFile::path)) {
-                    effects.discarded.append(file);
+                if (!std::ranges::contains(discarded, file.path, &ChangedFile::path)) {
+                    discarded.append(file);
                 }
             }
+            effects.discarded.stamps = window->repository()->stampFiles(discarded);
             askAboutMode(window, effects);
         });
 }
@@ -108,7 +110,7 @@ void loadDiscarded(MainWindow *window, ResetEffects effects)
             return repository.loadStatus(done);
         },
         [=](const WorkingTreeStatus &status) mutable {
-            effects.discarded = discardedByReset(status);
+            effects.discarded.files = discardedByReset(status);
             loadUntrackedInTheWay(window, effects);
         });
 }

@@ -33,10 +33,10 @@ void stash(MainWindow *window, const Checkout &checkout)
     });
 }
 
-void discard(MainWindow *window, const Checkout &checkout, const QList<ChangedFile> &changes)
+void discard(MainWindow *window, const Checkout &checkout, const ConfirmedFiles &changes)
 {
     QStringList files;
-    for (const ChangedFile &file : changes) {
+    for (const ChangedFile &file : changes.files) {
         files << pathText(file.path);
     }
     confirmAction(window,
@@ -69,12 +69,13 @@ void askAboutChanges(MainWindow *window, const Checkout &checkout)
         },
         [=](const WorkingTreeStatus &status) {
             // Untracked files stay where they are, and Git won't overwrite them, so there is nothing to decide.
-            const QList<ChangedFile> changes = status.tracked();
-            if (changes.isEmpty()) {
+            const QList<ChangedFile> files = status.tracked();
+            if (files.isEmpty()) {
                 keep(window, checkout, false);
                 return;
             }
-            auto *dialog = new LocalChangesDialog(checkout.name, changes.size(), window);
+            const ConfirmedFiles changes{.files = files, .stamps = window->repository()->stampFiles(files)};
+            auto *dialog = new LocalChangesDialog(checkout.name, files.size(), window);
             QObject::connect(dialog, &QDialog::accepted, window, [=] {
                 switch (dialog->choice()) {
                 case LocalChangesDialog::Choice::Keep:

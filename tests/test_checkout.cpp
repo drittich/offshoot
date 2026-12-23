@@ -35,6 +35,7 @@ private Q_SLOTS:
     void untrackedAndIgnoredFilesAreNeverOverwritten_data();
     void untrackedAndIgnoredFilesAreNeverOverwritten();
     void changesMadeSinceConfirmationAreNotDiscarded();
+    void confirmedFilesEditedAgainAreNotDiscarded();
     void untrackedFilesNeedNoChoice();
     void unfinishedMergeIsNotStashedAway();
     void failingHookLeavesStashInPlace();
@@ -631,6 +632,24 @@ void TestCheckout::confirmationNamesEveryFile()
     // The buttons are still in reach.
     const QWidget *dialog = app.find(u"confirmation"_s);
     QVERIFY(dialog->screen()->availableGeometry().contains(dialog->frameGeometry()));
+}
+
+void TestCheckout::confirmedFilesEditedAgainAreNotDiscarded()
+{
+    const TestRepository repository = withTopic();
+    repository.write(u"shared.txt"_s, "mine\n");
+    AppDriver app({repository.path()});
+    waitForBranches(app, 2);
+    app.doubleClickRef(u"topic"_s);
+    chooseChanges(app, u"discardChanges"_s);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
+
+    repository.write(u"shared.txt"_s, "MINE\n"); // Even of the same length.
+    confirm(app);
+
+    QTRY_VERIFY2(failure(app).contains(u"shared.txt"_s), qPrintable(failure(app)));
+    QCOMPARE(currentBranch(repository), u"main"_s);
+    QCOMPARE(content(repository, u"shared.txt"_s), "MINE\n");
 }
 
 APP_TEST_MAIN(TestCheckout)

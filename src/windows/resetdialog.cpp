@@ -61,7 +61,7 @@ QStringList leavingCommits(const ResetEffects &effects)
 QStringList discardedFileNames(const ResetEffects &effects)
 {
     QStringList names;
-    for (const ChangedFile &file : effects.discarded) {
+    for (const ChangedFile &file : effects.discarded.files) {
         const QString path = pathText(file.path);
         names << (file.status == ChangedFile::Status::Untracked ? i18nc("@item file", "%1 (untracked, will be replaced)", path) : path);
     }
@@ -100,14 +100,14 @@ ResetDialog::ResetDialog(const ResetEffects &effects, QWidget *parent)
                        i18nc("@option:radio", "&Hard: discard all changes"),
                        i18n("Your files become as they were in the commit. All uncommitted changes to tracked files are lost for good. You will be asked again "
                             "first. Untracked files stay, unless the commit has a file in the same place."));
-    if (effects.discarded.isEmpty()) {
+    if (effects.discarded.files.isEmpty()) {
         layout->addWidget(createText(i18n("There are no uncommitted changes that a hard reset would lose.")));
     } else {
         addItemList(layout,
                     QStringLiteral("lostFiles"),
                     i18np("A hard reset loses the uncommitted contents of %1 file:",
                           "A hard reset loses the uncommitted contents of %1 files:",
-                          effects.discarded.size()),
+                          effects.discarded.files.size()),
                     discardedFileNames(effects));
     }
 

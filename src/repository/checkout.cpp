@@ -154,7 +154,7 @@ void Repository::stashAndCheckOut(const CheckoutTarget &target, const QString &m
     });
 }
 
-void Repository::discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const
+void Repository::discardAndCheckOut(const CheckoutTarget &target, const ConfirmedFiles &discarded, Callback<void> done) const
 {
     unlessOperationUnfinished(done, [target, discarded, done, repository = *this] {
         // The callback owns the request, so that nothing can stop this read halfway through the change.
@@ -165,7 +165,8 @@ void Repository::discardAndCheckOut(const CheckoutTarget &target, const QList<Ch
                 done(std::unexpected(status.error()));
                 return;
             }
-            if (const auto error = unconfirmedFilesError(status->tracked(), discarded)) {
+            const QList<ChangedFile> files = status->tracked();
+            if (const auto error = unconfirmedFilesError(files, repository.stampFiles(files), discarded)) {
                 done(std::unexpected(*error));
                 return;
             }

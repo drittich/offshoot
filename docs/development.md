@@ -136,7 +136,7 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 });
 ```
 
-The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does. A change that moves the current branch has to go where the user saw it: pass the `Head` that was shown, and use `unlessHeadChanged`.
+The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does. For uncommitted files, pass `ConfirmedFiles` with their stamps, and use `unconfirmedFilesError`: a listed file can have been edited again. A change that moves the current branch has to go where the user saw it: pass the `Head` that was shown, and use `unlessHeadChanged`.
 
 The dialog shows every item in a list that scrolls, so don't shorten the list or a name in it. For things of several kinds, give `lists` with a heading each instead of `items`.
 

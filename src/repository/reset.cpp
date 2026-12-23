@@ -114,7 +114,7 @@ Request Repository::loadUntrackedInTheWay(const QString &commit, Callback<QList<
     return Request(request);
 }
 
-void Repository::reset(ResetMode mode, const QString &commit, const Head &head, const QList<ChangedFile> &discarded, Callback<void> done) const
+void Repository::reset(ResetMode mode, const QString &commit, const Head &head, const ConfirmedFiles &discarded, Callback<void> done) const
 {
     const auto moveHead = [mode, commit, done, repository = *this] {
         const QByteArray option = mode == ResetMode::Soft ? "--soft" : mode == ResetMode::Mixed ? "--mixed" : "--hard";
@@ -134,7 +134,8 @@ void Repository::reset(ResetMode mode, const QString &commit, const Head &head, 
                     },
                     done,
                     [=](const QList<ChangedFile> &inTheWay) {
-                        if (const auto error = unconfirmedFilesError(discardedByReset(status) + inTheWay, discarded)) {
+                        const QList<ChangedFile> files = discardedByReset(status) + inTheWay;
+                        if (const auto error = unconfirmedFilesError(files, repository.stampFiles(files), discarded)) {
                             done(std::unexpected(*error));
                         } else {
                             moveHead();

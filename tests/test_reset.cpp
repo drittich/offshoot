@@ -34,6 +34,8 @@ private Q_SLOTS:
     void leavesSubmoduleContentsAlone();
     void changesMadeSinceConfirmationAreNotLost_data();
     void changesMadeSinceConfirmationAreNotLost();
+    void confirmedFilesEditedAgainAreNotLost_data();
+    void confirmedFilesEditedAgainAreNotLost();
     void refusesIfHeadHasMoved();
     void refusesDuringMerge();
     void isOfferedOnlyWhereItApplies();
@@ -453,6 +455,50 @@ void TestReset::isOfferedOnlyWhereItApplies()
     QTRY_COMPARE(app.subjects().size(), 3);
     app.openCommitMenu(u"Commit 1"_s);
     QVERIFY(app.disabledEntries(u"commitMenu"_s).contains(entry));
+}
+
+void TestReset::confirmedFilesEditedAgainAreNotLost_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<bool>("onlyStaged");
+    QTest::newRow("changed file") << u"shared.txt"_s << false;
+    QTest::newRow("staged contents") << u"shared.txt"_s << true;
+    QTest::newRow("untracked file in the way") << u"gone.txt"_s << false;
+}
+
+void TestReset::confirmedFilesEditedAgainAreNotLost()
+{
+    QFETCH(const QString, file);
+    QFETCH(const bool, onlyStaged);
+    TestRepository repository = threeCommits();
+    repository.write(u"gone.txt"_s, "theirs\n");
+    repository.commit(u"Has file"_s);
+    repository.git({u"rm"_s, u"--quiet"_s, u"gone.txt"_s});
+    repository.commit(u"Removes file"_s);
+    const QString main = repository.id(u"main"_s);
+    repository.write(u"other version"_s, "written meanwhile\n");
+    const QString otherVersion = repository.git({u"hash-object"_s, u"-w"_s, u"other version"_s});
+    repository.write(u"shared.txt"_s, "mine\n");
+    repository.git({u"add"_s, u"shared.txt"_s});
+    repository.write(u"gone.txt"_s, "mine\n");
+    AppDriver app({repository.path()});
+
+    openReset(app, u"Has file"_s);
+    choose(app, u"hardReset"_s);
+    QTRY_VERIFY(app.confirmation().contains(file));
+    if (onlyStaged) {
+        repository.git({u"update-index"_s, u"--cacheinfo"_s, u"100644,"_s + otherVersion + u',' + file});
+    } else {
+        repository.write(file, "MINE\n"); // Even of the same length.
+    }
+    confirm(app);
+
+    QTRY_VERIFY2(failure(app).contains(file), qPrintable(failure(app)));
+    QCOMPARE(repository.id(u"main"_s), main);
+    QCOMPARE(content(repository, file), onlyStaged ? "mine\n" : "MINE\n");
+    if (onlyStaged) {
+        QCOMPARE(repository.git({u"rev-parse"_s, u":"_s + file}), otherVersion);
+    }
 }
 
 APP_TEST_MAIN(TestReset)
