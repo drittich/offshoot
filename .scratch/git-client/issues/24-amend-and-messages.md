@@ -1,6 +1,6 @@
 # 24: Amend, message history and fixup commits
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 23
 Spec: ../spec.md (user stories 103, 104, 106, 110)
 
