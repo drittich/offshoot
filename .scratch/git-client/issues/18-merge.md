@@ -1,6 +1,6 @@
 # 18: Merge and unfinished operations
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08, 16
 Spec: ../spec.md (user stories 91, 95)
 
