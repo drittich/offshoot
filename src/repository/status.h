@@ -1,5 +1,6 @@
 #pragma once
 
+#include "git/gitrunner.h"
 #include "repository/diff.h"
 
 #include <QList>
@@ -22,3 +23,7 @@ struct WorkingTreeStatus {
         return staged.isEmpty() && unstaged.isEmpty();
     }
 };
+
+/// The command that lists the uncommitted changes, whatever the user's configuration, and how to read its output.
+GitArguments statusCommand();
+WorkingTreeStatus parseStatus(const QByteArray &output);

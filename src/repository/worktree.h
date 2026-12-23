@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QByteArray>
+#include <QList>
 #include <QString>
+#include <QStringList>
 
 /// One of the working trees of a repository, or a bare repository itself, which Git lists with them.
 struct Worktree {
@@ -29,4 +31,17 @@ struct Worktree {
 
     /// The name of its folder.
     QByteArray name() const;
+
+    /// The entry can be cleaned up, because its folder is gone and nobody has locked it.
+    bool canBeCleanedUp() const
+    {
+        return isMissing && !isLocked && !isMain && !isOpen;
+    }
+
+    bool operator==(const Worktree &) const = default;
 };
+
+/// The others whose folders are inside this one's, and would be deleted with it.
+QList<Worktree> worktreesInside(const Worktree &worktree, const QList<Worktree> &all);
+/// The commits of those whose HEAD is detached, which no branch need have.
+QStringList detachedCommits(const QList<Worktree> &worktrees);

@@ -26,4 +26,5 @@ void addFeatures(MainWindow *window)
     addCommit(window);
     addCorrections(window);
     addStash(window);
+    addWorktreeRemoval(window);
 }

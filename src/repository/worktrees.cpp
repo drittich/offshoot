@@ -101,6 +101,29 @@ QByteArray Worktree::name() const
     return last.isEmpty() ? path : last;
 }
 
+QList<Worktree> worktreesInside(const Worktree &worktree, const QList<Worktree> &all)
+{
+    const QByteArray folder = worktree.path + '/';
+    QList<Worktree> inside;
+    for (const Worktree &other : all) {
+        if (!other.isMissing && other.path.startsWith(folder)) {
+            inside << other;
+        }
+    }
+    return inside;
+}
+
+QStringList detachedCommits(const QList<Worktree> &worktrees)
+{
+    QStringList commits;
+    for (const Worktree &worktree : worktrees) {
+        if (worktree.branch.isEmpty() && !worktree.commit.isEmpty()) {
+            commits << worktree.commit;
+        }
+    }
+    return commits;
+}
+
 Request Repository::loadWorktrees(Callback<QList<Worktree>> done) const
 {
     const auto request = GitRunner::newRequest();

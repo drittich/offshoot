@@ -33,6 +33,8 @@ public:
     std::optional<Ref> selectedRef() const;
     /// The worktree in the current row, unless the search hides it.
     std::optional<Worktree> selectedWorktree() const;
+    /// The worktrees read last, including the main one.
+    const QList<Worktree> &worktrees() const;
 
     /// Moves to the search field, with its text selected.
     void startSearch();

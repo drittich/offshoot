@@ -23,8 +23,13 @@ QList<QByteArray> splitEntry(const QByteArray &entry, int fieldCount)
     }
     return fields << entry.sliced(start);
 }
+}
 
-/// Reads the output of "git status --porcelain=v2 -z".
+GitArguments statusCommand()
+{
+    return {"status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored=no", "--ignore-submodules=none", "--find-renames"};
+}
+
 WorkingTreeStatus parseStatus(const QByteArray &output)
 {
     WorkingTreeStatus status;
@@ -91,13 +96,12 @@ WorkingTreeStatus parseStatus(const QByteArray &output)
     status.unstaged = conflicted + status.unstaged + untracked;
     return status;
 }
-}
 
 Request Repository::loadStatus(Callback<WorkingTreeStatus> done) const
 {
     const auto request = GitRunner::newRequest();
     m_git.run(request,
-              {"status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored=no", "--ignore-submodules=none", "--find-renames"},
+              statusCommand(),
               [done](const GitResult &result) {
                   if (result.ok()) {
                       done(parseStatus(result.output));

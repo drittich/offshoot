@@ -128,6 +128,8 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
 
+`confirmAction` cuts a long list short. To show several lists, or all of one, use `confirmLists` from `windows/listconfirmation.h`.
+
 For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`.
 
 If the user confirms the loss of certain files, pass that list to the change. Read the files at risk again there, and stop if `unconfirmedFilesError` finds one that wasn't listed. `Repository::reset` is an example.
@@ -222,8 +224,11 @@ Then:
 - `Worktree::path` holds bytes. Show it with `pathText`, and pass the bytes to Git.
 - `isMissing` means that the folder is gone, also for a locked worktree, about which Git says nothing. `isPrunable` means that Git would remove the entry, although the folder may still exist.
 - If the Git directory is elsewhere, as in a submodule, Git gives that as the main worktree's path. `loadWorktrees` corrects this only while the main one is open.
-- `RefsTree` lists them. `selectedRef()` is empty for a worktree, so commands about refs are disabled there.
+- `RefsTree` lists them. `selectedRef()` is empty for a worktree, so commands about refs are disabled there. `selectedWorktree()` gives the worktree, and `MenuId::Worktree` is its context menu.
 - The history starts at the HEADs of other worktrees too, unless it is limited to certain branches.
+- `features/worktreeremoval.cpp` removes them. `loadWorktreeRemoval` finds everything that would be lost, and `removeWorktree` reads it all again and refuses if anything differs. Anything new that could be lost belongs in `WorktreeRemoval`.
+- Git deletes ignored files, and other worktrees and repositories inside the folder, without having to be forced. It wants to be forced if there are submodules, even if nothing is lost.
+- Never run `git worktree prune`: it can't be told which entries to remove, and also takes broken ones. `removeMissingWorktrees` removes exactly the entries it is given and can't delete a folder.
 
 ## Move around the grid
 

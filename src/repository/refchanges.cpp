@@ -57,6 +57,15 @@ Request Repository::loadCommitsBetween(const QString &from, const QString &to, C
     return loadSubjects(m_git, {from.toLatin1(), "--not", to.toLatin1()}, done);
 }
 
+Request Repository::loadCommitsOnNoRef(const QStringList &commits, Callback<QList<Commit>> done) const
+{
+    GitArguments revisions;
+    for (const QString &commit : commits) {
+        revisions << commit.toLatin1();
+    }
+    return loadSubjects(m_git, revisions << "--not" << "--branches" << "--remotes" << "--tags", done);
+}
+
 Request Repository::loadParents(const Commit &commit, Callback<QList<Commit>> done) const
 {
     GitArguments parents{"--no-walk=unsorted"};
