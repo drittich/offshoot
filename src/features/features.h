@@ -24,4 +24,5 @@ void addUnfinishedOperation(MainWindow *window);
 void addMergeCommands(MainWindow *window);
 void addWorkingTree(MainWindow *window);
 void addCommit(MainWindow *window);
+void addCorrections(MainWindow *window);
 void addStash(MainWindow *window);
