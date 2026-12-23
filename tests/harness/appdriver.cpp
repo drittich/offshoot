@@ -19,8 +19,14 @@
 #include <QMenuBar>
 #include <QTreeView>
 
+#include <csignal>
+
 AppDriver::AppDriver(const QStringList &arguments)
 {
+    // Cancelling a read stops git with SIGTERM, which can arrive after the fork but before git itself
+    // starts. Qt Test's crash handler would then run in that copy of the test, and can deadlock.
+    std::signal(SIGTERM, SIG_DFL);
+
     prepareSettings();
     m_window = launchMainWindow(QStringList{QApplication::applicationFilePath()} + arguments);
     m_window->activateWindow();

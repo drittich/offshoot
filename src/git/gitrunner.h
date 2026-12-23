@@ -9,10 +9,14 @@
 #include <functional>
 #include <memory>
 
+class Transfer;
+
 /// Arguments are bytes because paths need not be valid UTF-8.
 using GitArguments = QList<QByteArray>;
 
 /// What to tell the user about a Git command that failed.
+///
+/// Neither text contains the credentials of any address.
 struct GitError {
     QString command;
     QString output;
@@ -37,8 +41,8 @@ struct GitResult {
 /**
  * Runs git asynchronously in one directory. Only the repository module uses this.
  *
- * Git gets its arguments as a list without a shell, a fixed locale, no terminal, no prompts and no
- * editor. Copies are cheap, and a run outlives the runner that started it.
+ * Git gets its arguments as a list without a shell, a fixed locale, no terminal and no editor. It asks
+ * for passwords in a window. Copies are cheap, and a run outlives the runner that started it.
  */
 class GitRunner
 {
@@ -66,6 +70,12 @@ public:
      * The error's output is everything git and its hooks printed.
      */
     void runChange(const GitArguments &arguments, Finished finished) const;
+
+    /**
+     * Runs one command that uses the network, as part of @p transfer, which shows its output and can cancel it. In every other way it is like
+     * runChange(). Never use it for a command that must not stop halfway, such as one that updates the working tree.
+     */
+    void runTransfer(const std::shared_ptr<Transfer> &transfer, const GitArguments &arguments, Finished finished) const;
 
 private:
     QString m_directory;

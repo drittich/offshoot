@@ -1,7 +1,9 @@
 #include "windows/actionrunner.h"
 
 #include "app/commandregistry.h"
+#include "git/transfer.h"
 #include "windows/mainwindow.h"
+#include "windows/transferdialog.h"
 
 #include <KLocalizedString>
 
@@ -14,6 +16,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <utility>
+
 ActionRunner::ActionRunner(MainWindow *window)
     : QObject(window)
     , m_window(window)
@@ -22,6 +26,12 @@ ActionRunner::ActionRunner(MainWindow *window)
         m_preparing.cancel();
         setPreparing(false);
     });
+}
+
+ActionRunner::~ActionRunner()
+{
+    // Without the window, nobody could stop a network command that hangs. Other changes run to their end.
+    cancel();
 }
 
 bool ActionRunner::isRunning() const
@@ -42,13 +52,44 @@ void ActionRunner::run(const QString &failure, const Change &change)
             return;
         }
         self->m_isRunning = false;
+        const std::shared_ptr<Transfer> transfer = std::exchange(self->m_transfer, nullptr);
+        const bool cancelled = !result && transfer && transfer->isCancelled();
         self->m_window->commands()->setChangesAllowed(true);
         self->m_window->refresh();
-        if (!result) {
+        if (!result && !cancelled) {
             self->showFailure(failure, result.error());
         }
-        Q_EMIT self->finished(result.has_value());
+        Q_EMIT self->finished(result.has_value(), cancelled);
     });
+}
+
+void ActionRunner::runNetwork(const QString &title, const QString &failure, const NetworkChange &change)
+{
+    if (!canStart(failure)) {
+        return;
+    }
+    m_transfer = std::make_shared<Transfer>();
+    auto *dialog = new TransferDialog(title, m_transfer, m_window);
+    connect(this, &ActionRunner::finished, dialog, [dialog] {
+        dialog->hide();
+        dialog->deleteLater();
+    });
+    dialog->show();
+    run(failure, [change, transfer = m_transfer](const Repository &repository, const auto &done) {
+        change(repository, transfer, done);
+    });
+}
+
+bool ActionRunner::canCancel() const
+{
+    return m_transfer && !m_transfer->isCancelled();
+}
+
+void ActionRunner::cancel()
+{
+    if (m_transfer) {
+        m_transfer->cancel();
+    }
 }
 
 std::shared_ptr<Repository> ActionRunner::openRepository() const
