@@ -1,6 +1,6 @@
 # 33: List worktrees in the left panel
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04, 16, 17
 Spec: ../spec.md (user stories 133, 134)
 
