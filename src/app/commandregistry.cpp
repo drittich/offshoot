@@ -209,6 +209,7 @@ QMenu *CommandRegistry::createMenu(MenuId id)
     }
     if (id == MenuId::CopyCommit) {
         auto *submenu = new QMenu(menuTitle(id), menu(MenuId::Commit));
+        submenu->setObjectName(QStringLiteral("copyCommitMenu"));
         submenu->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
         placeInMenu(submenu->menuAction(), menu(MenuId::Commit), 100);
         return submenu;

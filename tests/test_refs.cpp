@@ -19,7 +19,7 @@ namespace
 QString labels(const AppDriver &app, const QString &subject)
 {
     const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    const qsizetype row = app.subjects().indexOf(subject);
+    const int row = app.commitIndex(subject).row();
     if (!grid || row < 0) {
         return u"no such commit"_s;
     }
@@ -91,15 +91,7 @@ void openFolder(const AppDriver &app, const QString &text)
 /// The subjects of the selected commits.
 QStringList selectedSubjects(const AppDriver &app)
 {
-    const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    const QStringList subjects = app.subjects();
-    QStringList selected;
-    for (int row = 0; grid && row < subjects.size(); ++row) {
-        if (grid->selectionModel()->isRowSelected(row)) {
-            selected << subjects[row];
-        }
-    }
-    return selected;
+    return app.selectedSubjects();
 }
 
 /// A history long enough to arrive in many pieces, with the tag "first" on its last row.
@@ -463,7 +455,7 @@ void TestRefs::selectingARefSelectsItsCommit()
 
     // Clicking the same ref again returns to it.
     auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, grid->visualRect(grid->model()->index(0, 0)).center());
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, grid->visualRect(app.commitIndex(u"Merge feature"_s)).center());
     QCOMPARE(selectedSubjects(app), QStringList({u"Merge feature"_s}));
     click(app, u"v1-again"_s);
     QCOMPARE(selectedSubjects(app), QStringList({u"Main work"_s}));
@@ -531,11 +523,11 @@ void TestRefs::anotherChoiceReplacesACommitStillLoading()
     QVERIFY2(!app.subjects().contains(u"Root"_s), "The history finished loading too early for this test");
 
     auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, grid->visualRect(grid->model()->index(1, 0)).center());
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, grid->visualRect(grid->model()->index(app.workingRows().size() + 1, 0)).center());
 
     QTRY_VERIFY_WITH_TIMEOUT(app.subjects().contains(u"Root"_s), 20000);
     QCOMPARE(selectedSubjects(app), QStringList({u"Later"_s}));
-    QCOMPARE(grid->currentIndex().row(), 1);
+    QCOMPARE(grid->currentIndex().row(), app.workingRows().size() + 1);
 }
 
 void TestRefs::refSelectedDuringARefreshStaysSelected()

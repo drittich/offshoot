@@ -98,7 +98,7 @@ The repository may change while the user is thinking. Where that could lose some
 `MainWindow` has `RefsTree` on the left (object name `leftPanel`), the revision grid at the top right and the `detailTabs()` below it. Sizes and the left panel's visibility are saved in the `Layout` settings group.
 
 - To add a tab, call `window->detailTabs()->addTab(...)` from your feature function. Its focus command calls `window->showDetailTab(widget)`; `layoutcommands.cpp` has the others.
-- To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
+- To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, or `selectedRevision()` if uncommitted work matters too, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
 - After loading, the grid selects the commit selected before, or else HEAD.
 
 ## Add a panel
@@ -115,14 +115,25 @@ The repository may change while the user is thinking. Where that could lose some
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
 
+## Uncommitted work
+
+- With a working tree, the grid's first two rows are the working directory and the commit index. A `Revision` says which kind of state a row is, so there are no special ids.
+- `selectedRevision()` covers every row. `selectedCommit()` is empty on these two, so a command whose `isAvailable` checks it is disabled there without more work. Never assume that a selected row has a commit.
+- `Repository::loadStatus` reads the staged and unstaged files, including conflicted and untracked ones. Read it when you need it: the counts in the grid are only as new as the last refresh.
+- The model's row numbers include these rows. `RevisionModel::uncommittedRowCount()` is the first commit's row, and `revisionAt(row)` works for every row.
+- `changeCounts(files)` gives text such as "2 modified, 1 untracked".
+
 ## File lists and diffs
 
 These views are shared, and know nothing of the grid or of a commit's parents:
 
-- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows. That is right for commits, which never change, but a comparison with the index or the working directory will need to be read again.
+- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again.
 - `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`.
 - `FileViewer` shows a `FileDiff` as text in its `TextView`, or describes a change that has no useful text.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
+
+- A `Comparison` has a `Revision` on each side: a commit id, `Kind::Index` or `Kind::WorkingDirectory`. See its comments for the pairs that work. Comparing a commit with the working directory leaves out untracked files.
+- A conflicted file is compared with the current branch's version.
 
 `features/diff.cpp` decides what to compare for the selected commit.
 
@@ -178,7 +189,7 @@ The shared behaviour of `ActionRunner` is tested there already, so other actions
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `workingRows()`, `selectedWorkingRows()`, `commitIndex(subject)`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window. The functions about commits leave out the rows for uncommitted work, so don't use positions in `subjects()` as row numbers: use `commitIndex`. To click one of those rows, pass "Working directory" or "Commit index" as the subject.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`, `setHook(name, script)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.

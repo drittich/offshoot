@@ -3,11 +3,14 @@
 #include "graph/graphlayout.h"
 #include "repository/commit.h"
 #include "repository/ref.h"
+#include "repository/status.h"
 
 #include <QAbstractTableModel>
 #include <QHash>
 #include <QList>
 #include <QTimer>
+
+#include <optional>
 
 /// The rows and columns of the revision grid.
 class RevisionModel : public QAbstractTableModel
@@ -31,11 +34,19 @@ public:
         GraphRole = Qt::UserRole,
         /// The commit's refs as a QList<Ref>, in the order to show them.
         RefsRole = Qt::UserRole + 100,
+        /// The Revision the row stands for, for any column.
+        RevisionRole,
     };
 
     explicit RevisionModel(QObject *parent = nullptr);
 
     void clear();
+    /// Adds the rows for the working directory and the index to the empty model. The index leads to @p head, unless that is empty.
+    void addUncommittedRows(const QString &head);
+    /// How many rows come before the first commit.
+    int uncommittedRowCount() const;
+    /// The changes to count in those rows. Not known if empty. Survives clear().
+    void setStatus(const std::optional<WorkingTreeStatus> &status);
     /// Adds rows at the end. While many are arriving, they may appear a moment later.
     void append(const QList<Commit> &commits);
     /// Call when the history has been read, or has failed, so no more commits will come.
@@ -45,6 +56,8 @@ public:
     /// The row of a commit, searching from row @p from, or -1.
     int rowOf(const QString &commit, int from = 0) const;
 
+    Revision revisionAt(int row) const;
+    /// Only for a row that is a commit.
     const Commit &commitAt(int row) const;
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
@@ -57,8 +70,13 @@ public:
 private:
     void insertWaiting();
     QString describeGraph(int row) const;
+    /// What the graph's description calls the commit in a row.
+    QString nameInGraph(int row) const;
 
+    /// One for each row. Those for uncommitted work have only a subject.
     QList<Commit> m_commits;
+    int m_uncommittedRows = 0;
+    std::optional<WorkingTreeStatus> m_status;
     GraphLayout m_graph;
     /// Commits that have no row yet.
     QList<Commit> m_waiting;

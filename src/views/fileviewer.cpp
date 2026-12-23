@@ -10,12 +10,24 @@
 #include <QStackedLayout>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace
 {
-QString describeSubmodule(const ChangedFile &file)
+QString describeSubmodule(const ChangedFile &file, const FileDiff &diff)
 {
     const QString oldCommit = QString::fromLatin1(file.oldId);
-    const QString newCommit = QString::fromLatin1(file.newId);
+    QString newCommit = QString::fromLatin1(file.newId);
+    if (newCommit.isEmpty()) {
+        // Only the patch says which commit is checked out: "+Subproject commit <id>", then "-dirty" if files were changed.
+        const auto line = std::ranges::find(diff.lines, DiffLine::Kind::Added, &DiffLine::kind);
+        newCommit = line == diff.lines.end() ? oldCommit : QString::fromLatin1(diff.lineBytes(*line)).section(u' ', -1);
+        const bool isDirty = newCommit.endsWith(QLatin1String("-dirty"));
+        newCommit = newCommit.section(u'-', 0, 0);
+        if (isDirty && newCommit == oldCommit) {
+            return i18n("The submodule is still at commit %1, but has uncommitted changes.", newCommit);
+        }
+    }
     if (file.newMode != ChangedFile::submoduleMode) {
         return file.newMode == 0 ? i18n("The submodule was removed. It was at commit %1.", oldCommit)
                                  : i18n("The submodule, which was at commit %1, was replaced by a file.", oldCommit);
@@ -34,7 +46,20 @@ QString describe(const ChangedFile &file, const FileDiff &diff)
 {
     using Status = ChangedFile::Status;
     if (file.oldMode == ChangedFile::submoduleMode || file.newMode == ChangedFile::submoduleMode) {
-        return describeSubmodule(file);
+        return describeSubmodule(file, diff);
+    }
+    if (file.status == Status::Untracked) {
+        if (diff.lines.isEmpty()) {
+            return file.path.endsWith('/') ? i18n("This untracked folder is a Git repository of its own.") : i18n("This untracked item is a link to a folder.");
+        }
+        return diff.isBinary ? i18n("This binary file is untracked.") : i18n("This untracked file is empty.");
+    }
+    if (file.status == Status::Conflicted) {
+        const QString conflict = i18n("This file is in conflict.");
+        if (file.oldMode == 0) {
+            return conflict + u' ' + i18n("The current branch doesn’t have it.");
+        }
+        return file.newMode == 0 ? conflict + u' ' + i18n("It is missing from the working directory.") : conflict;
     }
 
     QStringList sentences;
