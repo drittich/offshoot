@@ -34,6 +34,8 @@ BuildRequires:  git-core
 Requires:       git-core
 Requires:       hicolor-icon-theme
 Requires:       kf6-kconfig%{?_isa} >= 6.33
+# Asks for passwords when fetching.
+Recommends:     ksshaskpass
 
 %description
 @APP_DISPLAY_NAME@ is a graphical Git client for KDE Plasma. It opens a local

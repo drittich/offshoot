@@ -7,6 +7,7 @@
 #include "repository/diff.h"
 #include "repository/historyfilter.h"
 #include "repository/ref.h"
+#include "repository/remote.h"
 #include "repository/status.h"
 
 #include <QList>
@@ -15,6 +16,8 @@
 #include <expected>
 #include <functional>
 #include <memory>
+
+class Transfer;
 
 /// What HEAD points at.
 struct Head {
@@ -38,7 +41,8 @@ struct Head {
  * superseded reads are discarded. A read may safely outlive the Repository.
  *
  * Changes return nothing, because once started they always run to the end. Start them only through
- * ActionRunner, which allows one at a time.
+ * ActionRunner, which allows one at a time. Those that use the network take a Transfer, which can cancel
+ * them.
  */
 class Repository
 {
@@ -86,6 +90,16 @@ public:
     /// Deletes a branch or tag, merged or not. Fails if it no longer points where @p ref says.
     void deleteRef(const Ref &ref, Callback<void> done) const;
 
+    /// Reads the configured remotes.
+    Request loadRemotes(Callback<Remotes> done) const;
+    /// Gets new commits, branches and tags. This never touches local branches or files.
+    void fetch(const FetchOptions &options, const std::shared_ptr<Transfer> &transfer, Callback<void> done) const;
+    void addRemote(const RemoteSettings &settings, Callback<void> done) const;
+    /// Changes what differs between @p remote and @p settings, and leaves the rest as it is.
+    void changeRemote(const Remote &remote, const RemoteSettings &settings, Callback<void> done) const;
+    /// Removes a remote with its remote branches and the settings of local branches that follow them.
+    void removeRemote(const Remote &remote, Callback<void> done) const;
+
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
 
@@ -101,6 +115,8 @@ private:
     Repository(const QString &root, bool hasWorkTree);
     /// Runs a change that consists of one command.
     void change(const GitArguments &arguments, Callback<void> done) const;
+    /// Runs a change that consists of several commands, up to the first that fails.
+    void changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const;
 
     QString m_root;
     bool m_hasWorkTree;
