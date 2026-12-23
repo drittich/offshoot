@@ -336,7 +336,7 @@ void TestWorktrees::worktreesHaveNoBranchCommands()
     app.press(Qt::Key_Delete);
     QVERIFY(!QApplication::activeModalWidget());
     app.openRefMenu(u"linked: side"_s);
-    QVERIFY(!QApplication::activePopupWidget());
+    QVERIFY(!app.shows(u"refMenu"_s));
 }
 
 APP_TEST_MAIN(TestWorktrees)
