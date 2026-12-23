@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=@APP_DISPLAY_NAME@
+GenericName=Git Client
+Comment=Browse and manage Git repositories
+Exec=@APP_NAME@
+Icon=@APP_ID@
+Terminal=false
+Categories=Qt;KDE;Development;RevisionControl;
+Keywords=git;repository;commit;branch;history;diff;version control;
