@@ -47,19 +47,18 @@ void clickButton(const AppDriver &app, const QString &banner, const QString &tex
 QString describeGraph(const AppDriver &app, const QString &subject)
 {
     const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    const int row = app.subjects().indexOf(subject);
-    return grid && row >= 0 ? grid->model()->index(row, 0).data(Qt::AccessibleDescriptionRole).toString() : QString();
+    return grid ? app.commitIndex(subject).data(Qt::AccessibleDescriptionRole).toString() : QString();
 }
 
 /// The ref labels on a commit, as a screen reader announces them before the subject.
 QString labels(const AppDriver &app, const QString &subject)
 {
     const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    const int row = app.subjects().indexOf(subject);
-    if (!grid || row < 0) {
+    const QModelIndex index = app.commitIndex(subject);
+    if (!grid || !index.isValid()) {
         return u"no such commit"_s;
     }
-    const QString text = grid->model()->index(row, 0).data(Qt::AccessibleTextRole).toString();
+    const QString text = index.data(Qt::AccessibleTextRole).toString();
     return text.endsWith(subject) ? text.chopped(subject.size()).trimmed() : text;
 }
 

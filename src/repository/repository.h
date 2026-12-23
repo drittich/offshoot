@@ -8,6 +8,7 @@
 #include "repository/historyfilter.h"
 #include "repository/ref.h"
 #include "repository/remote.h"
+#include "repository/status.h"
 
 #include <QList>
 #include <QString>
@@ -98,6 +99,9 @@ public:
     void changeRemote(const Remote &remote, const RemoteSettings &settings, Callback<void> done) const;
     /// Removes a remote with its remote branches and the settings of local branches that follow them.
     void removeRemote(const Remote &remote, Callback<void> done) const;
+
+    /// Lists the uncommitted changes. Fails in a repository without a working tree.
+    Request loadStatus(Callback<WorkingTreeStatus> done) const;
 
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;

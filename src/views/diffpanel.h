@@ -25,7 +25,8 @@ public:
     explicit DiffPanel(QWidget *parent = nullptr);
 
     /// Shows these comparisons in place of the previous ones. While the panel is hidden, it reads nothing.
-    /// Commits never change, so asking for the same comparisons again keeps what is shown.
+    /// Commits never change, so asking for the same comparisons again keeps what is shown. If one of them involves
+    /// uncommitted work, it reads them again, and what is shown stays until then.
     void showComparisons(const std::shared_ptr<Repository> &repository, const QList<Group> &groups);
     void clear();
 

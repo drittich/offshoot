@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QKeySequence>
+#include <QModelIndex>
 #include <QPointer>
 #include <QString>
 #include <QStringList>
@@ -8,6 +9,7 @@
 #include <QWidget>
 
 class MainWindow;
+class QAbstractItemView;
 class QAction;
 
 /**
@@ -47,12 +49,18 @@ public:
     /// The text of the message banner, or empty when it isn't shown.
     QString message() const;
 
-    /// The text of every row in one of the revision grid's columns, found by its heading.
+    /// The text of every commit in one of the revision grid's columns, found by its heading.
     QStringList gridColumn(const QString &heading) const;
     /// The Message column.
     QStringList subjects() const;
-    /// The Message column of the selected rows, top to bottom.
+    /// The Message column of the selected commits, top to bottom.
     QStringList selectedSubjects() const;
+    /// The Message column of the rows for uncommitted work, such as "Commit index: 1 added". The functions about
+    /// commits leave these rows out, except where they take a subject: that can be "Working directory" or "Commit index".
+    QStringList workingRows() const;
+    QStringList selectedWorkingRows() const;
+    /// The Message cell of the row with this subject. Its row number also counts the rows for uncommitted work.
+    QModelIndex commitIndex(const QString &subject) const;
     /// Clicks the row with this subject, for example with Ctrl held down.
     void clickCommit(const QString &subject, Qt::KeyboardModifiers modifiers = {}) const;
     /// Right-clicks the row with this subject. The menu that opens is called "commitMenu".
@@ -74,6 +82,9 @@ private:
     void pressRef(const QString &text, Qt::MouseButton button) const;
     QStringList entries(const QString &menu, bool enabled) const;
     void pressCommit(const QString &subject, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) const;
+    /// The first row of the grid that is a commit.
+    static int firstCommitRow(const QAbstractItemView *grid);
+    QStringList messages(bool ofCommits, bool selectedOnly) const;
     QWidget *findWidget(const QString &objectName) const;
 
     QPointer<MainWindow> m_window;

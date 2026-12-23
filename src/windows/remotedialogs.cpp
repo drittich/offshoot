@@ -333,7 +333,8 @@ void RemotesDialog::remove(const Remote &remote)
                     followers.join(QStringLiteral(", ")));
     }
     if (!lost.isEmpty()) {
-        consequences += QStringLiteral("\n\n") + i18np("This remote branch will be removed from here:", "These %1 remote branches will be removed from here:", lost.size());
+        consequences += QStringLiteral("\n\n")
+            + i18np("This remote branch will be removed from here:", "These %1 remote branches will be removed from here:", lost.size());
     }
     confirmAction(m_window,
                   {
@@ -344,7 +345,8 @@ void RemotesDialog::remove(const Remote &remote)
                       .icon = QStringLiteral("list-remove"),
                   },
                   [window = m_window, dialog = QPointer(this), remote] {
-                      window->actions()->run(i18n("The remote “%1” could not be removed.", remote.name), [remote](const Repository &repository, const auto &done) {
+                      const QString failure = i18n("The remote “%1” could not be removed.", remote.name);
+                      window->actions()->run(failure, [remote](const Repository &repository, const auto &done) {
                           repository.removeRemote(remote, done);
                       });
                       if (dialog) {

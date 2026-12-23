@@ -39,10 +39,14 @@ DiffPanel::DiffPanel(QWidget *parent)
 
 void DiffPanel::showComparisons(const std::shared_ptr<Repository> &repository, const QList<Group> &groups)
 {
-    if (repository == m_repository && !m_needsLoading && std::ranges::equal(groups, m_groups, {}, &Group::comparison, &Group::comparison)) {
+    const bool isSame = repository == m_repository && std::ranges::equal(groups, m_groups, {}, &Group::comparison, &Group::comparison);
+    const bool canChange = std::ranges::any_of(groups, &Comparison::canChange, &Group::comparison);
+    if (isSame && !m_needsLoading && !canChange) {
         return;
     }
-    clear();
+    if (!isSame || !canChange) {
+        clear();
+    }
     m_repository = repository;
     m_groups = groups;
     m_needsLoading = true;

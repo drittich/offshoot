@@ -15,10 +15,30 @@
 
 namespace
 {
+/// Compares the working directory with the index, or the index with HEAD.
+void showUncommitted(MainWindow *window, DiffPanel *panel, const Revision &revision)
+{
+    QString title = i18nc("@title:group", "Diff with: Commit index");
+    Revision from = Revision::Kind::Index;
+    if (revision.kind == Revision::Kind::Index) {
+        const QString &head = window->head().commit;
+        const std::optional<Commit> commit = window->revisionGrid()->findCommit(head);
+        title = head.isEmpty() ? i18nc("@title:group", "Diff with: empty tree")
+            : commit           ? i18nc("@title:group commit id, subject", "Diff with: %1 %2", commit->shortId, commit->subject)
+                               : i18nc("@title:group commit id", "Diff with: %1", head.first(7));
+        from = head;
+    }
+    panel->showComparisons(window->repository(), {{title, {.from = from, .to = revision}}});
+}
+
 /// Compares the selected commit with each of its parents.
 void showSelectedCommit(MainWindow *window, DiffPanel *panel)
 {
     const RevisionGrid *grid = window->revisionGrid();
+    if (const std::optional<Revision> revision = grid->selectedRevision(); revision && revision->isUncommitted()) {
+        showUncommitted(window, panel, *revision);
+        return;
+    }
     const std::optional<Commit> commit = grid->selectedCommit();
     if (!commit) {
         panel->clear();

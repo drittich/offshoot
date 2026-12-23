@@ -1,6 +1,9 @@
 #include "repository/diff.h"
 #include "repository/repository.h"
 
+#include <QFile>
+#include <QFileInfo>
+
 #include <algorithm>
 #include <tuple>
 #include <utility>
@@ -17,28 +20,32 @@ QByteArray emptyTree(qsizetype idLength)
 /// Compares two trees with none of the user's settings that would change the output.
 GitArguments diffTree(const Comparison &comparison, const GitArguments &options)
 {
-    const QByteArray from = comparison.from.toLatin1();
-    const QByteArray to = comparison.to.toLatin1();
+    const QByteArray from = comparison.from.commit.toLatin1();
+    const QByteArray to = comparison.to.commit.toLatin1();
     GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "diff-tree", "-r", "-M", "--no-ext-diff", "--no-textconv", "--no-color"};
     arguments << "--submodule=short" << "--ignore-submodules=none" << options;
     arguments << (from.isEmpty() ? emptyTree(to.size()) : from) << (to.isEmpty() ? emptyTree(from.size()) : to);
     return arguments;
 }
 
-ChangedFile::Status statusFor(char letter)
+/// Compares with the index or the working directory. Unlike the plumbing commands, "git diff" doesn't take a file
+/// for changed only because it was touched, but it follows more of the user's settings.
+GitArguments diffUncommitted(const Comparison &comparison, const GitArguments &options)
 {
-    switch (letter) {
-    case 'A':
-        return ChangedFile::Status::Added;
-    case 'D':
-        return ChangedFile::Status::Deleted;
-    case 'R':
-        return ChangedFile::Status::Renamed;
-    case 'T':
-        return ChangedFile::Status::TypeChanged;
-    default:
-        return ChangedFile::Status::Modified;
+    GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "-c", "diff.autoRefreshIndex=true", "diff", "-M", "--no-ext-diff", "--no-textconv"};
+    arguments << "--no-color" << "--no-relative" << "--inter-hunk-context=0" << "--submodule=short" << "--ignore-submodules=none" << options;
+    if (comparison.to.kind == Revision::Kind::Index) {
+        arguments << "--cached";
     }
+    if (comparison.from.kind == Revision::Kind::Commit) {
+        arguments << comparison.from.commit.toLatin1();
+    } // Otherwise it is the index or, before the first commit, nothing. Git assumes both by itself.
+    return arguments;
+}
+
+GitArguments diffCommand(const Comparison &comparison, const GitArguments &options)
+{
+    return comparison.canChange() ? diffUncommitted(comparison, options) : diffTree(comparison, options);
 }
 
 /// Reads the output of --raw -z: ":<old mode> <new mode> <old id> <new id> <status>", then one path or two.
@@ -56,7 +63,11 @@ QList<ChangedFile> parseRaw(const QByteArray &output)
         file.newMode = description[1].toInt(nullptr, 8);
         file.oldId = description[2];
         file.newId = description[3];
-        file.status = statusFor(description[4].front());
+        if (description[4] == "U") {
+            ++i; // A conflict isn't staged. In a comparison with the working directory, the file is listed again.
+            continue;
+        }
+        file.status = changedFileStatus(description[4].front());
         if (file.status == ChangedFile::Status::Renamed) {
             file.oldPath = fields[i++];
         }
@@ -73,6 +84,9 @@ GitArguments pathspecs(const ChangedFile &file)
     GitArguments arguments{"--", ":(top,literal)" + file.path};
     if (!file.oldPath.isEmpty()) {
         arguments << ":(top,literal)" + file.oldPath;
+    }
+    if (file.oldMode == ChangedFile::submoduleMode || file.newMode == ChangedFile::submoduleMode) {
+        return arguments; // To Git a submodule is such a folder itself, so leaving that out would leave out everything.
     }
     for (const QByteArray &path : {file.path, file.oldPath}) {
         const QByteArray folder = path + '/';
@@ -139,12 +153,54 @@ FileDiff parsePatch(const QByteArray &patch)
 
 /// Laying out a line takes the UI much longer than the same text on many lines.
 constexpr qsizetype longestQuickLine = 50'000;
+
+/// The command that writes the diff of one file, in the format that @p options choose.
+GitArguments fileDiffCommand(const Comparison &comparison, const ChangedFile &file, GitArguments options)
+{
+    if (file.status == ChangedFile::Status::Untracked) {
+        // A file called "-" would mean standard input.
+        const QByteArray path = file.path == "-" ? QByteArrayLiteral("./-") : file.path;
+        return diffUncommitted({}, options << "--no-index") + GitArguments{"--", "/dev/null", path};
+    }
+    if (file.status == ChangedFile::Status::Conflicted) {
+        options << "--ours"; // Otherwise the patch compares three versions at once.
+    }
+    return diffCommand(comparison, options) + pathspecs(file);
+}
+
+/// With --no-index, Git reports a difference as exit code 1.
+bool diffSucceeded(const GitResult &result, const ChangedFile &file)
+{
+    return result.ok() || (file.status == ChangedFile::Status::Untracked && result.exitCode == 1);
+}
+}
+
+ChangedFile::Status changedFileStatus(char letter)
+{
+    switch (letter) {
+    case 'A':
+        return ChangedFile::Status::Added;
+    case 'D':
+        return ChangedFile::Status::Deleted;
+    case 'R':
+        return ChangedFile::Status::Renamed;
+    case 'T':
+        return ChangedFile::Status::TypeChanged;
+    default:
+        return ChangedFile::Status::Modified;
+    }
 }
 
 Request Repository::loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const
 {
+    if (comparison.from.kind == Revision::Kind::Index && comparison.to.kind == Revision::Kind::WorkingDirectory) {
+        // Only this lists conflicts and untracked files too.
+        return loadStatus([done](const std::expected<WorkingTreeStatus, GitError> &status) {
+            done(status.transform([](const WorkingTreeStatus &status) { return status.unstaged; }));
+        });
+    }
     const auto request = GitRunner::newRequest();
-    m_git.run(request, diffTree(comparison, {"--raw", "--no-abbrev", "-z"}), [done](const GitResult &result) {
+    m_git.run(request, diffCommand(comparison, {"--raw", "--no-abbrev", "-z"}), [done](const GitResult &result) {
         if (result.ok()) {
             done(parseRaw(result.output));
         } else {
@@ -160,20 +216,28 @@ Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile
     const auto patch = std::make_shared<QByteArray>();
     const auto countLines = [weak = std::weak_ptr(request), git = m_git, comparison, file, done] {
         // Starting another command stops the one that was writing the patch.
-        git.run(weak.lock(), diffTree(comparison, {"--numstat", "-z"}) + pathspecs(file), [done](const GitResult &result) {
-            if (!result.ok()) {
+        git.run(weak.lock(), fileDiffCommand(comparison, file, {"--numstat", "-z"}), [done, file](const GitResult &result) {
+            if (!diffSucceeded(result, file)) {
                 done(std::unexpected(result.error));
                 return;
             }
-            const QList<QByteArray> fields = result.output.split('\t');
+            QByteArray counts = result.output;
+            if (file.status == ChangedFile::Status::Conflicted) {
+                counts.remove(0, counts.indexOf('\0') + 1); // The conflict itself is counted first, as nothing.
+            }
+            const QList<QByteArray> fields = counts.split('\t');
             done(FileDiff{.patch = {}, .lines = {}, .isTooLarge = true, .addedLines = fields.value(0).toInt(), .removedLines = fields.value(1).toInt()});
         });
     };
     m_git.run(
         request,
-        diffTree(comparison, {"-p", "-U3", "--src-prefix=a/", "--dst-prefix=b/"}) + pathspecs(file),
-        [patch, sizeLimit, done](const GitResult &result) {
-            if (!result.ok()) {
+        fileDiffCommand(comparison, file, {"-p", "-U3", "--src-prefix=a/", "--dst-prefix=b/"}),
+        [patch, sizeLimit, done, file, root = m_root](const GitResult &result) {
+            if (patch->isEmpty() && file.status == ChangedFile::Status::Untracked && QFileInfo(root + u'/' + QFile::decodeName(file.path)).isDir()) {
+                done(FileDiff{}); // Git can't compare a repository or a link to a folder with nothing.
+                return;
+            }
+            if (!diffSucceeded(result, file) || (patch->isEmpty() && result.exitCode == 1)) {
                 done(std::unexpected(result.error));
                 return;
             }

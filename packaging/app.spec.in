@@ -1,0 +1,70 @@
+# Template: packaging/build-rpm.sh fills in the @...@ values from CMakeLists.txt.
+Name:           @APP_NAME@
+Version:        @APP_VERSION@
+Release:        1%{?dist}
+Summary:        Browse and manage Git repositories
+
+License:        @APP_LICENSE@
+Source0:        %{name}-%{version}.tar.gz
+
+# Build dependencies. Keep in step with find_package() in CMakeLists.txt.
+BuildRequires:  cmake
+BuildRequires:  extra-cmake-modules
+BuildRequires:  gcc-c++
+BuildRequires:  gettext
+BuildRequires:  kf6-rpm-macros
+BuildRequires:  ninja-build
+BuildRequires:  cmake(KF6Config) >= 6.33
+BuildRequires:  cmake(KF6CoreAddons)
+BuildRequires:  cmake(KF6I18n)
+BuildRequires:  cmake(KF6WidgetsAddons)
+BuildRequires:  cmake(KF6XmlGui)
+BuildRequires:  cmake(Qt6Core)
+BuildRequires:  cmake(Qt6Gui)
+BuildRequires:  cmake(Qt6Test)
+BuildRequires:  cmake(Qt6Widgets)
+# For the checks
+BuildRequires:  appstream
+BuildRequires:  desktop-file-utils
+BuildRequires:  git-core
+
+# Runtime dependencies. rpmbuild finds the linked libraries by itself, so list only
+# what it can't see: programs the app runs, plugins, owners of shared folders, and
+# KDE Frameworks versions when the app needs a recent function.
+Requires:       git-core
+Requires:       hicolor-icon-theme
+Requires:       kf6-kconfig%{?_isa} >= 6.33
+# Asks for passwords when fetching.
+Recommends:     ksshaskpass
+
+%description
+@APP_DISPLAY_NAME@ is a graphical Git client for KDE Plasma. It opens a local
+repository and shows its history.
+
+%prep
+%autosetup
+
+%build
+# The macro turns tests off unless told otherwise.
+%cmake_kf6 -DBUILD_TESTING:BOOL=ON
+%cmake_build
+
+%install
+%cmake_install
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/@APP_ID@.desktop
+# The app has no website yet, so a missing homepage is not treated as a warning.
+appstreamcli validate --no-net --override=url-homepage-missing=info %{buildroot}%{_metainfodir}/@APP_ID@.metainfo.xml
+%ctest --no-tests=error
+
+%files
+%doc README.md
+%{_bindir}/%{name}
+%{_datadir}/applications/@APP_ID@.desktop
+%{_datadir}/icons/hicolor/scalable/apps/@APP_ID@.svg
+%{_metainfodir}/@APP_ID@.metainfo.xml
+
+%changelog
+* @DATE@ @APP_DISPLAY_NAME@ developers - @APP_VERSION@-1
+- Build of the current source
