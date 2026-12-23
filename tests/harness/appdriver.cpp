@@ -16,6 +16,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QTreeView>
 
 AppDriver::AppDriver(const QStringList &arguments)
 {
@@ -57,7 +58,10 @@ bool AppDriver::shows(const QString &objectName) const
 
 void AppDriver::press(const QKeySequence &keys) const
 {
-    if (!QApplication::activeWindow()) {
+    if (QWidget *dialog = QApplication::activeModalWidget(); dialog && !QApplication::activePopupWidget()) {
+        // A dialog that has just opened gets the focus a moment later.
+        QTRY_COMPARE(QApplication::activeWindow(), dialog);
+    } else if (!QApplication::activeWindow()) {
         // Offscreen there is no window manager to do this when a dialog closes.
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
@@ -167,4 +171,71 @@ void AppDriver::pressCommit(const QString &subject, Qt::MouseButton button, Qt::
         QContextMenuEvent event(QContextMenuEvent::Mouse, position, grid->viewport()->mapToGlobal(position));
         QApplication::sendEvent(grid->viewport(), &event);
     }
+}
+
+void AppDriver::clickRef(const QString &text) const
+{
+    pressRef(text, Qt::LeftButton);
+}
+
+void AppDriver::openRefMenu(const QString &text) const
+{
+    pressRef(text, Qt::RightButton);
+}
+
+void AppDriver::pressRef(const QString &text, Qt::MouseButton button) const
+{
+    auto *tree = find<QTreeView>(QStringLiteral("refsTree"));
+    QVERIFY(tree);
+    QModelIndex row = tree->model()->index(0, 0);
+    while (row.isValid() && row.data().toString() != text) {
+        row = tree->indexBelow(row);
+    }
+    QVERIFY2(row.isValid(), qPrintable(QStringLiteral("The left panel doesn't show ") + text));
+    tree->scrollTo(row);
+    const QPoint position = tree->visualRect(row).center();
+    QTest::mouseClick(tree->viewport(), button, {}, position);
+    if (button == Qt::RightButton) {
+        QContextMenuEvent event(QContextMenuEvent::Mouse, position, tree->viewport()->mapToGlobal(position));
+        QApplication::sendEvent(tree->viewport(), &event);
+    }
+}
+
+QStringList AppDriver::entries(const QString &menu, bool enabled) const
+{
+    QStringList texts;
+    if (const auto *open = find<QMenu>(menu)) {
+        const QList<QAction *> actions = open->actions();
+        for (const QAction *action : actions) {
+            if (!action->isSeparator() && action->isVisible() && action->isEnabled() == enabled) {
+                texts << KLocalizedString::removeAcceleratorMarker(action->text());
+            }
+        }
+    }
+    return texts;
+}
+
+QStringList AppDriver::enabledEntries(const QString &menu) const
+{
+    return entries(menu, true);
+}
+
+QStringList AppDriver::disabledEntries(const QString &menu) const
+{
+    return entries(menu, false);
+}
+
+void AppDriver::choose(const QString &menu, const QString &entry) const
+{
+    auto *open = find<QMenu>(menu);
+    QVERIFY2(open, qPrintable(QStringLiteral("This menu isn't open: ") + menu));
+    const QList<QAction *> actions = open->actions();
+    for (QAction *action : actions) {
+        if (KLocalizedString::removeAcceleratorMarker(action->text()) == entry) {
+            open->setActiveAction(action);
+            QTest::keyClick(open, action->menu() ? Qt::Key_Right : Qt::Key_Return);
+            return;
+        }
+    }
+    QFAIL(qPrintable(QStringLiteral("The menu has no entry ") + entry));
 }

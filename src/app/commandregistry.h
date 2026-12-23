@@ -7,6 +7,7 @@
 #include <QString>
 
 #include <functional>
+#include <utility>
 
 class KActionCollection;
 class KMainWindow;
@@ -28,6 +29,8 @@ enum class MenuId {
     Commit,
     /// Its "Copy to Clipboard" submenu.
     CopyCommit,
+    /// The context menu of the left panel's branches, remote branches, tags and stashes.
+    Ref,
 };
 
 /// Everything there is to know about one user action.
@@ -46,6 +49,8 @@ struct Command {
     /// Commands in the same menu are ordered by section, with a separator between sections.
     int section = 0;
     bool inToolBar = false;
+    /// Whether it changes the repository. It is then unavailable while another such command runs.
+    bool changesRepository = false;
     std::function<void()> run;
     /// Whether the command applies now. Always, if not set.
     std::function<bool()> isAvailable;
@@ -66,6 +71,12 @@ public:
     /// The action of a registered command. The id must exist.
     QAction *action(const QString &id) const;
 
+    /// Places a registered command in another menu as well.
+    void addToMenu(const QString &id, MenuId menu, int section);
+
+    /// Enables or disables all commands with changesRepository. ActionRunner calls this.
+    void setChangesAllowed(bool allowed);
+
     /// The menu that commands with this id are placed in.
     QMenu *menu(MenuId id);
 
@@ -84,5 +95,8 @@ private:
     KActionCollection *m_actions;
     QHash<QAction *, std::function<bool()>> m_availability;
     QHash<MenuId, QMenu *> m_menus;
+    /// The section of each entry of each menu, including separators.
+    QHash<std::pair<const QMenu *, const QAction *>, int> m_sections;
+    bool m_changesAllowed = true;
     QMultiHash<QWidget *, QAction *> m_panelActions;
 };

@@ -8,6 +8,7 @@
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "views/startview.h"
+#include "windows/actionrunner.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -24,9 +25,12 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 
+#include <utility>
+
 MainWindow::MainWindow(QWidget *parent)
     : KMainWindow(parent)
     , m_commands(new CommandRegistry(this))
+    , m_actions(new ActionRunner(this))
     , m_message(new KMessageWidget)
     , m_pages(new QStackedWidget)
     , m_startPage(new StartView)
@@ -42,7 +46,6 @@ MainWindow::MainWindow(QWidget *parent)
     setObjectName(QStringLiteral("mainWindow"));
 
     m_message->setObjectName(QStringLiteral("messageBanner"));
-    m_message->setMessageType(KMessageWidget::Error);
     m_message->setWordWrap(true);
     m_message->setTextFormat(Qt::PlainText);
     m_message->hide();
@@ -71,6 +74,18 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_grid, &RevisionGrid::selectedCommitChanged, m_commands, &CommandRegistry::updateAvailability);
     connect(m_grid, &RevisionGrid::contextMenuRequested, this, [this](const QPoint &position) {
         m_commands->menu(MenuId::Commit)->popup(position);
+    });
+
+    connect(m_actions, &ActionRunner::finished, this, [this](bool succeeded) {
+        // After a failure the window stays open to show it.
+        if (!std::exchange(m_isClosing, false)) {
+            return;
+        }
+        if (succeeded) {
+            close();
+        } else {
+            m_message->hide(); // It said that the window would close.
+        }
     });
 
     addFeatures(this);
@@ -245,6 +260,22 @@ const Head &MainWindow::head() const
     return m_head;
 }
 
+bool MainWindow::queryClose()
+{
+    if (!m_actions->isRunning()) {
+        return true;
+    }
+    m_isClosing = true;
+    showError(i18n("Git is still changing the repository. The window will close when it has finished."));
+    m_message->setMessageType(KMessageWidget::Information);
+    return false;
+}
+
+ActionRunner *MainWindow::actions() const
+{
+    return m_actions;
+}
+
 CommandRegistry *MainWindow::commands() const
 {
     return m_commands;
@@ -310,6 +341,7 @@ void MainWindow::showError(const QString &message, const GitError &error, QActio
     if (m_remedy) {
         m_message->addAction(m_remedy);
     }
+    m_message->setMessageType(KMessageWidget::Error);
     m_message->setText(lines.join(QLatin1Char('\n')));
     m_message->show();
 }
