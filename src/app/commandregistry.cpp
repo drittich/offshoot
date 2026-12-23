@@ -35,6 +35,7 @@ QString menuTitle(MenuId id)
         return i18nc("@title:menu", "Copy to &Clipboard");
     case MenuId::Commit:
     case MenuId::Ref:
+    case MenuId::Viewer:
     case MenuId::None:
         break;
     }
@@ -62,11 +63,7 @@ QAction *CommandRegistry::add(const Command &command)
     m_actions->setDefaultShortcuts(action, command.shortcuts);
     if (command.panel) {
         action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        command.panel->addAction(action);
-        m_panelActions.insert(command.panel, action);
-        connect(command.panel, &QObject::destroyed, this, [this, panel = command.panel] {
-            m_panelActions.remove(panel);
-        });
+        attachToPanel(action, command.panel);
     } else {
         m_window->addAction(action);
     }
@@ -88,6 +85,20 @@ QAction *CommandRegistry::add(const Command &command)
         m_window->toolBar()->addAction(action);
     }
     return action;
+}
+
+void CommandRegistry::attachToPanel(QAction *action, QWidget *panel)
+{
+    panel->addAction(action);
+    m_panelActions.insert(panel, action);
+    connect(panel, &QObject::destroyed, this, [this, panel] {
+        m_panelActions.remove(panel);
+    });
+}
+
+void CommandRegistry::addPanel(const QString &id, QWidget *panel)
+{
+    attachToPanel(action(id), panel);
 }
 
 QAction *CommandRegistry::action(const QString &id) const
@@ -208,9 +219,11 @@ QMenu *CommandRegistry::menu(MenuId id)
 
 QMenu *CommandRegistry::createMenu(MenuId id)
 {
-    if (id == MenuId::Commit || id == MenuId::Ref) {
+    if (id == MenuId::Commit || id == MenuId::Ref || id == MenuId::Viewer) {
         auto *contextMenu = new QMenu(m_window);
-        contextMenu->setObjectName(id == MenuId::Commit ? QStringLiteral("commitMenu") : QStringLiteral("refMenu"));
+        contextMenu->setObjectName(id == MenuId::Commit ? QStringLiteral("commitMenu")
+                                       : id == MenuId::Ref ? QStringLiteral("refMenu")
+                                                           : QStringLiteral("viewerMenu"));
         return contextMenu;
     }
     if (id == MenuId::CopyCommit) {

@@ -7,9 +7,11 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
 
 class MainWindow;
 class QWidget;
+class Transfer;
 
 /**
  * Runs everything that changes the repository, one change at a time.
@@ -25,11 +27,14 @@ class ActionRunner : public QObject
 public:
     /// Starts a change in the open repository and passes it the callback.
     using Change = std::function<void(const Repository &, Repository::Callback<void>)>;
+    /// Starts a change that uses the network, whose commands belong to the transfer.
+    using NetworkChange = std::function<void(const Repository &, const std::shared_ptr<Transfer> &, Repository::Callback<void>)>;
     /// Starts a read in the open repository and passes it the callback.
     template<typename T>
     using Read = std::function<Request(const Repository &, Repository::Callback<T>)>;
 
     explicit ActionRunner(MainWindow *window);
+    ~ActionRunner() override;
 
     /// Whether a change is running. It continues even if the repository is closed.
     bool isRunning() const;
@@ -37,6 +42,15 @@ public:
     /// Runs a change. @p failure is what to tell the user if it fails, such as "The tag could not be created."
     /// The failure appears over @p origin, the window in which the user started it, or by default over the main window.
     void run(const QString &failure, const Change &change, QWidget *origin = nullptr);
+
+    /**
+     * Runs a change that uses the network. A dialog shows its output and can cancel it, which isn't reported as a failure.
+     * @p title says what is happening, such as "Fetching from “origin”".
+     */
+    void runNetwork(const QString &title, const QString &failure, const NetworkChange &change);
+    /// Whether the running change can be cancelled.
+    bool canCancel() const;
+    void cancel();
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another
     /// repository abandons it.
@@ -58,7 +72,8 @@ public:
     }
 
 Q_SIGNALS:
-    void finished(bool succeeded);
+    /// A change has ended. If it was cancelled, it neither succeeded nor failed.
+    void finished(bool succeeded, bool cancelled);
 
 private:
     std::shared_ptr<Repository> openRepository() const;
@@ -70,4 +85,6 @@ private:
     Request m_preparing;
     bool m_isPreparing = false;
     bool m_isRunning = false;
+    /// The running change, if it uses the network.
+    std::shared_ptr<Transfer> m_transfer;
 };

@@ -2,10 +2,10 @@ cmake_minimum_required(VERSION 3.28)
 
 # The application's name is defined here and nowhere else.
 # C++ code reads it from the generated appinfo.h, and packaging/build-rpm.sh from this file.
-set(APP_NAME "git-client")          # executable, config file and translation domain
-set(APP_DISPLAY_NAME "Git Client")  # what the user sees
+set(APP_NAME "offshoot")            # executable, config file and translation domain
+set(APP_DISPLAY_NAME "Offshoot")    # what the user sees
 set(APP_VERSION "0.1.0")
-set(APP_ID "org.example.gitclient") # names the launcher entry and icon; a placeholder domain
+set(APP_ID "org.example.offshoot") # names the launcher entry and icon; a placeholder domain
 set(APP_LICENSE "LicenseRef-proprietary") # an SPDX id, once a licence is chosen
 
 project(${APP_NAME} VERSION ${APP_VERSION} LANGUAGES CXX)
@@ -29,6 +29,7 @@ find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS
     Config
     CoreAddons
     I18n
+    SyntaxHighlighting
     WidgetsAddons
     XmlGui
 )

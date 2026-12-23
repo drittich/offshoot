@@ -2,6 +2,7 @@
 
 #include "app/commandregistry.h"
 #include "windows/mainwindow.h"
+#include "windows/viewercommands.h"
 
 #include <KLocalizedString>
 
@@ -11,6 +12,7 @@ SecondaryWindow::SecondaryWindow(MainWindow *mainWindow)
     : m_mainWindow(mainWindow)
     , m_repository(mainWindow->repository())
     , m_commands(new CommandRegistry(this))
+    , m_viewerCommands(new ViewerCommands(m_commands))
     , m_message(new KMessageWidget)
 {
     // It isn't a child of the main window, because desktops keep such windows in front of their parent.
@@ -47,6 +49,11 @@ std::shared_ptr<Repository> SecondaryWindow::repository() const
 CommandRegistry *SecondaryWindow::commands() const
 {
     return m_commands;
+}
+
+ViewerCommands *SecondaryWindow::viewerCommands() const
+{
+    return m_viewerCommands;
 }
 
 void SecondaryWindow::present()

@@ -1,10 +1,12 @@
 #include "app/application.h"
+#include "app/commandregistry.h"
 #include "harness/appdriver.h"
 #include "harness/environment.h"
 #include "harness/fixtures.h"
 #include "windows/mainwindow.h"
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QFile>
@@ -169,6 +171,7 @@ private Q_SLOTS:
     void detachedHeadIsFlagged();
     void bareRepositoryHasNoCommitWindow();
     void shortcutsBelongToTheActiveWindow();
+    void viewerCommandsWorkInBothWindows();
     void openingAgainShowsTheSameWindow();
     void closesWithTheRepository();
     void closingWaitsForTheCommit();
@@ -638,6 +641,34 @@ void TestCommitWindow::shortcutsBelongToTheActiveWindow()
     app.press(Qt::CTRL | Qt::Key_1);
     QVERIFY(hasFocusIn(app.find(u"revisionGrid"_s)));
     QCOMPARE(status(repository), u"?? new"_s);
+}
+
+void TestCommitWindow::viewerCommandsWorkInBothWindows()
+{
+    const TestRepository repository;
+    repository.write(u"file"_s, "1\n2\n3\n4\n5\n6\n7\n8\n9\n");
+    repository.git({u"add"_s, u"file"_s});
+    repository.git({u"commit"_s, u"--quiet"_s, u"--message=First"_s});
+    repository.write(u"file"_s, "1\n2\n3\n4\nfive\n6\n7\n8\n9\n");
+    AppDriver app({repository.path()});
+    openCommitWindow(app);
+    QTRY_VERIFY(diffEndsWith(app, u"+five\n 6\n 7\n 8"_s));
+
+    app.press(Qt::CTRL | Qt::Key_2);
+    app.press(Qt::CTRL | Qt::Key_Plus);
+    QTRY_VERIFY(diffEndsWith(app, u"+five\n 6\n 7\n 8\n 9"_s));
+    app.press(Qt::Key_X);
+    // The other window follows the preference.
+    const QAction *inMainWindow = app.window()->commands()->action(u"viewer.toggleSyntax"_s);
+    QVERIFY(!inMainWindow->isChecked());
+
+    app.window()->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(app.window()));
+    app.press(Qt::CTRL | Qt::Key_3);
+    QTRY_COMPARE(app.find(u"diffText"_s)->window(), app.window());
+    app.find(u"diffText"_s)->setFocus();
+    app.press(Qt::Key_X);
+    QVERIFY(inMainWindow->isChecked());
 }
 
 void TestCommitWindow::openingAgainShowsTheSameWindow()

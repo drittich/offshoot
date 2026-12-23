@@ -8,6 +8,7 @@
 #include "views/textview.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
+#include "windows/viewercommands.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -46,6 +47,7 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
 
     addCommands();
     addFileCommands();
+    viewerCommands()->addViewer(m_diff->viewer());
     setContents(createContents());
     resize(1000, 700);
     restoreLayout();

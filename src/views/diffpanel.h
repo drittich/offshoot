@@ -7,6 +7,8 @@
 #include <QWidget>
 
 #include <memory>
+#include <optional>
+#include <utility>
 
 class FileViewer;
 class QSplitter;
@@ -46,8 +48,12 @@ protected:
 private:
     void load();
     void loadNextGroup();
-    /// Reads the selected file's diff. Without @p sizeLimit, however large it is.
-    void loadSelectedFile(qsizetype sizeLimit);
+    /// Shows the file now selected, in place of the previous one.
+    void showSelectedFile();
+    /// Reads the selected file's diff, leaving the one shown until it is there.
+    void readDiff();
+    void readImages(const Comparison &comparison, const ChangedFile &file, const FileDiff &diff);
+    void readFailed(const GitError &error);
 
     FileList *m_files;
     FileViewer *m_viewer;
@@ -61,4 +67,8 @@ private:
     bool m_needsLoading = false;
     Request m_loadingFiles;
     Request m_loadingDiff;
+    /// The path and comparison of the file shown, or being read.
+    std::optional<std::pair<QByteArray, Comparison>> m_shown;
+    /// The size limit for it. 0 once the user has asked for it whatever its size.
+    qsizetype m_sizeLimit = 0;
 };

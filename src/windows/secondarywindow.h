@@ -9,6 +9,7 @@
 
 class CommandRegistry;
 class MainWindow;
+class ViewerCommands;
 
 /**
  * A window about the open repository beside the main window, such as the Commit window.
@@ -27,6 +28,8 @@ public:
     /// The repository the window is about. It never changes.
     std::shared_ptr<Repository> repository() const;
     CommandRegistry *commands() const;
+    /// The commands of this window's file viewers, which each viewer has to be added to.
+    ViewerCommands *viewerCommands() const;
 
     /// Shows the window, or brings it to the front if it is already open.
     void present();
@@ -44,5 +47,6 @@ private:
     MainWindow *m_mainWindow;
     std::shared_ptr<Repository> m_repository;
     CommandRegistry *m_commands;
+    ViewerCommands *m_viewerCommands;
     KMessageWidget *m_message;
 };

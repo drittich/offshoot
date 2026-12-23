@@ -13,5 +13,6 @@ void addDiff(MainWindow *window);
 void addRefs(MainWindow *window);
 void addBranchAndTagCommands(MainWindow *window);
 void addGridFilters(MainWindow *window);
+void addRemoteCommands(MainWindow *window);
 void addWorkingTree(MainWindow *window);
 void addCommit(MainWindow *window);
