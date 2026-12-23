@@ -107,7 +107,7 @@ If a change can succeed in several ways, use `runWithResult` and report the resu
 
 - `features/pull.cpp` fetches with `Repository::fetchForPull`, then calls `merge` (`features/merge.h`) or `rebaseOntoFetched` (`features/rebase.h`) as a second change. If the first of two changes uses the network, start it with `runNetworkWithResult`. Its `then` isn't called after a failure, a cancel or a switch to another repository, but check `window->isVisible()`, because the user may have closed the window.
 - `fetchForPull` reads the fetched commit from `FETCH_HEAD`, as `git pull` does. The remote-tracking branch may be missing, or be left over from a branch deleted on the remote.
-- `Remotes::upstreamOf(branch)` gives a branch's upstream. `withRemotes` and `fetch` are in `features/remotes.h`.
+- `Remotes::upstreamOf(branch)` gives a branch's upstream on a remote, and `localUpstreamOf` the local branch that it follows instead. `configuredWay` in `features/pull.cpp` reads `pull.rebase`, `pull.ff` and `merge.ff` in Git's order. `withRemotes` and `fetch` are in `features/remotes.h`.
 - `RemoteBranchFields` is the part of a dialog that asks for a remote and one of its branches. For a push, call `suggestFor`, which also suggests a branch that the remote doesn't have yet.
 
 ### Push
@@ -134,7 +134,7 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 });
 ```
 
-The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
+The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does. A change that moves the current branch has to go where the user saw it: pass the `Head` that was shown, and use `unlessHeadChanged`.
 
 `confirmAction` cuts a long list short. To show several lists, or all of one, use `confirmLists` from `windows/listconfirmation.h`.
 

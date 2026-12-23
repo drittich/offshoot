@@ -20,6 +20,7 @@ I can apply or undo a single commit on the current branch from the commit menu.
 
 - Both actions start at once, without a dialog, and a message says what happened. For a merge commit, a dialog lists the parents by number, short id and subject. None is preselected.
 - Cherry-pick is also disabled for the current commit, whose changes are always there already. Both are disabled while another operation is unfinished.
+- Corrected after the final review: nothing is changed if HEAD isn't where the window showed it.
 - If the result has no changes, the commit is left out and the user is told, both at the start and after resolving conflicts. Nothing is left unfinished.
 - If a revert can't be committed, for example because signing fails, it is undone completely, because Git wouldn't offer Skip or Abort. A cherry-pick stays unfinished and can be continued.
 - Skip and Abort ask first, and do nothing if the operation has changed meanwhile. A series started on the command line is supported too. Aborting it removes the commits it created, which the confirmation says.

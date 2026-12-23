@@ -20,6 +20,9 @@ public:
     /// For a push: suggests where @p localBranch goes, which may be a branch that the remote doesn't have yet.
     void suggestFor(const QString &localBranch);
 
+    /// Chooses a remote and a branch, which it needn't know.
+    void choose(const QString &remote, const QString &branch);
+
     QString remote() const;
     /// The branch's name on the remote.
     QString branch() const;

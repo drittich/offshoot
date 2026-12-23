@@ -24,5 +24,6 @@ I can merge a branch or commit into the current branch. If the merge can't compl
 - The choice in the dialog overrides `merge.ff`, `branch.<name>.mergeOptions` and `merge.autoStash`. The dialog always starts with fast-forward, whatever `merge.ff` says.
 - Aborting asks first, because resolved conflicts and anything staged since the merge began are lost. It lists the files that were in conflict. Uncommitted work that the merge doesn't touch survives.
 - A squash merge that conflicts can't be continued or aborted, because Git records no merge. The notice says only that files are in conflict, and goes once they are resolved.
+- Corrected after the final review: nothing is merged if HEAD isn't where it was when the dialog opened, as for rebase and reset.
 - The notice also recognises rebases, cherry-picks, reverts and `git am`, but without buttons until tickets 20 and 21. A bisect isn't recognised.
 - The state is read on each refresh, so after resolving conflicts elsewhere the user has to refresh (F5) before Continue is enabled. The notice says so.

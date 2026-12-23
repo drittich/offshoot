@@ -63,6 +63,12 @@ void RemoteBranchFields::suggestFor(const QString &localBranch)
     listBranches();
 }
 
+void RemoteBranchFields::choose(const QString &remote, const QString &branch)
+{
+    m_remote->setCurrentText(remote);
+    m_branch->setCurrentText(branch);
+}
+
 QString RemoteBranchFields::remote() const
 {
     return m_remote->currentText();

@@ -31,12 +31,39 @@ GitError explain(const QString &reason)
     return {.command = {}, .output = reason};
 }
 
+/// Finds out whether @p remoteBranch, a full name, points at the fetched commit, and whether commits were removed from it.
+void findTracking(const GitRunner &git, FetchedBranch fetched, const QByteArray &remoteBranch, const Repository::Callback<FetchedBranch> &done)
+{
+    const QByteArray id = fetched.commit.id.toLatin1();
+    const QByteArray head = fetched.currentCommit.toLatin1();
+    git.runChange({"rev-parse", "--verify", "--quiet", remoteBranch}, [=](const GitResult &tracking) mutable {
+        // The remote may be configured not to keep this branch here, or to keep it under another name.
+        const bool isTracked = tracking.ok() && tracking.output.trimmed() == id;
+        fetched.revision = isTracked ? remoteBranch : id;
+        if (!isTracked || fetched.canFastForward) {
+            done(fetched);
+            return;
+        }
+        // This looks through the commits that the remote branch pointed at before.
+        git.runChange({"merge-base", "--fork-point", remoteBranch, head}, [=](const GitResult &forkPoint) mutable {
+            if (!forkPoint.ok()) {
+                done(fetched);
+                return;
+            }
+            git.runChange({"merge-base", "--is-ancestor", forkPoint.output.trimmed(), id}, [=](const GitResult &kept) mutable {
+                fetched.wasRewritten = kept.exitCode == 1;
+                done(fetched);
+            });
+        });
+    });
+}
+
 /// Finds out how the current branch relates to the fetched commit. Expects currentCommit and commit.id.
 void describe(const GitRunner &git, FetchedBranch fetched, const PullSource &source, const Repository::Callback<FetchedBranch> &done)
 {
     const QByteArray id = fetched.commit.id.toLatin1();
     const QByteArray head = fetched.currentCommit.toLatin1();
-    const QByteArray remoteBranch = "refs/remotes/" + source.remote.toUtf8() + '/' + source.branch.toUtf8();
+    const QByteArray remoteBranch = (source.isLocal() ? "refs/heads/" : "refs/remotes/") + source.name().toUtf8();
 
     git.runChange({"log", "-1", "--format=%h%x00%s", "--no-show-signature", "--no-color", "--encoding=UTF-8", id, "--"}, [=](const GitResult &log) mutable {
         if (!log.ok()) {
@@ -55,25 +82,9 @@ void describe(const GitRunner &git, FetchedBranch fetched, const PullSource &sou
             }
             fetched.canFastForward = ancestor.ok();
 
-            git.runChange({"rev-parse", "--verify", "--quiet", remoteBranch}, [=](const GitResult &tracking) mutable {
-                // The remote may be configured not to keep this branch here, or to keep it under another name.
-                const bool isTracked = tracking.ok() && tracking.output.trimmed() == id;
-                fetched.revision = isTracked ? remoteBranch : id;
-                if (!isTracked || fetched.canFastForward) {
-                    done(fetched);
-                    return;
-                }
-                // This looks through the commits that the remote branch pointed at before.
-                git.runChange({"merge-base", "--fork-point", remoteBranch, head}, [=](const GitResult &forkPoint) mutable {
-                    if (!forkPoint.ok()) {
-                        done(fetched);
-                        return;
-                    }
-                    git.runChange({"merge-base", "--is-ancestor", forkPoint.output.trimmed(), id}, [=](const GitResult &kept) mutable {
-                        fetched.wasRewritten = kept.exitCode == 1;
-                        done(fetched);
-                    });
-                });
+            git.runChange({"merge-base", "--is-ancestor", id, head}, [=](const GitResult &contained) mutable {
+                fetched.isContained = contained.ok();
+                findTracking(git, fetched, remoteBranch, done);
             });
         });
     });
@@ -96,9 +107,13 @@ void Repository::fetchForPull(const PullSource &source, const Head &head, const 
             return;
         }
         const QList<QByteArray> ids = readFetched(QDir(repository.m_gitDirectory));
-        if (ids.size() != 1) {
-            finish(std::unexpected(explain(ids.isEmpty() ? i18n("“%1” has no branch “%2”. It may have been deleted there.", source.remote, source.branch)
-                                                         : i18n("“%1” is configured to pull from several branches at once.", head.branch))));
+        if (ids.isEmpty()) {
+            finish(std::unexpected(explain(source.isLocal() ? i18n("There is no local branch “%1” any more.", source.branch)
+                                                            : i18n("“%1” has no branch “%2”. It may have been deleted there.", source.remote, source.branch))));
+            return;
+        }
+        if (ids.size() > 1) {
+            finish(std::unexpected(explain(i18n("“%1” is configured to pull from several branches at once.", head.branch))));
             return;
         }
         readWithinChange<Head>(

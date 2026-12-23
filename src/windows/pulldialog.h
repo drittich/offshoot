@@ -5,6 +5,8 @@
 
 #include <QDialog>
 
+#include <optional>
+
 class QCheckBox;
 class QPushButton;
 class QRadioButton;
@@ -31,6 +33,10 @@ public:
         QString problem;
         /// The action to suggest.
         PullAction action;
+        /// What to explain otherwise, such as why the user has to choose. May be empty.
+        QString explanation = {};
+        /// What to suggest pulling from, instead of the upstream.
+        std::optional<PullSource> source = {};
     };
 
     PullDialog(const Remotes &remotes, const Refs &refs, const Situation &situation, QWidget *parent);

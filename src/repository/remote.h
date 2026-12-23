@@ -19,11 +19,28 @@ struct Remote {
 
 /// A remote's branch to pull from.
 struct PullSource {
+    /// Git's name for this repository itself, as the remote of a branch that follows another local branch.
+    static constexpr char thisRepository[] = ".";
+
     QString remote;
     /// The name on the remote, without "refs/heads/".
     QString branch;
     /// It is the current branch's upstream. Pulling then fetches everything from the remote, as "git pull" does, and otherwise only this branch.
     bool isUpstream = false;
+
+    bool isLocal() const;
+    /// Such as "origin/main", or just "main" for a local branch.
+    QString name() const;
+};
+
+/// How a setting such as "pull.ff" lets a merge treat a branch that could just move forward.
+enum class FastForward {
+    /// Move it, and merge others.
+    WherePossible,
+    /// Create a merge commit all the same.
+    Never,
+    /// Move it, and refuse to merge others.
+    Only,
 };
 
 struct Remotes {
@@ -37,6 +54,9 @@ struct Remotes {
     QHash<QString, bool> rebasesBranch;
     /// Whether "git pull" rebases the other branches.
     bool rebases = false;
+    /// "pull.ff" and "merge.ff", if they are set.
+    std::optional<FastForward> pullFastForward;
+    std::optional<FastForward> mergeFastForward;
     /// Whether "git push" sends a branch to its upstream even if that has another name.
     bool pushesToUpstream = false;
     /// Whether a fetch from all remotes prunes unless told otherwise.
@@ -48,7 +68,9 @@ struct Remotes {
     const Remote *defaultFor(const QString &branch) const;
     /// The branch that a local branch follows. Nothing if it has no upstream, or none on a configured remote.
     std::optional<PullSource> upstreamOf(const QString &branch) const;
-    /// Whether the user's Git configuration asks for a rebase instead of a merge when pulling into @p branch.
+    /// The same for a branch that follows another local branch.
+    std::optional<PullSource> localUpstreamOf(const QString &branch) const;
+    /// Whether the user's Git configuration asks for a rebase instead of a merge when pulling into @p branch. "pull.ff=only" goes first.
     bool rebasesOnPull(const QString &branch) const;
 };
 

@@ -16,6 +16,8 @@ struct FetchedBranch {
     QByteArray revision = {};
     /// The current branch has no commits of its own, so it only has to move forward.
     bool canFastForward = false;
+    /// The current branch already contains the commit.
+    bool isContained = false;
     /// The current branch has commits that were once on the remote branch and have been removed from it since.
     bool wasRewritten = false;
 };

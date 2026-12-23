@@ -20,8 +20,12 @@ PullDialog::PullDialog(const Remotes &remotes, const Refs &refs, const Situation
     setObjectName(QStringLiteral("pullDialog"));
     setWindowTitle(situation.branch.isEmpty() ? i18nc("@title:window", "Pull") : i18nc("@title:window", "Pull into “%1”", situation.branch));
 
-    QString explanation = situation.problem;
-    if (explanation.isEmpty() && !remotes.upstreamOf(situation.branch)) {
+    QString explanation = situation.problem.isEmpty() ? situation.explanation : situation.problem;
+    if (const std::optional<PullSource> local = remotes.localUpstreamOf(situation.branch); explanation.isEmpty() && local) {
+        explanation = i18n("“%1” follows the local branch “%2”. Quick Pull takes the commits from there. Here you can choose a branch on a remote instead.",
+                           situation.branch,
+                           local->branch);
+    } else if (explanation.isEmpty() && !remotes.upstreamOf(situation.branch)) {
         explanation = i18n("The branch “%1” has no upstream on a remote, so choose where to pull from.", situation.branch);
     }
 
@@ -32,6 +36,9 @@ PullDialog::PullDialog(const Remotes &remotes, const Refs &refs, const Situation
         layout->addWidget(notice);
     }
     layout->addWidget(m_source);
+    if (situation.source) {
+        m_source->choose(situation.source->remote, situation.source->branch);
+    }
     m_merge = addOption(layout,
                         QStringLiteral("pullMerge"),
                         i18nc("@option:radio", "M&erge"),

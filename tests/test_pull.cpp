@@ -32,6 +32,13 @@ private Q_SLOTS:
     void quickPullMergesDivergedBranch();
     void quickPullFollowsGitConfiguration_data();
     void quickPullFollowsGitConfiguration();
+    void quickPullOnlyFastForwardsIfConfigured_data();
+    void quickPullOnlyFastForwardsIfConfigured();
+    void onlyFastForwardingStillPulls();
+    void quickPullMergesAlwaysIfConfigured_data();
+    void quickPullMergesAlwaysIfConfigured();
+    void quickPullFromLocalUpstream_data();
+    void quickPullFromLocalUpstream();
     void dialogSuggestsUpstream();
     void dialogPullsBranchNotSeenBefore();
     void dialogRebases();
@@ -732,6 +739,129 @@ void TestPull::switchingBranchDuringFetchMergesNothing()
     QTRY_VERIFY(!failure(app).isEmpty());
     QVERIFY2(failure(app).contains(u"Another branch was checked out"_s), qPrintable(failure(app)));
     QCOMPARE(localState(repository), before);
+}
+
+void TestPull::quickPullOnlyFastForwardsIfConfigured_data()
+{
+    QTest::addColumn<QStringList>("settings");
+    QTest::newRow("pull.ff") << QStringList{u"pull.ff=only"_s};
+    QTest::newRow("merge.ff") << QStringList{u"merge.ff=only"_s};
+    // As in Git, this wins.
+    QTest::newRow("pull.ff and pull.rebase") << QStringList{u"pull.ff=only"_s, u"pull.rebase=true"_s};
+}
+
+void TestPull::quickPullOnlyFastForwardsIfConfigured()
+{
+    QFETCH(const QStringList, settings);
+    const auto [repository, colleague] = diverged();
+    for (const QString &setting : settings) {
+        repository.git({u"config"_s, setting.section(u'=', 0, 0), setting.section(u'=', 1)});
+    }
+    const QString before = localState(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    app.press(quickPull);
+
+    QTRY_VERIFY2(app.shows(u"pullDialog"_s), qPrintable(app.message() + failure(app)));
+    QVERIFY2(explanation(app).contains(u"“main” and “origin/main” both have commits that the other lacks"_s), qPrintable(explanation(app)));
+    QCOMPARE(localState(repository), before);
+    QCOMPARE(app.find<QComboBox>(u"remote"_s)->currentText(), u"origin"_s);
+    QCOMPARE(app.find<QComboBox>(u"remoteBranch"_s)->currentText(), u"main"_s);
+
+    // What the user chooses there wins.
+    choose(app, u"pullMerge"_s);
+    accept(app);
+    QTRY_VERIFY2(app.message().contains(u"was merged into “main”"_s), qPrintable(app.message() + failure(app)));
+    QCOMPARE(repository.id(u"HEAD^2"_s), colleague.id());
+}
+
+void TestPull::onlyFastForwardingStillPulls()
+{
+    TestRepository repository = Fixtures::linear();
+    TestRepository colleague = addColleague(repository);
+    follow(repository);
+    push(colleague, u"From a colleague"_s);
+    repository.git({u"config"_s, u"pull.ff"_s, u"only"_s});
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    app.press(quickPull);
+    QTRY_VERIFY2(app.message().contains(u"“main” was fast-forwarded"_s), qPrintable(app.message() + failure(app)));
+    QCOMPARE(repository.id(), colleague.id());
+
+    // With commits of its own but nothing new on the remote, there is nothing to decide either.
+    repository.commit(u"My work"_s);
+    app.press(Qt::Key_F5);
+    QTRY_COMPARE(app.subjects().value(0), u"My work"_s);
+    app.press(quickPull);
+    QTRY_VERIFY2(app.message().contains(u"already contains “origin/main”"_s), qPrintable(app.message() + failure(app)));
+}
+
+void TestPull::quickPullMergesAlwaysIfConfigured_data()
+{
+    QTest::addColumn<QStringList>("settings");
+    QTest::addColumn<bool>("mergeCommit");
+    QTest::newRow("pull.ff") << QStringList{u"pull.ff=false"_s} << true;
+    QTest::newRow("merge.ff") << QStringList{u"merge.ff=no"_s} << true;
+    QTest::newRow("pull.ff wins") << QStringList{u"pull.ff=true"_s, u"merge.ff=false"_s} << false;
+}
+
+void TestPull::quickPullMergesAlwaysIfConfigured()
+{
+    QFETCH(const QStringList, settings);
+    QFETCH(const bool, mergeCommit);
+    const TestRepository repository = Fixtures::linear();
+    TestRepository colleague = addColleague(repository);
+    follow(repository);
+    push(colleague, u"From a colleague"_s);
+    for (const QString &setting : settings) {
+        repository.git({u"config"_s, setting.section(u'=', 0, 0), setting.section(u'=', 1)});
+    }
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    app.press(quickPull);
+
+    QTRY_VERIFY2(app.message().contains(mergeCommit ? u"“origin/main” was merged into “main”"_s : u"“main” was fast-forwarded"_s),
+                 qPrintable(app.message() + failure(app)));
+    QCOMPARE(repository.id(mergeCommit ? u"HEAD^2"_s : u"HEAD"_s), colleague.id());
+}
+
+void TestPull::quickPullFromLocalUpstream_data()
+{
+    QTest::addColumn<bool>("hasRemote");
+    QTest::newRow("no remotes") << false;
+    QTest::newRow("a remote too") << true;
+}
+
+void TestPull::quickPullFromLocalUpstream()
+{
+    QFETCH(const bool, hasRemote);
+    TestRepository repository = Fixtures::linear();
+    if (hasRemote) {
+        addColleague(repository);
+    }
+    repository.git({u"switch"_s, u"--quiet"_s, u"--create"_s, u"topic"_s, u"--track"_s, u"main"_s});
+    repository.commit(u"Topic work"_s);
+    repository.git({u"switch"_s, u"--quiet"_s, u"main"_s});
+    repository.commit(u"Main work"_s);
+    repository.git({u"switch"_s, u"--quiet"_s, u"topic"_s});
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(app.menuItem(u"Commands"_s, u"Quick Pull"_s)->isEnabled());
+
+    if (hasRemote) {
+        // The dialog is only about remotes, and says so.
+        openDialog(app);
+        QVERIFY2(explanation(app).contains(u"“topic” follows the local branch “main”"_s), qPrintable(explanation(app)));
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(!app.shows(u"pullDialog"_s));
+    }
+    app.press(quickPull);
+
+    QTRY_VERIFY2(app.message().contains(u"“main” was merged into “topic”"_s), qPrintable(app.message() + failure(app)));
+    QCOMPARE(repository.id(u"HEAD^2"_s), repository.id(u"main"_s));
+    QCOMPARE(history(repository).first(), u"Merge branch 'main' into topic"_s);
 }
 
 APP_TEST_MAIN(TestPull)
