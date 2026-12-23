@@ -1,6 +1,6 @@
 # 12: File tree tab
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 07
 Spec: ../spec.md (user stories 69, 70, 71)
 
