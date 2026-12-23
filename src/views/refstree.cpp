@@ -360,7 +360,9 @@ std::optional<Worktree> RefsTree::selectedWorktree() const
 void RefsTree::contextMenuEvent(QContextMenuEvent *event)
 {
     const QTreeWidgetItem *item = m_tree->currentItem();
-    if (!item || (!selectedRef() && !selectedWorktree())) {
+    // The heading of the worktrees has a menu too, to create one.
+    const bool isWorktreesHeading = item && item->childCount() > 0 && item->child(0)->data(0, WorktreeRole).isValid();
+    if (!item || (!selectedRef() && !selectedWorktree() && !isWorktreesHeading)) {
         return;
     }
     const QWidget *viewport = m_tree->viewport();

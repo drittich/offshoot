@@ -22,7 +22,7 @@ void addRefs(MainWindow *window)
     QObject::connect(tree, &RefsTree::loaded, window->commands(), &CommandRegistry::updateAvailability);
     QObject::connect(tree, &RefsTree::selectedRefChanged, window->commands(), &CommandRegistry::updateAvailability);
     QObject::connect(tree, &RefsTree::contextMenuRequested, window, [window, tree](const QPoint &position) {
-        window->commands()->menu(tree->selectedWorktree() ? MenuId::Worktree : MenuId::Ref)->popup(position);
+        window->commands()->menu(tree->selectedRef() ? MenuId::Ref : MenuId::Worktree)->popup(position);
     });
     QObject::connect(tree, &RefsTree::commitChosen, grid, &RevisionGrid::selectCommit);
     QObject::connect(tree, &RefsTree::loadFailed, window, [window](const GitError &error) {

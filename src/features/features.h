@@ -16,6 +16,7 @@ void addFileHistory(MainWindow *window);
 void addRefs(MainWindow *window);
 void addOpenWorktree(MainWindow *window);
 void addBranchAndTagCommands(MainWindow *window);
+void addCreateWorktree(MainWindow *window);
 void addCheckout(MainWindow *window);
 void addReset(MainWindow *window);
 void addGridFilters(MainWindow *window);

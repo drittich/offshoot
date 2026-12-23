@@ -51,7 +51,7 @@ Q_SIGNALS:
     void refDoubleClicked();
     /// The user double-clicked the selected worktree.
     void worktreeDoubleClicked();
-    /// The user asked for the menu of the selected ref or worktree.
+    /// The user asked for the menu of the selected ref or worktree, or of the heading of the worktrees.
     void contextMenuRequested(const QPoint &globalPosition);
 
 protected:

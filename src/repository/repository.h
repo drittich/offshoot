@@ -160,6 +160,9 @@ public:
     Request loadWorktrees(Callback<QList<Worktree>> done) const;
     /// Finds the working tree, other than this one, that has a branch checked out.
     Request loadWorktreeOf(const Ref &branch, Callback<std::optional<Worktree>> done) const;
+    /// Creates a worktree in a folder that doesn't exist or is empty, without changing this one. If that fails, the error says what
+    /// was created nevertheless: Git can leave a new branch behind, and the worktree itself if only a hook failed.
+    void createWorktree(const QByteArray &path, const CheckoutTarget &target, Callback<Worktree> done) const;
 
     /// Lists the files that a stash holds changes to, including its untracked files.
     Request loadStashFiles(const Ref &stash, Callback<QList<QByteArray>> done) const;

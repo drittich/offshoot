@@ -12,6 +12,7 @@ void addFeatures(MainWindow *window)
     addRefs(window);
     addOpenWorktree(window);
     addBranchAndTagCommands(window);
+    addCreateWorktree(window);
     addCheckout(window);
     addReset(window);
     addGridFilters(window);

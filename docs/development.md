@@ -224,6 +224,9 @@ Then:
 - If the Git directory is elsewhere, as in a submodule, Git gives that as the main worktree's path. `loadWorktrees` corrects this only while the main one is open.
 - `RefsTree` lists them. `selectedWorktree()` gives the selected one. `selectedRef()` is empty for a worktree, so commands about refs are disabled there.
 - Open one with `MainWindow::openWorktree`, not `openRepository`. It explains a folder that is missing, disconnected or can't be named in a `QString`, and never opens a repository around it instead.
+- `features/createworktree.cpp` creates them. To offer it somewhere else, fill in a `WorktreeSource` there. `CreateWorktreeDialog` explains every problem it can find beforehand.
+- `git worktree add` creates a new branch first, and keeps it if the rest fails. It also fails if only the `post-checkout` hook did. `Repository::createWorktree` adds to the error what was created nevertheless.
+- `MenuId::Worktree` is also the menu of the section's heading. `selectedWorktree()` is empty there, so check it in `isAvailable`.
 - The history starts at the HEADs of other worktrees too, unless it is limited to certain branches.
 
 ## Move around the grid
