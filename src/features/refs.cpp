@@ -28,6 +28,9 @@ void addRefs(MainWindow *window)
     QObject::connect(tree, &RefsTree::loadFailed, window, [window](const GitError &error) {
         window->showError(i18n("The branches and tags could not be read."), error);
     });
+    QObject::connect(tree, &RefsTree::worktreesFailed, window, [window](const GitError &error) {
+        window->showError(i18n("The worktrees could not be read."), error);
+    });
 
     window->commands()->add({
         .id = QStringLiteral("refs.search"),

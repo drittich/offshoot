@@ -24,6 +24,7 @@
 #include "repository/status.h"
 #include "repository/storedfile.h"
 #include "repository/tree.h"
+#include "repository/worktree.h"
 
 #include <QList>
 #include <QString>
@@ -96,8 +97,8 @@ public:
     Request loadRefs(Callback<Refs> done) const;
 
     /**
-     * Streams the commits reachable from branches, tags and @p head that @p filter lets through,
-     * children before parents. A commit keeps its real parents, even those the filter leaves out.
+     * Streams the commits reachable from branches, tags, @p head and what other worktrees have checked out, that @p filter
+     * lets through, children before parents. A commit keeps its real parents, even those the filter leaves out.
      * @p commits is called with each batch, then @p done once.
      */
     Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
@@ -154,8 +155,10 @@ public:
     void stashAndCheckOut(const CheckoutTarget &target, const QString &message, Callback<void> done) const;
     /// Discards the changes to tracked files. Fails if files other than @p discarded have changes by now.
     void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
-    /// Finds the other working tree that has a branch checked out. An empty path means that none has.
-    Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
+    /// Lists the working trees, the main one first. A bare repository without any has only itself.
+    Request loadWorktrees(Callback<QList<Worktree>> done) const;
+    /// Finds the working tree, other than this one, that has a branch checked out.
+    Request loadWorktreeOf(const Ref &branch, Callback<std::optional<Worktree>> done) const;
 
     /// Lists the files that a stash holds changes to, including its untracked files.
     Request loadStashFiles(const Ref &stash, Callback<QList<QByteArray>> done) const;

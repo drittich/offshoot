@@ -5,8 +5,6 @@
 
 #include <KLocalizedString>
 
-#include <QFile>
-
 #include <algorithm>
 #include <utility>
 
@@ -177,27 +175,4 @@ void Repository::discardAndCheckOut(const CheckoutTarget &target, const QList<Ch
             repository.change(arguments, done);
         });
     });
-}
-
-Request Repository::loadWorktreeOf(const Ref &branch, Callback<QString> done) const
-{
-    const auto request = GitRunner::newRequest();
-    m_git.run(request, {"worktree", "list", "--porcelain", "-z"}, [branch, done, root = m_root](const GitResult &result) {
-        if (!result.ok()) {
-            done(std::unexpected(result.error));
-            return;
-        }
-        QString path;
-        const QList<QByteArray> lines = result.output.split('\0');
-        for (const QByteArray &line : lines) {
-            if (line.startsWith("worktree ")) {
-                path = QFile::decodeName(line.sliced(qstrlen("worktree ")));
-            } else if (line == "branch " + branch.fullName && path != root) {
-                done(path);
-                return;
-            }
-        }
-        done(QString());
-    });
-    return Request(request);
 }

@@ -1,5 +1,7 @@
 #include "views/refstree.h"
 
+#include "views/pathtext.h"
+
 #include <KLocalizedString>
 
 #include <QAction>
@@ -19,7 +21,7 @@ namespace
 enum ItemRole {
     /// Identifies a row across reloads.
     KeyRole = Qt::UserRole,
-    /// What the search matches. Only refs have it, not folders.
+    /// What the search matches. Folders and sections don't have it.
     SearchRole,
     /// The commit to go to when the row is chosen.
     CommitRole,
@@ -31,12 +33,14 @@ enum ItemRole {
 enum Section {
     BranchesSection,
     RemotesSection,
+    WorktreesSection = 4,
 };
 
 const QString branchesKey = QStringLiteral("branches");
 const QString remotesKey = QStringLiteral("remotes");
 const QString tagsKey = QStringLiteral("tags");
 const QString stashesKey = QStringLiteral("stashes");
+const QString worktreesKey = QStringLiteral("worktrees");
 
 QString withCount(const QString &name, qsizetype count)
 {
@@ -126,7 +130,73 @@ void describeLocalBranch(QTreeWidgetItem *item, const Ref &ref)
     item->setToolTip(0, description.join(QLatin1Char('\n')));
 }
 
-QList<QTreeWidgetItem *> buildRows(const Refs &refs)
+/// Adds a worktree with what it has checked out and its state.
+void addWorktree(Builder &builder, QTreeWidgetItem *section, const Worktree &worktree)
+{
+    const QString name = pathText(worktree.name());
+    const QString branch = QString::fromUtf8(worktree.branch.startsWith("refs/heads/") ? worktree.branch.sliced(qstrlen("refs/heads/")) : worktree.branch);
+    QString text;
+    QStringList description{name};
+    QString icon = QStringLiteral("folder");
+    if (worktree.isBare) {
+        text = i18nc("@item bare repository, which has no files", "%1: bare", name);
+        description << i18nc("a repository without files", "bare");
+    } else if (worktree.branch.isEmpty()) {
+        text = i18nc("@item worktree: its commit", "%1: %2", name, worktree.shortCommit);
+        description << i18n("detached at %1", worktree.shortCommit);
+    } else {
+        text = i18nc("@item worktree: its branch", "%1: %2", name, branch);
+        description << i18nc("worktree that has a branch checked out", "on %1", branch);
+    }
+    const QString searched = text;
+
+    QStringList marks;
+    if (worktree.isMain) {
+        marks << i18n("main worktree");
+        description << marks.last();
+    }
+    if (worktree.isLocked) {
+        icon = QStringLiteral("object-locked");
+        marks << i18nc("worktree", "locked");
+        description << (worktree.lockReason.isEmpty() ? marks.last() : i18nc("worktree", "locked: %1", worktree.lockReason));
+    }
+    if (worktree.isMissing) {
+        icon = QStringLiteral("data-warning");
+        marks << i18n("folder missing");
+        description << marks.last();
+    } else if (worktree.isPrunable) {
+        icon = QStringLiteral("data-warning");
+        marks << i18nc("worktree", "broken");
+        description << i18n("broken, because its folder is no longer connected to the repository");
+    }
+    if (!marks.isEmpty()) {
+        text = i18nc("@item worktree (its state)", "%1 (%2)", text, marks.join(QStringLiteral(", ")));
+    }
+    if (worktree.isOpen) {
+        icon = QStringLiteral("checkmark");
+        description << i18n("open in this window");
+    }
+
+    const QString path = pathText(worktree.path);
+    QTreeWidgetItem *item = builder.group(section, worktreesKey + QLatin1Char('/') + path, text, icon);
+    if (worktree.isOpen) {
+        QFont font = item->font(0);
+        font.setBold(true);
+        item->setFont(0, font);
+    }
+    item->setData(0, SearchRole, searched);
+    item->setData(0, CommitRole, worktree.commit);
+    item->setData(0, Qt::AccessibleTextRole, description.join(QStringLiteral(", ")));
+    description.first() = path;
+    const QString toolTip = description.join(QLatin1Char('\n'));
+    // Paths and reasons can look like formatted text.
+    item->setToolTip(0,
+                     Qt::mightBeRichText(toolTip)
+                         ? QStringLiteral("<p style=\"white-space: pre-wrap\">%1</p>").arg(toolTip.toHtmlEscaped())
+                         : toolTip);
+}
+
+QList<QTreeWidgetItem *> buildRows(const Refs &refs, const QList<Worktree> &worktrees)
 {
     const auto count = [&refs](Ref::Kind kind) {
         return std::ranges::count(refs.all, kind, &Ref::kind);
@@ -174,6 +244,14 @@ QList<QTreeWidgetItem *> buildRows(const Refs &refs)
             item->setToolTip(0, text);
             break;
         }
+        }
+    }
+
+    // Most repositories have only the main one, which says nothing new.
+    if (worktrees.size() > 1) {
+        QTreeWidgetItem *section = builder.section(worktreesKey, i18nc("@item", "Worktrees"), QStringLiteral("folder"), worktrees.size());
+        for (const Worktree &worktree : worktrees) {
+            addWorktree(builder, section, worktree);
         }
     }
     return builder.sections();
@@ -247,6 +325,7 @@ void RefsTree::clear()
     m_tree->clear();
     m_search->clear();
     m_refs = {};
+    m_worktrees.clear();
     Q_EMIT selectedRefChanged();
 }
 
@@ -280,13 +359,25 @@ void RefsTree::contextMenuEvent(QContextMenuEvent *event)
 
 void RefsTree::load(const std::shared_ptr<Repository> &repository)
 {
+    m_loading = repository->loadWorktrees([this, repository](const std::expected<QList<Worktree>, GitError> &result) {
+        if (result) {
+            m_worktrees = *result;
+        } else {
+            Q_EMIT worktreesFailed(result.error());
+        }
+        loadRefs(repository);
+    });
+}
+
+void RefsTree::loadRefs(const std::shared_ptr<Repository> &repository)
+{
     m_loading = repository->loadRefs([this](const std::expected<Refs, GitError> &result) {
         if (!result) {
             Q_EMIT loadFailed(result.error());
             return;
         }
         m_refs = *result;
-        show(*result);
+        show();
         Q_EMIT loaded(*result);
     });
 }
@@ -306,13 +397,13 @@ void RefsTree::choose(const QTreeWidgetItem *item)
     }
 }
 
-void RefsTree::show(const Refs &refs)
+void RefsTree::show()
 {
     // Rebuilding the rows isn't the user choosing another ref.
     const QSignalBlocker blocker(m_tree);
     QSet<QString> open = openKeys();
     // These start open. While a section is empty, nobody has had the chance to close it.
-    for (const auto &[section, key] : {std::pair(BranchesSection, branchesKey), std::pair(RemotesSection, remotesKey)}) {
+    for (const auto &[section, key] : {std::pair(BranchesSection, branchesKey), std::pair(RemotesSection, remotesKey), std::pair(WorktreesSection, worktreesKey)}) {
         const QTreeWidgetItem *item = m_tree->topLevelItem(section);
         if (!item || item->childCount() == 0) {
             open.insert(key);
@@ -322,7 +413,7 @@ void RefsTree::show(const Refs &refs)
     const QString currentKey = current ? current->data(0, KeyRole).toString() : QString();
 
     m_tree->clear();
-    m_tree->addTopLevelItems(buildRows(refs));
+    m_tree->addTopLevelItems(buildRows(m_refs, m_worktrees));
     setOpenKeys(open);
     for (QTreeWidgetItemIterator item(m_tree); !currentKey.isEmpty() && *item; ++item) {
         if ((*item)->data(0, KeyRole).toString() == currentKey) {

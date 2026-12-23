@@ -1,6 +1,7 @@
 #include "features/features.h"
 
 #include "app/commandregistry.h"
+#include "views/pathtext.h"
 #include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "windows/actiondialogs.h"
@@ -27,7 +28,7 @@ QString failureText(const QString &name)
     return i18n("Checking out “%1” failed.", name);
 }
 
-void explainWorktree(MainWindow *window, const Ref &branch, const QString &path)
+void explainWorktree(MainWindow *window, const Ref &branch, const Worktree &worktree)
 {
     auto *box = new QMessageBox(QMessageBox::Information,
                                 i18nc("@title:window", "Branch in Use"),
@@ -38,7 +39,7 @@ void explainWorktree(MainWindow *window, const Ref &branch, const QString &path)
     box->setTextFormat(Qt::PlainText);
     box->setInformativeText(i18n("It is in use in:\n%1\n\nGit allows a branch in only one working tree at a time. You can open that folder instead, or check "
                                  "out the commit itself or a new branch here.",
-                                 path));
+                                 pathText(worktree.path)));
     openActionDialog(window, box);
 }
 
@@ -51,16 +52,16 @@ void checkOutLocalBranch(MainWindow *window, const Ref &branch)
         proceed();
         return;
     }
-    window->actions()->prepare<QString>(
+    window->actions()->prepare<std::optional<Worktree>>(
         failureText(branch.name),
         [=](const Repository &repository, const auto &done) {
             return repository.loadWorktreeOf(branch, done);
         },
-        [=](const QString &path) {
-            if (path.isEmpty()) {
+        [=](const std::optional<Worktree> &worktree) {
+            if (!worktree) {
                 proceed(); // The other working tree has moved on since the last refresh.
             } else {
-                explainWorktree(window, branch, path);
+                explainWorktree(window, branch, *worktree);
             }
         });
 }
