@@ -83,6 +83,11 @@ void RevisionModel::setRefs(const QList<Ref> &refs)
     }
 }
 
+const Commit &RevisionModel::commitAt(int row) const
+{
+    return m_commits.at(row);
+}
+
 int RevisionModel::rowOf(const QString &commit, int from) const
 {
     for (qsizetype row = from; row < m_commits.size(); ++row) {

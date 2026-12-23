@@ -41,6 +41,7 @@ public:
     void finish();
     void setRefs(const QList<Ref> &refs);
 
+    const Commit &commitAt(int row) const;
     /// The row of a commit, searching from row @p from, or -1.
     int rowOf(const QString &commit, int from = 0) const;
 

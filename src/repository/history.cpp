@@ -44,17 +44,76 @@ public:
 private:
     QByteArray m_pending;
 };
-}
 
-Request Repository::loadHistory(const Head &head, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const
+/// The arguments that choose where the history starts: branches, tags and HEAD.
+GitArguments startingPoints(const Head &head, const HistoryFilter &filter)
 {
-    // The user's configuration can add signatures to the output or change its encoding.
-    GitArguments arguments{"log", "-z", historyFormat, "--topo-order", "--no-show-signature", "--no-color", "--encoding=UTF-8"};
-    arguments << "--branches" << "--remotes" << "--tags";
+    GitArguments arguments;
+    switch (filter.branches) {
+    case HistoryFilter::Branches::All:
+        arguments << "--branches";
+        if (filter.showsRemoteBranches) {
+            arguments << "--remotes";
+        }
+        if (filter.showsTags) {
+            arguments << "--tags";
+        }
+        break;
+    case HistoryFilter::Branches::Current:
+        if (head.commit.isEmpty()) {
+            // Without any starting point, Git would use HEAD and fail because it has no commits.
+            arguments << "--exclude=*" << "--branches";
+        }
+        break;
+    case HistoryFilter::Branches::Matching: {
+        const QStringList parts = filter.branchPattern.split(u' ', Qt::SkipEmptyParts);
+        for (const QString &part : parts) {
+            const bool hasWildcard = part.contains(u'*') || part.contains(u'?') || part.contains(u'[');
+            const QByteArray pattern = hasWildcard ? part.toUtf8() : '*' + part.toUtf8() + '*';
+            arguments << "--branches=" + pattern;
+            if (filter.showsRemoteBranches) {
+                // The remote's name isn't part of the branch's.
+                arguments << "--remotes=" + pattern << "--remotes=*/" + pattern;
+            }
+        }
+        return arguments;
+    }
+    }
     if (!head.commit.isEmpty()) {
         arguments << head.commit.toLatin1();
     }
-    arguments << "--";
+    return arguments;
+}
+
+/// Checks what Git can't, or would do differently: it has no filter for ids, and its dates are the
+/// committer's while the history shows the author's.
+bool matches(const Commit &commit, const HistoryFilter &filter)
+{
+    const QDate date = commit.authorDate.date();
+    return commit.id.startsWith(filter.id, Qt::CaseInsensitive) && (!filter.since.isValid() || date >= filter.since)
+        && (!filter.until.isValid() || date <= filter.until);
+}
+}
+
+Request Repository::loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const
+{
+    // The user's configuration can add signatures to the output or change its encoding.
+    GitArguments arguments{"log", "-z", historyFormat, "--topo-order", "--no-show-signature", "--no-color", "--encoding=UTF-8"};
+    arguments << "--fixed-strings" << "--regexp-ignore-case";
+    if (!filter.message.isEmpty()) {
+        arguments << "--grep=" + filter.message.toUtf8();
+    }
+    if (!filter.author.isEmpty()) {
+        arguments << "--author=" + filter.author.toUtf8();
+    }
+    if (!filter.path.isEmpty()) {
+        // Otherwise a merge hides the side whose changes it didn't keep.
+        arguments << "--full-history";
+    }
+    arguments << startingPoints(head, filter) << "--";
+    if (!filter.path.isEmpty()) {
+        arguments << ":(literal)" + filter.path;
+    }
 
     const auto request = GitRunner::newRequest();
     m_git.run(
@@ -67,8 +126,12 @@ Request Repository::loadHistory(const Head &head, std::function<void(const QList
                 done(std::unexpected(result.error));
             }
         },
-        [parser = HistoryParser(), commits](const QByteArray &chunk) mutable {
-            if (const QList<Commit> batch = parser.add(chunk); !batch.isEmpty()) {
+        [parser = HistoryParser(), filter, commits](const QByteArray &chunk) mutable {
+            QList<Commit> batch = parser.add(chunk);
+            batch.removeIf([&filter](const Commit &commit) {
+                return !matches(commit, filter);
+            });
+            if (!batch.isEmpty()) {
                 commits(batch);
             }
         });
