@@ -1,5 +1,6 @@
 #include "views/revisiongrid.h"
 
+#include "views/reflabels.h"
 #include "views/revisionmodel.h"
 
 #include <KLocalizedString>
@@ -23,6 +24,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     m_view->setObjectName(QStringLiteral("revisionGrid"));
     m_view->setAccessibleName(i18n("Commits"));
     m_view->setModel(m_model);
+    m_view->setItemDelegateForColumn(RevisionModel::MessageColumn, new RefLabelDelegate(m_view));
     m_view->setRootIsDecorated(false);
     m_view->setItemsExpandable(false);
     m_view->setUniformRowHeights(true);
@@ -53,36 +55,76 @@ RevisionGrid::RevisionGrid(QWidget *parent)
 void RevisionGrid::clear()
 {
     m_history.cancel();
-    m_wantedCommit.clear();
+    m_isLoading = false;
+    m_wanted.clear();
     m_model->clear();
+    m_model->setRefs({});
     Q_EMIT selectedCommitChanged();
     m_layout->setCurrentWidget(m_view);
+}
+
+void RevisionGrid::setRefs(const Refs &refs)
+{
+    m_model->setRefs(refs.all);
+}
+
+void RevisionGrid::selectCommit(const QString &id)
+{
+    m_wanted = id;
+    selectWanted(0);
+    if (m_isLoading && !m_wanted.isEmpty()) {
+        // Until it arrives, the previous selection would be misleading.
+        m_view->clearSelection();
+    }
+    if (m_rowsAreOld) {
+        // These rows are about to be replaced, and the selection with them.
+        m_wanted = id;
+    } else if (!m_isLoading) {
+        m_wanted.clear();
+    }
+}
+
+void RevisionGrid::selectWanted(int from)
+{
+    if (m_wanted.isEmpty()) {
+        return;
+    }
+    if (const int row = m_model->rowOf(m_wanted, from); row >= 0) {
+        m_wanted.clear();
+        const QModelIndex index = m_model->index(row, 0);
+        m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        m_view->scrollTo(index);
+    }
 }
 
 void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Head &head)
 {
     m_rowsAreOld = true;
+    m_isLoading = true;
     m_history = repository->loadHistory(
         head,
         [this, head](const QList<Commit> &commits) {
             const bool first = std::exchange(m_rowsAreOld, false);
             if (first) {
-                if (m_wantedCommit.isEmpty()) {
+                if (m_wanted.isEmpty()) {
                     const std::optional<Commit> selected = selectedCommit();
-                    m_wantedCommit = selected ? selected->id : head.commit;
+                    m_wanted = selected ? selected->id : head.commit;
                 }
                 m_model->clear();
             }
-            const int firstRow = m_model->rowCount();
+            const int firstNew = m_model->rowCount();
             m_model->append(commits);
             m_layout->setCurrentWidget(m_view);
-            selectWantedCommit(firstRow);
+            selectWanted(firstNew);
             if (first && !m_selected.isValid()) {
                 Q_EMIT selectedCommitChanged();
             }
         },
         [this, head](const std::expected<void, GitError> &result) {
+            m_isLoading = false;
+            m_wanted.clear();
             if (!result) {
+                m_rowsAreOld = false;
                 Q_EMIT loadFailed(result.error());
                 return;
             }
@@ -91,12 +133,9 @@ void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Hea
                 m_layout->setCurrentWidget(m_emptyMessage);
                 Q_EMIT selectedCommitChanged();
             }
-            m_wantedCommit.clear();
             if (!m_selected.isValid()) {
                 // The commit selected before is gone.
-                m_wantedCommit = head.commit;
-                selectWantedCommit(0);
-                m_wantedCommit.clear();
+                selectCommit(head.commit);
             }
         });
 }
@@ -109,28 +148,9 @@ std::optional<Commit> RevisionGrid::selectedCommit() const
     return m_model->commitAt(m_selected.row());
 }
 
-void RevisionGrid::selectCommit(const QString &id)
-{
-    m_wantedCommit = id;
-    selectWantedCommit(0);
-}
-
 QList<Commit> RevisionGrid::childrenOf(const QString &id) const
 {
     return m_model->childrenOf(id);
-}
-
-void RevisionGrid::selectWantedCommit(int firstRow)
-{
-    if (m_wantedCommit.isEmpty()) {
-        return;
-    }
-    if (const int row = m_model->rowOf(m_wantedCommit, firstRow); row >= 0) {
-        // Selecting clears the wanted commit.
-        const QModelIndex index = m_model->index(row, 0);
-        m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-        m_view->scrollTo(index);
-    }
 }
 
 void RevisionGrid::updateSelectedCommit()
@@ -146,7 +166,7 @@ void RevisionGrid::updateSelectedCommit()
         }
     }
     if (latest.isValid()) {
-        m_wantedCommit.clear();
+        m_wanted.clear();
     }
     if (latest.row() != m_selected.row()) {
         m_selected = latest.siblingAtColumn(0);

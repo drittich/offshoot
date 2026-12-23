@@ -1,5 +1,7 @@
 #include "views/revisionmodel.h"
 
+#include "views/reflabels.h"
+
 #include <KLocalizedString>
 
 #include <QLocale>
@@ -26,10 +28,26 @@ const Commit &RevisionModel::commitAt(int row) const
     return m_commits.at(row);
 }
 
-int RevisionModel::rowOf(const QString &id, int firstRow) const
+void RevisionModel::setRefs(const QList<Ref> &refs)
 {
-    for (int row = firstRow; row < m_commits.size(); ++row) {
-        if (m_commits.at(row).id == id) {
+    m_refs.clear();
+    for (const Ref &ref : refs) {
+        // Stashes aren't part of the history.
+        if (ref.kind == Ref::Kind::Stash || ref.commit.isEmpty()) {
+            continue;
+        }
+        QList<Ref> &onCommit = m_refs[ref.commit];
+        onCommit.insert(ref.isCurrent ? 0 : onCommit.size(), ref);
+    }
+    if (!m_commits.isEmpty()) {
+        Q_EMIT dataChanged(index(0, MessageColumn), index(m_commits.size() - 1, MessageColumn));
+    }
+}
+
+int RevisionModel::rowOf(const QString &commit, int from) const
+{
+    for (qsizetype row = from; row < m_commits.size(); ++row) {
+        if (m_commits.at(row).id == commit) {
             return row;
         }
     }
@@ -72,6 +90,20 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
         }
         if (role == Qt::ToolTipRole && commit.hasBody) {
             return i18n("This commit's message has more than a subject.");
+        }
+    }
+    if (index.column() == MessageColumn && role != Qt::DisplayRole) {
+        const auto refs = m_refs.constFind(commit.id);
+        if (refs == m_refs.constEnd()) {
+            return {};
+        }
+        switch (role) {
+        case RefsRole:
+            return QVariant::fromValue(*refs);
+        case Qt::ToolTipRole:
+            return describeRefs(*refs, QStringLiteral("\n"));
+        case Qt::AccessibleTextRole:
+            return QString(describeRefs(*refs, QStringLiteral(" ")) + QLatin1Char(' ') + commit.subject);
         }
     }
     if (role != Qt::DisplayRole) {

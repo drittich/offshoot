@@ -1,0 +1,48 @@
+#pragma once
+
+#include <QByteArray>
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+/// A branch, remote branch, tag or stash.
+struct Ref {
+    enum class Kind {
+        LocalBranch,
+        RemoteBranch,
+        Tag,
+        Stash,
+    };
+
+    /// The remote-tracking branch a local branch is compared with.
+    struct Upstream {
+        /// Without "refs/remotes/", such as "origin/main". Empty when the branch has no upstream.
+        QString name;
+        /// The upstream is configured but doesn't exist, usually because it was deleted on the remote.
+        bool isMissing = false;
+        int ahead = 0;
+        int behind = 0;
+    };
+
+    Kind kind = Kind::LocalBranch;
+    /// The exact bytes to give Git, such as "refs/heads/main". A stash has "stash@{0}".
+    QByteArray fullName = {};
+    /// The name without its "refs/…/" prefix. Remote branches keep the remote's name in front.
+    QString name = {};
+    /// The commit it points at, through any annotated tags. Empty for a tag of something else.
+    QString commit = {};
+    /// The branch checked out in this working tree.
+    bool isCurrent = false;
+    Upstream upstream = {};
+    /// For a stash, its message.
+    QString message = {};
+    /// For a stash, the commit it was made on.
+    QString base = {};
+};
+
+struct Refs {
+    /// Local branches, remote branches and tags, each sorted by name, then stashes, newest first.
+    QList<Ref> all;
+    /// The configured remotes, including any that have no branches here.
+    QStringList remotes;
+};

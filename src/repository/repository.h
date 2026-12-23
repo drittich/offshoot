@@ -4,6 +4,7 @@
 #include "git/request.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/ref.h"
 
 #include <QList>
 #include <QString>
@@ -48,6 +49,7 @@ public:
     QString name() const;
 
     Request loadHead(Callback<Head> done) const;
+    Request loadRefs(Callback<Refs> done) const;
 
     /**
      * Streams the commits reachable from branches, tags and @p head, children before parents.

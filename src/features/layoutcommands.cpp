@@ -2,6 +2,7 @@
 
 #include "app/commandregistry.h"
 #include "views/commitview.h"
+#include "views/refstree.h"
 #include "views/revisiongrid.h"
 #include "windows/mainwindow.h"
 
@@ -42,7 +43,7 @@ void addLayoutCommands(MainWindow *window)
         .run =
             [window] {
                 window->setLeftPanelShown(true);
-                window->leftPanel()->setFocus(Qt::ShortcutFocusReason);
+                window->refsTree()->setFocus(Qt::ShortcutFocusReason);
             },
         .isAvailable = hasRepository,
     });

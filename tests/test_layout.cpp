@@ -4,9 +4,6 @@
 #include "harness/fixtures.h"
 #include "windows/mainwindow.h"
 
-#include <KConfigGroup>
-#include <KSharedConfig>
-
 #include <QAction>
 #include <QApplication>
 #include <QSplitter>
@@ -48,7 +45,6 @@ class TestLayout : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void init();
     void panelsAreInTheirFamiliarPlaces();
     void panelSizesAreRemembered();
     void windowSizeIsRemembered();
@@ -58,16 +54,6 @@ private Q_SLOTS:
     void focusingAHiddenLeftPanelShowsIt();
     void layoutCommandsNeedARepository();
 };
-
-void TestLayout::init()
-{
-    // Each test starts as if the application had never run.
-    const auto config = KSharedConfig::openConfig();
-    const QStringList groups = config->groupList();
-    for (const QString &group : groups) {
-        config->deleteGroup(group);
-    }
-}
 
 void TestLayout::panelsAreInTheirFamiliarPlaces()
 {

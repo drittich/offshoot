@@ -5,4 +5,5 @@ void addFeatures(MainWindow *window)
     addRepositoryCommands(window);
     addLayoutCommands(window);
     addCommitDetails(window);
+    addRefs(window);
 }

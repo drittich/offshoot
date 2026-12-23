@@ -9,7 +9,7 @@
 | `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/` |
 | `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
-| `src/app/` | Startup, `CommandRegistry` and the generated `appinfo.h`. | |
+| `src/app/` | Startup, `CommandRegistry`, `RecentRepositories` (stored settings) and the generated `appinfo.h`. | |
 
 `src/**` and `tests/test_*.cpp` are globbed, so a new file needs no CMake edit. The application's name is set at the top of the root `CMakeLists.txt`; in C++ use `AppInfo`, never a literal.
 
@@ -20,7 +20,7 @@
 3. In it, call `window->commands()->add({...})`. `repositorycommands.cpp` is the example.
 
 - `id` is `<area>.<verb>`. It is the key for stored shortcuts, so don't change it later.
-- `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`.
+- `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
 - Shortcuts apply to the whole window. Panel-scoped shortcuts aren't supported yet. Giving a panel's action a key that the window also uses is not enough: Qt treats the key as ambiguous and runs neither.
 
@@ -43,8 +43,15 @@ The caller keeps the `Request` in a member. Starting the next read by assigning 
 
 1. Write a widget in `src/views/`. Give each control a user would look for an `objectName`, and an accessible name where it has no visible label.
 2. Create it from your feature function, or in `MainWindow` if it is part of the fixed layout.
-3. On `MainWindow::repositoryChanged`, clear it and cancel its requests. On `MainWindow::refreshed`, reload from `repository()` and `head()`.
-4. Report failures with `MainWindow::showError(message, error)`.
+3. On `MainWindow::repositoryChanged`, clear it and cancel its requests. `repository()` is null if the repository was closed. On `MainWindow::refreshed`, reload from `repository()` and `head()`.
+4. Report failures with `MainWindow::showError(message, error)`. A third argument adds a button that offers a remedy.
+
+## Branches, tags and stashes
+
+- `Repository::loadRefs` reads them all into `Refs`. Give Git a ref's `fullName`, not its `name`, which can be ambiguous.
+- `RefsTree` reloads on every refresh and emits `loaded(refs)` for anything else that needs them. `RevisionModel::RefsRole` gives the refs on one commit.
+- `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
+- A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
 
 ## Add a test
 
@@ -74,7 +81,7 @@ Tests go through the main window, and check only what a user sees or what `git` 
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)` and `subjects()`. `find` sees only visible widgets, in any window.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)` and `subjects()`. `find` sees only visible widgets, in any window.
 - **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.

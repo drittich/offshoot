@@ -9,3 +9,4 @@ void addFeatures(MainWindow *window);
 void addRepositoryCommands(MainWindow *window);
 void addLayoutCommands(MainWindow *window);
 void addCommitDetails(MainWindow *window);
+void addRefs(MainWindow *window);

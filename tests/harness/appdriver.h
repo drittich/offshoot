@@ -19,7 +19,8 @@ class QAction;
 class AppDriver
 {
 public:
-    /// Starts the application with these command-line arguments.
+    /// Starts the application with these command-line arguments. Within one test function, settings
+    /// survive from one AppDriver to the next, so destroying one and creating another is a restart.
     explicit AppDriver(const QStringList &arguments = {});
     ~AppDriver();
     Q_DISABLE_COPY_MOVE(AppDriver)

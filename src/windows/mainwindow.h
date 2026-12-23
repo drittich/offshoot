@@ -10,11 +10,13 @@
 class CommandRegistry;
 class CommitView;
 class KMessageWidget;
-class QLabel;
+class QAction;
 class QSplitter;
 class QStackedWidget;
 class QTabWidget;
+class RefsTree;
 class RevisionGrid;
+class StartView;
 
 /**
  * The application's main window: it owns the open repository and the panels that show it.
@@ -31,6 +33,10 @@ public:
 
     /// Opens the repository containing @p path. If there is none, says so and keeps the current one.
     void openRepository(const QString &path);
+    /// Opens a repository from the recent list. If it is gone, says so and offers to remove it from the list.
+    void openRecentRepository(const QString &root);
+    /// Closes the open repository and returns to the start view.
+    void closeRepository();
     /// Reads the open repository again.
     void refresh();
 
@@ -43,10 +49,8 @@ public:
     RevisionGrid *revisionGrid() const;
     CommitView *commitView() const;
 
-    /// The panel left of the grid. It passes focus on to its content.
-    QWidget *leftPanel() const;
-    /// Fills the left panel, replacing what it held. The window takes ownership.
-    void setLeftPanelContent(QWidget *content);
+    /// The left panel.
+    RefsTree *refsTree() const;
     /// Whether the left panel is switched on. The setting is remembered.
     bool isLeftPanelShown() const;
     void setLeftPanelShown(bool shown);
@@ -57,10 +61,11 @@ public:
     void showDetailTab(QWidget *tab);
 
     /// Shows a failure in the banner above the panels until it is closed or superseded.
-    void showError(const QString &message, const GitError &error = {});
+    /// @p remedy, if given, becomes a button beside it; the window takes ownership.
+    void showError(const QString &message, const GitError &error = {}, QAction *remedy = nullptr);
 
 Q_SIGNALS:
-    /// Another repository was opened. Panels should drop what they show and their requests.
+    /// Another repository was opened, or the open one was closed and repository() is null. Panels should drop what they show and their requests.
     void repositoryChanged();
     /// The state of HEAD was read, after opening and on every refresh. Panels should reload.
     void refreshed();
@@ -68,6 +73,7 @@ Q_SIGNALS:
 
 private:
     void setRepository(const std::shared_ptr<Repository> &repository);
+    void offerRemoval(const QString &root, const QString &message, const GitError &error = {});
     void updateTitle();
     QWidget *createPanels();
     void restoreLayout();
@@ -76,12 +82,15 @@ private:
     CommandRegistry *m_commands;
     KMessageWidget *m_message;
     QStackedWidget *m_pages;
-    QLabel *m_startPage;
+    QAction *m_remedy = nullptr;
+    StartView *m_startPage;
     RevisionGrid *m_grid;
+    RefsTree *m_refsTree;
     CommitView *m_commitView;
     QTabWidget *m_detailTabs;
-    QWidget *m_leftPanel;
+    /// The left panel beside everything else.
     QSplitter *m_mainSplitter;
+    /// The grid above the tabs.
     QSplitter *m_detailSplitter;
 
     std::shared_ptr<Repository> m_repository;

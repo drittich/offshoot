@@ -2,15 +2,19 @@
 
 #include "app/appinfo.h"
 #include "app/commandregistry.h"
+#include "app/recentrepositories.h"
 #include "features/features.h"
 #include "views/commitview.h"
+#include "views/refstree.h"
 #include "views/revisiongrid.h"
+#include "views/startview.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KMessageWidget>
 #include <KSharedConfig>
 
+#include <QAction>
 #include <QDir>
 #include <QFileInfo>
 #include <QLabel>
@@ -25,11 +29,11 @@ MainWindow::MainWindow(QWidget *parent)
     , m_commands(new CommandRegistry(this))
     , m_message(new KMessageWidget)
     , m_pages(new QStackedWidget)
-    , m_startPage(new QLabel(i18n("No repository is open.\nChoose Open Repository from the Repository menu to start.")))
+    , m_startPage(new StartView)
     , m_grid(new RevisionGrid)
+    , m_refsTree(new RefsTree)
     , m_commitView(new CommitView)
     , m_detailTabs(new QTabWidget)
-    , m_leftPanel(new QWidget)
     , m_mainSplitter(new QSplitter(Qt::Horizontal))
     , m_detailSplitter(new QSplitter(Qt::Vertical))
 {
@@ -44,8 +48,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_message->hide();
 
     m_startPage->setObjectName(QStringLiteral("startPage"));
-    m_startPage->setAlignment(Qt::AlignCenter);
-    m_startPage->setWordWrap(true);
+    m_startPage->setRepositories(RecentRepositories::list());
 
     m_pages->addWidget(m_startPage);
     m_pages->addWidget(createPanels());
@@ -58,6 +61,7 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addWidget(m_pages, 1);
     setCentralWidget(central);
 
+    connect(m_startPage, &StartView::repositoryChosen, this, &MainWindow::openRecentRepository);
     connect(m_grid, &RevisionGrid::loadFailed, this, [this](const GitError &error) {
         showError(i18n("The history could not be read."), error);
     });
@@ -81,13 +85,7 @@ MainWindow::~MainWindow()
 
 QWidget *MainWindow::createPanels()
 {
-    m_leftPanel->setObjectName(QStringLiteral("leftPanel"));
-    m_leftPanel->setAccessibleName(i18n("Left panel"));
-    m_leftPanel->setFocusPolicy(Qt::StrongFocus);
-    m_leftPanel->setBackgroundRole(QPalette::Base);
-    m_leftPanel->setAutoFillBackground(true);
-    auto *leftLayout = new QVBoxLayout(m_leftPanel);
-    leftLayout->setContentsMargins({});
+    m_refsTree->setObjectName(QStringLiteral("leftPanel"));
 
     m_detailTabs->setObjectName(QStringLiteral("detailTabs"));
     m_detailTabs->setDocumentMode(true);
@@ -102,7 +100,7 @@ QWidget *MainWindow::createPanels()
 
     m_mainSplitter->setObjectName(QStringLiteral("mainSplitter"));
     m_mainSplitter->setChildrenCollapsible(false);
-    m_mainSplitter->addWidget(m_leftPanel);
+    m_mainSplitter->addWidget(m_refsTree);
     m_mainSplitter->addWidget(m_detailSplitter);
     m_mainSplitter->setStretchFactor(1, 1);
     return m_mainSplitter;
@@ -124,9 +122,9 @@ void restoreSizes(QSplitter *splitter, const char *key, const QList<int> &defaul
 
 void MainWindow::restoreLayout()
 {
-    restoreSizes(m_mainSplitter, "MainSplitter", {220, 880});
+    restoreSizes(m_mainSplitter, "MainSplitter", {250, 850});
     restoreSizes(m_detailSplitter, "DetailSplitter", {340, 300});
-    m_leftPanel->setVisible(layoutSettings().readEntry("ShowLeftPanel", true));
+    m_refsTree->setVisible(layoutSettings().readEntry("ShowLeftPanel", true));
 }
 
 void MainWindow::saveLayout() const
@@ -155,9 +153,42 @@ void MainWindow::openRepository(const QString &path)
     });
 }
 
+void MainWindow::openRecentRepository(const QString &root)
+{
+    m_message->hide();
+    m_opening.cancel();
+    if (!QFileInfo(root).isDir()) {
+        offerRemoval(root, i18n("“%1” no longer exists.", root));
+        return;
+    }
+    m_opening = Repository::open(root, [this, root](const std::expected<std::shared_ptr<Repository>, GitError> &result) {
+        if (!result) {
+            offerRemoval(root, i18n("“%1” could not be opened as a Git repository.", root), result.error());
+        } else if (QFileInfo((*result)->root()).canonicalFilePath() != QFileInfo(root).canonicalFilePath()) {
+            // Git found a repository further up, which isn't the one the user chose.
+            offerRemoval(root, i18n("“%1” is no longer a Git repository.", root));
+        } else {
+            setRepository(*result);
+        }
+    });
+}
+
+void MainWindow::offerRemoval(const QString &root, const QString &message, const GitError &error)
+{
+    auto *remove = new QAction(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:button", "Remove from List"), this);
+    connect(remove, &QAction::triggered, this, [this, root] {
+        RecentRepositories::remove(root);
+        m_startPage->setRepositories(RecentRepositories::list());
+        m_commands->updateAvailability();
+        m_message->hide();
+    });
+    showError(message, error, remove);
+}
+
 void MainWindow::setRepository(const std::shared_ptr<Repository> &repository)
 {
     m_repository = repository;
+    RecentRepositories::add(repository->root());
     m_head = {};
     m_grid->clear();
     m_pages->setCurrentWidget(m_mainSplitter);
@@ -166,6 +197,23 @@ void MainWindow::setRepository(const std::shared_ptr<Repository> &repository)
     m_commands->updateAvailability();
     Q_EMIT repositoryChanged();
     refresh();
+}
+
+void MainWindow::closeRepository()
+{
+    RecentRepositories::clearLastOpen();
+    m_opening.cancel();
+    m_refreshing.cancel();
+    m_message->hide();
+    m_repository.reset();
+    m_head = {};
+    m_grid->clear();
+    m_startPage->setRepositories(RecentRepositories::list());
+    m_pages->setCurrentWidget(m_startPage);
+    m_startPage->setFocus();
+    updateTitle();
+    m_commands->updateAvailability();
+    Q_EMIT repositoryChanged();
 }
 
 void MainWindow::refresh()
@@ -212,25 +260,9 @@ CommitView *MainWindow::commitView() const
     return m_commitView;
 }
 
-QWidget *MainWindow::leftPanel() const
-{
-    return m_leftPanel;
-}
-
-void MainWindow::setLeftPanelContent(QWidget *content)
-{
-    QLayout *layout = m_leftPanel->layout();
-    while (QLayoutItem *old = layout->takeAt(0)) {
-        delete old->widget();
-        delete old;
-    }
-    layout->addWidget(content);
-    m_leftPanel->setFocusProxy(content);
-}
-
 bool MainWindow::isLeftPanelShown() const
 {
-    return !m_leftPanel->isHidden();
+    return !m_refsTree->isHidden();
 }
 
 void MainWindow::setLeftPanelShown(bool shown)
@@ -238,10 +270,10 @@ void MainWindow::setLeftPanelShown(bool shown)
     if (shown == isLeftPanelShown()) {
         return;
     }
-    if (!shown && m_leftPanel->isAncestorOf(focusWidget())) {
+    if (!shown && m_refsTree->isAncestorOf(focusWidget())) {
         m_grid->setFocus();
     }
-    m_leftPanel->setVisible(shown);
+    m_refsTree->setVisible(shown);
     Q_EMIT leftPanelShownChanged(shown);
 }
 
@@ -256,7 +288,12 @@ void MainWindow::showDetailTab(QWidget *tab)
     tab->setFocus(Qt::ShortcutFocusReason);
 }
 
-void MainWindow::showError(const QString &message, const GitError &error)
+RefsTree *MainWindow::refsTree() const
+{
+    return m_refsTree;
+}
+
+void MainWindow::showError(const QString &message, const GitError &error, QAction *remedy)
 {
     QStringList lines{message};
     if (!error.command.isEmpty()) {
@@ -264,6 +301,14 @@ void MainWindow::showError(const QString &message, const GitError &error)
     }
     if (!error.output.isEmpty()) {
         lines << error.output;
+    }
+    if (m_remedy) {
+        m_message->removeAction(m_remedy);
+        m_remedy->deleteLater();
+    }
+    m_remedy = remedy;
+    if (m_remedy) {
+        m_message->addAction(m_remedy);
     }
     m_message->setText(lines.join(QLatin1Char('\n')));
     m_message->show();
