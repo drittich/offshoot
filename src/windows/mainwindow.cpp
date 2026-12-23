@@ -9,6 +9,7 @@
 #include "views/revisiongrid.h"
 #include "views/startview.h"
 #include "windows/actionrunner.h"
+#include "windows/secondarywindow.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -25,6 +26,7 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -93,6 +95,8 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    // They use this window until they are gone.
+    qDeleteAll(std::exchange(m_secondaryWindows, {}));
     saveLayout();
 }
 
@@ -261,12 +265,20 @@ const Head &MainWindow::head() const
 bool MainWindow::queryClose()
 {
     if (!m_actions->isRunning()) {
-        return true;
+        return std::ranges::all_of(QList(m_secondaryWindows), [](const QPointer<SecondaryWindow> &window) {
+            return !window || window->close();
+        });
     }
     m_isClosing = true;
     showError(i18n("Git is still changing the repository. The window will close when it has finished."));
     m_message->setMessageType(KMessageWidget::Information);
     return false;
+}
+
+void MainWindow::addSecondaryWindow(SecondaryWindow *window)
+{
+    m_secondaryWindows.removeAll(nullptr);
+    m_secondaryWindows.append(window);
 }
 
 ActionRunner *MainWindow::actions() const

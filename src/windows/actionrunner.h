@@ -9,6 +9,7 @@
 #include <functional>
 
 class MainWindow;
+class QWidget;
 
 /**
  * Runs everything that changes the repository, one change at a time.
@@ -34,7 +35,8 @@ public:
     bool isRunning() const;
 
     /// Runs a change. @p failure is what to tell the user if it fails, such as "The tag could not be created."
-    void run(const QString &failure, const Change &change);
+    /// The failure appears over @p origin, the window in which the user started it, or by default over the main window.
+    void run(const QString &failure, const Change &change, QWidget *origin = nullptr);
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another
     /// repository abandons it.
@@ -62,7 +64,7 @@ private:
     std::shared_ptr<Repository> openRepository() const;
     bool canStart(const QString &failure);
     void setPreparing(bool preparing);
-    void showFailure(const QString &failure, const GitError &error);
+    void showFailure(const QString &failure, const GitError &error, QWidget *origin = nullptr);
 
     MainWindow *m_window;
     Request m_preparing;

@@ -4,6 +4,7 @@
 #include "git/request.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/committemplate.h"
 #include "repository/diff.h"
 #include "repository/historyfilter.h"
 #include "repository/ref.h"
@@ -89,6 +90,20 @@ public:
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
 
+    /// Puts the files from WorkingTreeStatus::unstaged into the index as they are on disk. For a file in conflict, that settles it.
+    void stage(const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Makes the files from WorkingTreeStatus::staged in the index the same as in HEAD. The files on disk stay as they are.
+    void unstage(const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Adds untracked files to the .gitignore in the root folder.
+    void ignore(const QList<ChangedFile> &files, Callback<void> done) const;
+
+    /// Reads the configured template for commit messages.
+    Request loadCommitTemplate(Callback<CommitTemplate> done) const;
+    /// Finds out whether the next commit will conclude a merge.
+    Request loadIsMerging(Callback<bool> done) const;
+    /// Commits what is staged, with the user's hooks and signing settings. The message must not be empty.
+    void commit(const QString &message, Callback<void> done) const;
+
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
     /**
@@ -101,6 +116,8 @@ private:
     Repository(const QString &root, bool hasWorkTree);
     /// Runs a change that consists of one command.
     void change(const GitArguments &arguments, Callback<void> done) const;
+    /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
+    void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
 
     QString m_root;
     bool m_hasWorkTree;

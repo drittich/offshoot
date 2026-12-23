@@ -55,6 +55,14 @@ void DiffPanel::showComparisons(const std::shared_ptr<Repository> &repository, c
     }
 }
 
+void DiffPanel::showFile(const std::shared_ptr<Repository> &repository, const Comparison &comparison, const ChangedFile &file)
+{
+    m_files->hide();
+    m_repository = repository;
+    m_groups = {{.title = {}, .comparison = comparison}};
+    m_files->setGroups({{.title = {}, .files = {file}}});
+}
+
 void DiffPanel::clear()
 {
     m_loadingFiles.cancel();
@@ -82,7 +90,7 @@ QSplitter *DiffPanel::splitter() const
 void DiffPanel::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
-    if (m_needsLoading) {
+    if (m_needsLoading && !m_files->isHidden()) {
         load();
     }
 }

@@ -47,13 +47,14 @@ QString AppDriver::title() const
 
 QWidget *AppDriver::findWidget(const QString &objectName) const
 {
+    QWidget *found = nullptr;
     const QWidgetList widgets = QApplication::allWidgets();
     for (QWidget *widget : widgets) {
-        if (widget->objectName() == objectName && widget->isVisible()) {
-            return widget;
+        if (widget->objectName() == objectName && widget->isVisible() && (!found || widget->window() == QApplication::activeWindow())) {
+            found = widget;
         }
     }
-    return nullptr;
+    return found;
 }
 
 bool AppDriver::shows(const QString &objectName) const

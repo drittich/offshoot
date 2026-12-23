@@ -14,3 +14,4 @@ void addRefs(MainWindow *window);
 void addBranchAndTagCommands(MainWindow *window);
 void addGridFilters(MainWindow *window);
 void addWorkingTree(MainWindow *window);
+void addCommit(MainWindow *window);
