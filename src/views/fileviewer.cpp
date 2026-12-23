@@ -22,16 +22,18 @@ namespace
 {
 QString describeSubmodule(const ChangedFile &file, const FileDiff &diff)
 {
-    const QString oldCommit = QString::fromLatin1(file.oldId);
+    QString oldCommit = QString::fromLatin1(file.oldId);
     QString newCommit = QString::fromLatin1(file.newId);
-    if (newCommit.isEmpty()) {
+    QString &onDisk = file.isFromDisk ? oldCommit : newCommit;
+    if (onDisk.isEmpty()) {
+        const QString &recorded = file.isFromDisk ? newCommit : oldCommit;
         // Only the patch says which commit is checked out: "+Subproject commit <id>", then "-dirty" if files were changed.
-        const auto line = std::ranges::find(diff.lines, DiffLine::Kind::Added, &DiffLine::kind);
-        newCommit = line == diff.lines.end() ? oldCommit : QString::fromLatin1(diff.lineBytes(*line)).section(u' ', -1);
-        const bool isDirty = newCommit.endsWith(QLatin1String("-dirty"));
-        newCommit = newCommit.section(u'-', 0, 0);
-        if (isDirty && newCommit == oldCommit) {
-            return i18n("The submodule is still at commit %1, but has uncommitted changes.", newCommit);
+        const auto line = std::ranges::find(diff.lines, file.isFromDisk ? DiffLine::Kind::Removed : DiffLine::Kind::Added, &DiffLine::kind);
+        onDisk = line == diff.lines.end() ? recorded : QString::fromLatin1(diff.lineBytes(*line)).section(u' ', -1);
+        const bool isDirty = onDisk.endsWith(QLatin1String("-dirty"));
+        onDisk = onDisk.section(u'-', 0, 0);
+        if (isDirty && onDisk == recorded) {
+            return i18n("The submodule is still at commit %1, but has uncommitted changes.", onDisk);
         }
     }
     if (file.newMode != ChangedFile::submoduleMode) {
@@ -71,10 +73,10 @@ QString describe(const ChangedFile &file, const FileDiff &diff, bool ignoredWhit
     }
     if (file.status == Status::Conflicted) {
         const QString conflict = i18n("This file is in conflict.");
-        if (file.oldMode == 0) {
+        if ((file.isFromDisk ? file.newMode : file.oldMode) == 0) {
             return conflict + u' ' + i18n("The current branch doesn’t have it.");
         }
-        return file.newMode == 0 ? conflict + u' ' + i18n("It is missing from the working directory.") : conflict;
+        return (file.isFromDisk ? file.oldMode : file.newMode) == 0 ? conflict + u' ' + i18n("It is missing from the working directory.") : conflict;
     }
 
     const bool onlyWhitespace = ignoredWhitespace && file.oldMode != 0 && file.newMode != 0 && hasHiddenChange(diff);

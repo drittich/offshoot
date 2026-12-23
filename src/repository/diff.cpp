@@ -28,12 +28,45 @@ GitArguments diffTree(const Comparison &comparison, const GitArguments &options)
     return arguments;
 }
 
+/// Whether Git can only make this comparison the other way round. It always puts the working directory last,
+/// and the index after a commit.
+bool isBackwards(const Comparison &comparison)
+{
+    using Kind = Revision::Kind;
+    return comparison.from.kind == Kind::WorkingDirectory || (comparison.from.kind == Kind::Index && comparison.to.kind != Kind::WorkingDirectory);
+}
+
+Comparison reversed(const Comparison &comparison)
+{
+    return {.from = comparison.to, .to = comparison.from};
+}
+
+ChangedFile reversed(ChangedFile file)
+{
+    if (file.status == ChangedFile::Status::Added) {
+        file.status = ChangedFile::Status::Deleted;
+    } else if (file.status == ChangedFile::Status::Deleted) {
+        file.status = ChangedFile::Status::Added;
+    }
+    if (!file.oldPath.isEmpty()) {
+        std::swap(file.oldPath, file.path);
+    }
+    std::swap(file.oldMode, file.newMode);
+    std::swap(file.oldId, file.newId);
+    file.isFromDisk = true;
+    return file;
+}
+
 /// Compares with the index or the working directory. Unlike the plumbing commands, "git diff" doesn't take a file
 /// for changed only because it was touched, but it follows more of the user's settings.
-GitArguments diffUncommitted(const Comparison &comparison, const GitArguments &options)
+GitArguments diffUncommitted(const Comparison &asked, const GitArguments &options)
 {
+    const Comparison comparison = isBackwards(asked) ? reversed(asked) : asked;
     GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "-c", "diff.autoRefreshIndex=true", "diff", "-M", "--no-ext-diff", "--no-textconv"};
     arguments << "--no-color" << "--no-relative" << "--inter-hunk-context=0" << "--submodule=short" << "--ignore-submodules=none" << options;
+    if (isBackwards(asked)) {
+        arguments << "-R" << "--src-prefix=b/" << "--dst-prefix=a/"; // It swaps the prefixes too.
+    }
     if (comparison.to.kind == Revision::Kind::Index) {
         arguments << "--cached";
     }
@@ -63,6 +96,13 @@ QList<ChangedFile> parseRaw(const QByteArray &output)
         file.newMode = description[1].toInt(nullptr, 8);
         file.oldId = description[2];
         file.newId = description[3];
+        // Git gives zeros as the id of a file that it hasn't read.
+        if (file.oldMode != 0 && file.oldId.count('0') == file.oldId.size()) {
+            file.oldId.clear();
+        }
+        if (file.newMode != 0 && file.newId.count('0') == file.newId.size()) {
+            file.newId.clear();
+        }
         if (description[4] == "U") {
             ++i; // A conflict isn't staged. In a comparison with the working directory, the file is listed again.
             continue;
@@ -163,7 +203,8 @@ GitArguments fileDiffCommand(const Comparison &comparison, const ChangedFile &fi
     if (file.status == ChangedFile::Status::Untracked) {
         // A file called "-" would mean standard input.
         const QByteArray path = file.path == "-" ? QByteArrayLiteral("./-") : file.path;
-        return diffUncommitted({}, options << "--no-index") + GitArguments{"--", "/dev/null", path};
+        const QByteArray nothing = "/dev/null";
+        return diffUncommitted({}, options << "--no-index") + (file.isFromDisk ? GitArguments{"--", path, nothing} : GitArguments{"--", nothing, path});
     }
     if (file.status == ChangedFile::Status::Conflicted) {
         options << "--ours"; // Otherwise the patch compares three versions at once.
@@ -196,18 +237,52 @@ ChangedFile::Status changedFileStatus(char letter)
 
 Request Repository::loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const
 {
-    if (comparison.from.kind == Revision::Kind::Index && comparison.to.kind == Revision::Kind::WorkingDirectory) {
+    const Comparison forwards = isBackwards(comparison) ? reversed(comparison) : comparison;
+    const bool fromDisk = comparison.from.kind == Revision::Kind::WorkingDirectory;
+    if (forwards.from.kind == Revision::Kind::Index) {
         // Only this lists conflicts and untracked files too.
-        return loadStatus([done](const std::expected<WorkingTreeStatus, GitError> &status) {
-            done(status.transform([](const WorkingTreeStatus &status) { return status.unstaged; }));
+        return loadStatus([done, fromDisk](const std::expected<WorkingTreeStatus, GitError> &status) {
+            done(status.transform([fromDisk](const WorkingTreeStatus &status) {
+                QList<ChangedFile> files = status.unstaged;
+                if (fromDisk) {
+                    std::ranges::transform(files, files.begin(), [](const ChangedFile &file) {
+                        return reversed(file);
+                    });
+                }
+                return files;
+            }));
         });
     }
     const auto request = GitRunner::newRequest();
-    m_git.run(request, diffCommand(comparison, {"--raw", "--no-abbrev", "-z"}), [done](const GitResult &result) {
-        if (result.ok()) {
-            done(parseRaw(result.output));
-        } else {
+    const auto listUntracked = [weak = std::weak_ptr(request), git = m_git, fromDisk, done](const QList<ChangedFile> &changed) {
+        git.run(weak.lock(), {"ls-files", "--others", "--exclude-standard", "-z"}, [=](const GitResult &result) {
+            if (!result.ok()) {
+                done(std::unexpected(result.error));
+                return;
+            }
+            QList<ChangedFile> files = changed;
+            for (const QByteArray &path : result.output.split('\0')) {
+                if (!path.isEmpty()) {
+                    files.append({.status = ChangedFile::Status::Untracked, .path = path, .oldPath = {}, .oldId = {}, .newId = {}, .isFromDisk = fromDisk});
+                }
+            }
+            done(files);
+        });
+    };
+    const bool hasUntracked = forwards.to.kind == Revision::Kind::WorkingDirectory;
+    m_git.run(request, diffCommand(comparison, {"--raw", "--no-abbrev", "-z"}), [=](const GitResult &result) {
+        if (!result.ok()) {
             done(std::unexpected(result.error));
+            return;
+        }
+        QList<ChangedFile> files = parseRaw(result.output);
+        for (ChangedFile &file : files) {
+            file.isFromDisk = fromDisk;
+        }
+        if (hasUntracked) {
+            listUntracked(files);
+        } else {
+            done(files);
         }
     });
     return Request(request);

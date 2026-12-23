@@ -101,21 +101,39 @@ int paintLabel(QPainter *painter, const Ref &ref, const QRect &space, const QFon
     painter->drawText(box.adjusted(padding + lead, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, text);
     return width;
 }
+
+/// Paints the mark of the base for comparisons at the left of @p space and returns its width. Unlike a ref's
+/// label it is filled, so that it stands out.
+int paintBaseMark(QPainter *painter, const QRect &space, const QFont &font, const QPalette &palette)
+{
+    const QString text = i18nc("@info label on the commit that others are compared with", "Base");
+    const QFontMetrics metrics(font);
+    const int height = qMin(space.height() - 2, metrics.height() + 2);
+    const QRect box(space.left(), space.top() + (space.height() - height) / 2, metrics.horizontalAdvance(text) + 2 * padding, height);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(palette.color(QPalette::Text));
+    painter->drawRoundedRect(box, 2, 2);
+    painter->setPen(palette.color(QPalette::Base));
+    painter->setFont(font);
+    painter->drawText(box, Qt::AlignCenter | Qt::TextSingleLine, text);
+    return box.width();
+}
 }
 
-QString describeRefs(const QList<Ref> &refs, const QString &separator)
+QStringList describeRefs(const QList<Ref> &refs)
 {
     QStringList descriptions;
     for (const Ref &ref : refs) {
         descriptions << describe(ref);
     }
-    return descriptions.join(separator);
+    return descriptions;
 }
 
 void RefLabelDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
     const auto refs = index.data(RevisionModel::RefsRole).value<QList<Ref>>();
-    if (refs.isEmpty()) {
+    const bool isBase = index.data(RevisionModel::ComparisonBaseRole).toBool();
+    if (refs.isEmpty() && !isBase) {
         QStyledItemDelegate::paint(painter, option, index);
         return;
     }
@@ -135,6 +153,9 @@ void RefLabelDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opti
     // Many refs on one commit must not push its subject out of sight. The tooltip lists them all.
     QRect labels = space;
     labels.setWidth(space.width() * 2 / 3);
+    if (isBase) {
+        labels.setLeft(labels.left() + paintBaseMark(painter, labels, cell.font, cell.palette) + gap);
+    }
     for (const Ref &ref : refs) {
         const int width = paintLabel(painter, ref, labels, cell.font, cell.palette);
         if (width == 0) {

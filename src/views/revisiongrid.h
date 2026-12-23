@@ -46,6 +46,8 @@ public:
     std::optional<Revision> selectedRevision() const;
     /// The same if it is a commit. Commands that need a real commit are available only if there is one.
     std::optional<Commit> selectedCommit() const;
+    /// All selected rows, in the order they were selected.
+    QList<Revision> selectedRevisions() const;
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
     /// The parents of the selected row. Uncommitted work leads from the working directory to the index, and from there to HEAD.
@@ -66,6 +68,9 @@ public:
 
     /// Shows these refs as labels on their commits.
     void setRefs(const Refs &refs);
+
+    /// Marks this commit as the base for comparisons, or none for an empty id. Loading and clearing keep it.
+    void setComparisonBase(const QString &id);
 
     /// Shows dates as how long ago they were, which is the default, or in full.
     void setRelativeDates(bool relative);
@@ -92,6 +97,8 @@ Q_SIGNALS:
     void commitNotFound(const QString &id);
     /// selectedRevision() is another one, or the same one after a refresh.
     void selectedCommitChanged();
+    /// selectedRevisions() are others, or selectedCommitChanged() was emitted.
+    void selectionChanged();
     /// The user asked for the menu of the selected commits.
     void contextMenuRequested(const QPoint &globalPosition);
 
@@ -103,20 +110,23 @@ private:
     struct Place {
         /// The selected rows in the order they were selected.
         QList<Revision> selected;
+        /// The one that selectedRevision() returns.
+        std::optional<Revision> latest;
         /// The rows in view from the top down. Empty if the grid is scrolled to the top.
         QList<Revision> visible;
-        /// The one that selectedRevision() returns was in view.
+        /// That one was in view.
         bool selectionIsVisible = false;
     };
 
     Place currentPlace() const;
     /// Whether the new rows that have arrived are enough to return to the current place.
     bool placeHasArrived() const;
-    void restoreSelection(const QList<Revision> &revisions);
+    void restoreSelection(const Place &place);
     int rowOf(const Revision &revision) const;
     void restoreScrolling(const Place &place);
     bool isInView(const QModelIndex &index) const;
 
+    void updateSelectionOrder();
     void updateSelectedCommit();
     void startLoading();
     /// Removes the commits, leaving only the rows for uncommitted work.
@@ -156,4 +166,8 @@ private:
     QHash<QString, qsizetype> m_foundRows;
     Request m_history;
     QPersistentModelIndex m_selected;
+    /// The selected rows in the order they were selected. Rows only move when all of them are replaced.
+    QList<int> m_selectionOrder;
+    /// The order has changed since selectionChanged() was last emitted.
+    bool m_selectionHasChanged = false;
 };

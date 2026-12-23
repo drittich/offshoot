@@ -129,7 +129,7 @@ Call `checkOut(window, target, name, failure)` from `windows/checkout.h`, never 
 `MainWindow` has `RefsTree` on the left (object name `leftPanel`), the revision grid at the top right and the `detailTabs()` below it. Sizes and the left panel's visibility are saved in the `Layout` settings group.
 
 - To add a tab, call `window->detailTabs()->addTab(...)` from your feature function. Its focus command calls `window->showDetailTab(widget)`; `layoutcommands.cpp` has the others.
-- To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, or `selectedRevision()` if uncommitted work matters too, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one.
+- To follow the selection, connect to `RevisionGrid::selectedCommitChanged` and read `selectedCommit()`, or `selectedRevision()` if uncommitted work matters too, as `commitdetails.cpp` does. It is also emitted after a refresh, so there is no need to connect to `refreshed` as well. With several rows selected, it is the latest one. If all of them matter, connect to `selectionChanged` and read `selectedRevisions()`, which has them in the order they were selected.
 - After loading, the grid selects the commits selected before, in the same order, or else HEAD. A refresh keeps the old rows until the new ones reach the place the user is at, so rows don't jump. Scrolled to the top, the grid stays there and shows new commits.
 
 ## Add a window
@@ -225,10 +225,12 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 - `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way. If the file is large, it offers a button instead: on `loadLargeRequested`, call `showFile` again with `evenIfLarge`.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 
-- A `Comparison` has a `Revision` on each side: a commit id, `Kind::Index` or `Kind::WorkingDirectory`. See its comments for the pairs that work. Comparing a commit with the working directory leaves out untracked files.
+- A `Comparison` has a `Revision` on each side: a commit id, `Kind::Index` or `Kind::WorkingDirectory`. Any two can be compared, in either direction.
+- With the working directory on the "from" side, `ChangedFile::isFromDisk` is set. An untracked file then exists only on that side, although its status is still `Untracked`.
+- A file that a commit has and that is now untracked is listed twice: as deleted, and as untracked.
 - A conflicted file is compared with the current branch's version.
 
-`features/diff.cpp` decides what to compare for the selected commit.
+`features/diff.cpp` decides what to show for the selected rows. `CompareCommits::sides()` gives the two sides if the user is comparing: two selected rows, or the ones chosen with a command. A chosen comparison ends when the selection changes, but not on a refresh.
 
 ### Viewers
 
