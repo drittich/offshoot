@@ -31,6 +31,8 @@ public:
     const Refs &refs() const;
     /// The ref in the current row, unless the search hides it.
     std::optional<Ref> selectedRef() const;
+    /// The worktree in the current row, unless the search hides it.
+    std::optional<Worktree> selectedWorktree() const;
 
     /// Moves to the search field, with its text selected.
     void startSearch();
@@ -43,11 +45,13 @@ Q_SIGNALS:
     /// The user chose a branch, tag or worktree. This is its commit.
     void commitChosen(const QString &commit);
     void stashChosen(const Ref &stash);
-    /// selectedRef() may have changed.
+    /// selectedRef() or selectedWorktree() may have changed.
     void selectedRefChanged();
     /// The user double-clicked the selected ref.
     void refDoubleClicked();
-    /// The user asked for the menu of the selected ref.
+    /// The user double-clicked the selected worktree.
+    void worktreeDoubleClicked();
+    /// The user asked for the menu of the selected ref or worktree.
     void contextMenuRequested(const QPoint &globalPosition);
 
 protected:

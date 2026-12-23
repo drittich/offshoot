@@ -95,16 +95,14 @@ Request Repository::open(const QString &path, Callback<std::shared_ptr<Repositor
         // Inside the .git folder itself, the repository meant is the one around it.
         const QFileInfo gitDirectoryInfo(gitDirectory);
         const bool insideDotGit = !insideWorkTree && gitDirectoryInfo.fileName() == QLatin1String(".git");
-        if (!insideWorkTree && !insideDotGit) {
-            finish(gitDirectory, gitDirectory, false);
-            return;
-        }
+        // Another Git directory can name its folder in its configuration, as a submodule's does. If not, it is bare.
         const GitRunner workTreeGit = insideDotGit ? GitRunner(gitDirectoryInfo.path()) : git;
-        workTreeGit.run(weak.lock(), {"rev-parse", "--show-toplevel"}, [done, finish, insideDotGit, gitDirectory](const GitResult &result) {
-            if (result.ok()) {
-                finish(QFile::decodeName(withoutFinalNewline(result.output)), gitDirectory, true);
-            } else if (insideDotGit) {
-                finish(gitDirectory, gitDirectory, false); // A bare repository that happens to be called .git.
+        workTreeGit.run(weak.lock(), {"rev-parse", "--show-toplevel"}, [done, finish, insideWorkTree, gitDirectory](const GitResult &result) {
+            const QString root = result.ok() ? QFile::decodeName(withoutFinalNewline(result.output)) : QString();
+            if (result.ok() && (insideWorkTree || QFileInfo(root).isDir())) {
+                finish(root, gitDirectory, true);
+            } else if (!insideWorkTree) {
+                finish(gitDirectory, gitDirectory, false);
             } else {
                 done(std::unexpected(result.error));
             }

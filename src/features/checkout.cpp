@@ -32,14 +32,22 @@ void explainWorktree(MainWindow *window, const Ref &branch, const Worktree &work
 {
     auto *box = new QMessageBox(QMessageBox::Information,
                                 i18nc("@title:window", "Branch in Use"),
-                                i18n("“%1” is checked out in another working tree.", branch.name),
+                                i18n("“%1” is checked out in another worktree.", branch.name),
                                 QMessageBox::Ok,
                                 window);
     box->setObjectName(QStringLiteral("worktreeExplanation"));
     box->setTextFormat(Qt::PlainText);
-    box->setInformativeText(i18n("It is in use in:\n%1\n\nGit allows a branch in only one working tree at a time. You can open that folder instead, or check "
+    box->setInformativeText(i18n("It is in use in:\n%1\n\nGit allows a branch in only one worktree at a time. You can open that worktree instead, or check "
                                  "out the commit itself or a new branch here.",
                                  pathText(worktree.path)));
+    box->setDefaultButton(QMessageBox::Ok);
+    box->setEscapeButton(QMessageBox::Ok);
+    QPushButton *open = box->addButton(i18nc("@action:button", "Open That Worktree"), QMessageBox::ActionRole);
+    open->setObjectName(QStringLiteral("openWorktreeButton"));
+    open->setIcon(QIcon::fromTheme(QStringLiteral("document-open-folder")));
+    QObject::connect(open, &QPushButton::clicked, window, [=] {
+        window->openWorktree(worktree);
+    });
     openActionDialog(window, box);
 }
 

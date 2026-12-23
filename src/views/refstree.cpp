@@ -27,6 +27,8 @@ enum ItemRole {
     CommitRole,
     /// The Ref itself.
     RefRole,
+    /// The Worktree itself.
+    WorktreeRole,
 };
 
 /// Positions of the top-level rows that start open.
@@ -186,6 +188,7 @@ void addWorktree(Builder &builder, QTreeWidgetItem *section, const Worktree &wor
     }
     item->setData(0, SearchRole, searched);
     item->setData(0, CommitRole, worktree.commit);
+    item->setData(0, WorktreeRole, QVariant::fromValue(worktree));
     item->setData(0, Qt::AccessibleTextRole, description.join(QStringLiteral(", ")));
     description.first() = path;
     const QString toolTip = description.join(QLatin1Char('\n'));
@@ -298,6 +301,8 @@ RefsTree::RefsTree(QWidget *parent)
     connect(m_tree, &QTreeWidget::itemDoubleClicked, this, [this] {
         if (selectedRef()) {
             Q_EMIT refDoubleClicked();
+        } else if (selectedWorktree()) {
+            Q_EMIT worktreeDoubleClicked();
         }
     });
     connect(m_search, &QLineEdit::textChanged, this, &RefsTree::search);
@@ -343,10 +348,19 @@ std::optional<Ref> RefsTree::selectedRef() const
     return item->data(0, RefRole).value<Ref>();
 }
 
+std::optional<Worktree> RefsTree::selectedWorktree() const
+{
+    const QTreeWidgetItem *item = m_tree->currentItem();
+    if (!item || item->isHidden() || !item->data(0, WorktreeRole).isValid()) {
+        return {};
+    }
+    return item->data(0, WorktreeRole).value<Worktree>();
+}
+
 void RefsTree::contextMenuEvent(QContextMenuEvent *event)
 {
     const QTreeWidgetItem *item = m_tree->currentItem();
-    if (!item || !selectedRef()) {
+    if (!item || (!selectedRef() && !selectedWorktree())) {
         return;
     }
     const QWidget *viewport = m_tree->viewport();
