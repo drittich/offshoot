@@ -12,6 +12,7 @@
 #include "repository/operation.h"
 #include "repository/ref.h"
 #include "repository/remote.h"
+#include "repository/reset.h"
 #include "repository/status.h"
 #include "repository/tree.h"
 
@@ -99,6 +100,9 @@ public:
      */
     Request loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const;
 
+    /// Finds the commits that @p from reaches and @p to doesn't, newest first, with the same parts filled in.
+    Request loadCommitsBetween(const QString &from, const QString &to, Callback<QList<Commit>> done) const;
+
     /// Creates a branch at a commit without checking it out.
     void createBranch(const QString &name, const QString &commit, Callback<void> done) const;
     void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;
@@ -121,6 +125,15 @@ public:
     void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
     /// Finds the other working tree that has a branch checked out. An empty path means that none has.
     Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
+
+    /// Finds the untracked and ignored files that a hard reset to @p commit replaces with files of its own.
+    Request loadUntrackedInTheWay(const QString &commit, Callback<QList<ChangedFile>> done) const;
+    /**
+     * Moves the current branch to @p commit, or only HEAD if it is detached. Fails without changing anything if HEAD
+     * isn't as in @p head, or if another operation is unfinished. A hard reset also fails if it would discard files
+     * other than @p discarded: those of discardedByReset() and loadUntrackedInTheWay().
+     */
+    void reset(ResetMode mode, const QString &commit, const Head &head, const QList<ChangedFile> &discarded, Callback<void> done) const;
 
     /// Reads the configured remotes.
     Request loadRemotes(Callback<Remotes> done) const;

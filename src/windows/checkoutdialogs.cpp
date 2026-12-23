@@ -1,5 +1,7 @@
 #include "windows/checkoutdialogs.h"
 
+#include "windows/dialogoptions.h"
+
 #include <KLocalizedString>
 
 #include <QApplication>
@@ -11,7 +13,6 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -29,27 +30,6 @@ QDialogButtonBox *createButtons(QDialog *dialog)
     accept->setText(i18nc("@action:button", "Check Out"));
     accept->setIcon(QIcon::fromTheme(QStringLiteral("vcs-branch")));
     return buttons;
-}
-
-QLabel *createText(const QString &text)
-{
-    auto *label = new QLabel(text);
-    label->setTextFormat(Qt::PlainText);
-    label->setWordWrap(true);
-    return label;
-}
-
-/// Adds an option with an explanation below it.
-QRadioButton *addOption(QVBoxLayout *layout, const QString &name, const QString &text, const QString &explanation)
-{
-    auto *option = new QRadioButton(text);
-    option->setObjectName(name);
-    option->setAccessibleDescription(explanation);
-    QLabel *label = createText(explanation);
-    label->setIndent(option->style()->pixelMetric(QStyle::PM_ExclusiveIndicatorWidth) + option->style()->pixelMetric(QStyle::PM_RadioButtonLabelSpacing));
-    layout->addWidget(option);
-    layout->addWidget(label);
-    return option;
 }
 }
 

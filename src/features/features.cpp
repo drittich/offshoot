@@ -10,6 +10,7 @@ void addFeatures(MainWindow *window)
     addRefs(window);
     addBranchAndTagCommands(window);
     addCheckout(window);
+    addReset(window);
     addGridFilters(window);
     addGridNavigation(window);
     addMergeCommands(window);
