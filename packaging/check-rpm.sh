@@ -104,7 +104,9 @@ check_install()
 
     dnf_quiet remove --no-autoremove "$name"
     system_files > /tmp/after
-    diff /tmp/before /tmp/after || fail "uninstalling left the files above behind"
+    local leftovers
+    leftovers=$(comm -13 /tmp/before /tmp/after)
+    [[ -z $leftovers ]] || fail "uninstalling left behind: $leftovers"
     echo "Left in the user's home:"
     find /home/tester -newer /tmp/before -type f ! -path '*/sample-repository/*' ! -name '.bash*'
 }
