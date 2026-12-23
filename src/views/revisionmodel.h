@@ -36,6 +36,8 @@ public:
         RefsRole = Qt::UserRole + 100,
         /// The Revision the row stands for, for any column.
         RevisionRole,
+        /// Whether the row is the marked base for comparisons.
+        ComparisonBaseRole,
     };
 
     explicit RevisionModel(QObject *parent = nullptr);
@@ -52,6 +54,8 @@ public:
     /// Call when the history has been read, or has failed, so no more commits will come.
     void finish();
     void setRefs(const QList<Ref> &refs);
+    /// Marks a commit as the base for comparisons, or none for an empty id. Survives clear().
+    void setComparisonBase(const QString &id);
 
     /// The row of a commit, searching from row @p from, or -1.
     int rowOf(const QString &commit, int from = 0) const;
@@ -82,4 +86,5 @@ private:
     QList<Commit> m_waiting;
     QTimer m_insertTimer;
     QHash<QString, QList<Ref>> m_refs;
+    QString m_comparisonBase;
 };

@@ -42,6 +42,8 @@ public:
     std::optional<Revision> selectedRevision() const;
     /// The same if it is a commit. Commands that need a real commit are available only if there is one.
     std::optional<Commit> selectedCommit() const;
+    /// All selected rows, in the order they were selected.
+    QList<Revision> selectedRevisions() const;
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
 
@@ -53,6 +55,9 @@ public:
 
     /// Shows these refs as labels on their commits.
     void setRefs(const Refs &refs);
+
+    /// Marks this commit as the base for comparisons, or none for an empty id. Loading and clearing keep it.
+    void setComparisonBase(const QString &id);
 
     /// Shows the numbers of uncommitted changes, or none while they aren't known.
     void setStatus(const std::optional<WorkingTreeStatus> &status);
@@ -74,6 +79,8 @@ Q_SIGNALS:
     void missingCommitChanged();
     /// selectedRevision() is another one, or the same one after a refresh.
     void selectedCommitChanged();
+    /// selectedRevisions() are others, or selectedCommitChanged() was emitted.
+    void selectionChanged();
     /// The user asked for the menu of the selected commits.
     void contextMenuRequested(const QPoint &globalPosition);
 
@@ -81,6 +88,7 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
+    void updateSelectionOrder();
     void updateSelectedCommit();
     void startLoading();
     /// Removes the commits, leaving only the rows for uncommitted work.
@@ -116,4 +124,8 @@ private:
     QList<Commit> m_found;
     Request m_history;
     QPersistentModelIndex m_selected;
+    /// The selected rows in the order they were selected. Rows only move when all of them are replaced.
+    QList<int> m_selectionOrder;
+    /// The order has changed since selectionChanged() was last emitted.
+    bool m_selectionHasChanged = false;
 };

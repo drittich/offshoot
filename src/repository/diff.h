@@ -10,10 +10,9 @@
 
 /// Two states of the repository, of which the second is described in terms of the first.
 struct Comparison {
-    /// The index can be here only if "to" is the working directory, which itself can't be here. No files at all can be
-    /// compared with a commit, or with the index if there are no commits yet.
+    /// Any two different states can be compared in either direction, except that no files at all can be here only, and
+    /// compared only with a commit, or with the index if there are no commits yet.
     Revision from;
-    /// With the working directory here, untracked files are listed only if "from" is the index.
     Revision to;
 
     bool operator==(const Comparison &) const = default;
@@ -46,9 +45,11 @@ struct ChangedFile {
         Renamed,
         /// Became another kind of file, such as a symbolic link.
         TypeChanged,
-        /// Has merge conflicts that aren't resolved yet. The "from" side is then the current branch's version.
+        /// Has merge conflicts that aren't resolved yet. Listed only when comparing the working directory with the
+        /// index, whose side is then the current branch's version.
         Conflicted,
-        /// Isn't in the index, nor ignored. Its modes and ids aren't known.
+        /// Isn't in the index, nor ignored. It exists only on the working directory's side, whichever that is. Its modes
+        /// and ids aren't known. If a commit has a file of that name, the comparison with it lists that one separately.
         Untracked,
     };
 
@@ -60,9 +61,11 @@ struct ChangedFile {
     /// Git's file modes, such as 0100644. Zero where the file doesn't exist.
     int oldMode = 0;
     int newMode = 0;
-    /// Blob ids, or the commit for a submodule.
+    /// Blob ids, or the commit for a submodule. Empty where Git doesn't know it, because the file is on disk.
     QByteArray oldId;
     QByteArray newId;
+    /// The "from" side is the working directory.
+    bool isFromDisk = false;
 
     bool operator==(const ChangedFile &) const = default;
 

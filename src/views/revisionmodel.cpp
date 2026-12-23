@@ -127,6 +127,16 @@ void RevisionModel::setRefs(const QList<Ref> &refs)
     }
 }
 
+void RevisionModel::setComparisonBase(const QString &id)
+{
+    const QString previous = std::exchange(m_comparisonBase, id);
+    for (const QString &commit : {previous, id}) {
+        if (const int row = commit.isEmpty() ? -1 : rowOf(commit); row >= 0) {
+            Q_EMIT dataChanged(index(row, MessageColumn), index(row, MessageColumn));
+        }
+    }
+}
+
 int RevisionModel::rowOf(const QString &commit, int from) const
 {
     for (qsizetype row = from; row < m_commits.size(); ++row) {
@@ -188,17 +198,25 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
         }
     }
     if (index.column() == MessageColumn && role != Qt::DisplayRole) {
-        const auto refs = m_refs.constFind(commit.id);
-        if (refs == m_refs.constEnd()) {
+        const QList<Ref> refs = m_refs.value(commit.id);
+        const bool isBase = !commit.id.isEmpty() && commit.id == m_comparisonBase;
+        if (role == ComparisonBaseRole) {
+            return isBase;
+        }
+        if (refs.isEmpty() && !isBase) {
             return {};
+        }
+        QStringList labels = describeRefs(refs);
+        if (isBase) {
+            labels.prepend(i18nc("@info label on a commit", "[comparison base]"));
         }
         switch (role) {
         case RefsRole:
-            return QVariant::fromValue(*refs);
+            return QVariant::fromValue(refs);
         case Qt::ToolTipRole:
-            return describeRefs(*refs, QStringLiteral("\n"));
+            return labels.join(QLatin1Char('\n'));
         case Qt::AccessibleTextRole:
-            return QString(describeRefs(*refs, QStringLiteral(" ")) + QLatin1Char(' ') + commit.subject);
+            return QString(labels.join(QLatin1Char(' ')) + QLatin1Char(' ') + commit.subject);
         }
     }
     if (role != Qt::DisplayRole) {

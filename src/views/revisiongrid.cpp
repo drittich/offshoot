@@ -10,9 +10,12 @@
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLabel>
+#include <QSet>
 #include <QTreeView>
 #include <QVBoxLayout>
 
+#include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 RevisionGrid::RevisionGrid(QWidget *parent)
@@ -54,6 +57,11 @@ RevisionGrid::RevisionGrid(QWidget *parent)
     m_layout->addWidget(m_view, 1);
     setFocusProxy(m_view);
 
+    connect(m_model, &QAbstractItemModel::modelReset, this, [this] {
+        m_selectionOrder.clear();
+    });
+    connect(this, &RevisionGrid::selectedCommitChanged, this, &RevisionGrid::selectionChanged);
+    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &RevisionGrid::updateSelectionOrder);
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &RevisionGrid::updateSelectedCommit);
     connect(m_view->selectionModel(), &QItemSelectionModel::currentChanged, this, &RevisionGrid::updateSelectedCommit);
     connect(m_model, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &, int first) {
@@ -132,6 +140,11 @@ void RevisionGrid::showRefs()
         return (ref.kind == Ref::Kind::RemoteBranch && !m_filter.showsRemoteBranches) || (ref.kind == Ref::Kind::Tag && !m_filter.showsTags);
     });
     m_model->setRefs(shown);
+}
+
+void RevisionGrid::setComparisonBase(const QString &id)
+{
+    m_model->setComparisonBase(id);
 }
 
 void RevisionGrid::showMessage(const QString &name, const QString &text)
@@ -331,6 +344,16 @@ std::optional<Commit> RevisionGrid::selectedCommit() const
     return m_model->commitAt(m_selected.row());
 }
 
+QList<Revision> RevisionGrid::selectedRevisions() const
+{
+    QList<Revision> revisions;
+    revisions.reserve(m_selectionOrder.size());
+    for (const int row : m_selectionOrder) {
+        revisions << m_model->revisionAt(row);
+    }
+    return revisions;
+}
+
 QList<Commit> RevisionGrid::childrenOf(const QString &id) const
 {
     return m_model->childrenOf(id);
@@ -342,6 +365,36 @@ std::optional<Commit> RevisionGrid::findCommit(const QString &id) const
     return row < 0 ? std::nullopt : std::optional(m_model->commitAt(row));
 }
 
+void RevisionGrid::updateSelectionOrder()
+{
+    QSet<int> selected;
+    const QItemSelection ranges = m_view->selectionModel()->selection();
+    for (const QItemSelectionRange &range : ranges) {
+        for (int row = range.top(); row <= range.bottom(); ++row) {
+            selected << row;
+        }
+    }
+    const QList<int> before = m_selectionOrder;
+    m_selectionOrder.removeIf([&selected](int row) {
+        return !selected.contains(row);
+    });
+    for (const int row : std::as_const(m_selectionOrder)) {
+        selected.remove(row);
+    }
+    // Rows that were added together count from the last one before them, and end with the one the user went to.
+    const int current = m_view->currentIndex().row();
+    const int start = m_selectionOrder.isEmpty() ? current : m_selectionOrder.last();
+    QList<int> added(selected.cbegin(), selected.cend());
+    std::ranges::sort(added, {}, [start](int row) {
+        return std::pair(std::abs(row - start), row);
+    });
+    m_selectionOrder += added;
+    if (added.size() > 1 && m_selectionOrder.removeOne(current)) {
+        m_selectionOrder << current;
+    }
+    m_selectionHasChanged = m_selectionHasChanged || m_selectionOrder != before;
+}
+
 void RevisionGrid::updateSelectedCommit()
 {
     // Qt reports the current row and the selection one after the other, so for a moment they disagree.
@@ -350,17 +403,19 @@ void RevisionGrid::updateSelectedCommit()
     if (!selection->isRowSelected(latest.row())) {
         latest = m_selected;
         if (!latest.isValid() || !selection->isRowSelected(latest.row())) {
-            const QModelIndexList rows = selection->selectedRows();
-            latest = rows.isEmpty() ? QModelIndex() : rows.last();
+            latest = m_selectionOrder.isEmpty() ? QModelIndex() : m_model->index(m_selectionOrder.last(), 0);
         }
     }
     if (latest.isValid()) {
         m_wanted.clear();
         setMissingCommit({});
     }
+    const bool selectionHasChanged = std::exchange(m_selectionHasChanged, false);
     if (latest.row() != m_selected.row()) {
         m_selected = latest.siblingAtColumn(0);
         Q_EMIT selectedCommitChanged();
+    } else if (selectionHasChanged) {
+        Q_EMIT selectionChanged();
     }
 }
 

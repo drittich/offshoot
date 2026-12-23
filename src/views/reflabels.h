@@ -5,9 +5,10 @@
 #include <QStyledItemDelegate>
 
 /// Names each ref and its kind in words, such as "[current branch main]".
-QString describeRefs(const QList<Ref> &refs, const QString &separator);
+QStringList describeRefs(const QList<Ref> &refs);
 
-/// Paints a commit's refs as labels in front of its subject. It reads them from RevisionModel::RefsRole.
+/// Paints a commit's refs as labels in front of its subject, after a mark if it is the base for comparisons.
+/// It reads them from RevisionModel::RefsRole and ComparisonBaseRole.
 class RefLabelDelegate : public QStyledItemDelegate
 {
     Q_OBJECT
