@@ -222,27 +222,25 @@ void CommitWindow::restoreLayout()
 
 void CommitWindow::addCommands()
 {
-    const auto addFocusCommand = [this](const QString &id, const QString &text, Qt::Key key, const std::function<QWidget *()> &target) {
+    const auto addFocusCommand = [this](const QString &id, const std::function<QWidget *()> &target) {
         commands()->add({
             .id = id,
-            .text = text,
             .icon = {},
-            .shortcuts = {Qt::CTRL | key},
             .run = [target] { target()->setFocus(Qt::ShortcutFocusReason); },
             .isAvailable = {},
         });
     };
-    addFocusCommand(QStringLiteral("commitWindow.goToUnstaged"), i18nc("@action", "Go to Unstaged Files"), Qt::Key_1, [this] {
+    addFocusCommand(QStringLiteral("commitWindow.goToUnstaged"), [this] {
         return m_unstaged;
     });
-    addFocusCommand(QStringLiteral("commitWindow.goToDiff"), i18nc("@action", "Go to Diff"), Qt::Key_2, [this]() -> QWidget * {
+    addFocusCommand(QStringLiteral("commitWindow.goToDiff"), [this]() -> QWidget * {
         TextView *text = m_diff->viewer()->textView();
         return text->isVisible() ? static_cast<QWidget *>(text) : m_diff->viewer();
     });
-    addFocusCommand(QStringLiteral("commitWindow.goToStaged"), i18nc("@action", "Go to Staged Files"), Qt::Key_3, [this] {
+    addFocusCommand(QStringLiteral("commitWindow.goToStaged"), [this] {
         return m_staged;
     });
-    addFocusCommand(QStringLiteral("commitWindow.goToMessage"), i18nc("@action", "Go to Message"), Qt::Key_4, [this] {
+    addFocusCommand(QStringLiteral("commitWindow.goToMessage"), [this] {
         return m_message;
     });
 }
@@ -251,9 +249,7 @@ void CommitWindow::addFileCommands()
 {
     commands()->add({
         .id = QStringLiteral("commitWindow.stage"),
-        .text = i18nc("@action", "&Stage"),
         .icon = QStringLiteral("vcs-added"),
-        .shortcuts = {Qt::Key_S},
         .panel = m_unstaged,
         .changesRepository = true,
         .run = [this] { stage(m_unstaged->selectedFiles()); },
@@ -261,18 +257,14 @@ void CommitWindow::addFileCommands()
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.stageAll"),
-        .text = i18nc("@action", "Stage &All"),
         .icon = {},
-        .shortcuts = {Qt::CTRL | Qt::Key_S},
         .changesRepository = true,
         .run = [this] { stage(stageableFiles()); },
         .isAvailable = [this] { return !stageableFiles().isEmpty(); },
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.unstage"),
-        .text = i18nc("@action", "&Unstage"),
         .icon = QStringLiteral("vcs-removed"),
-        .shortcuts = {Qt::Key_U},
         .panel = m_staged,
         .changesRepository = true,
         .run = [this] { unstage(m_staged->selectedFiles()); },
@@ -280,18 +272,14 @@ void CommitWindow::addFileCommands()
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.unstageAll"),
-        .text = i18nc("@action", "U&nstage All"),
         .icon = {},
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { unstage(m_staged->shownFiles()); },
         .isAvailable = [this] { return !m_staged->shownFiles().isEmpty(); },
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.discard"),
-        .text = i18nc("@action", "&Discard Changes…"),
         .icon = QStringLiteral("edit-undo"),
-        .shortcuts = {Qt::Key_R},
         .panel = m_unstaged,
         .changesRepository = true,
         .run = [this] { discardFiles(m_unstaged->selectedFiles()); },
@@ -303,9 +291,7 @@ void CommitWindow::addFileCommands()
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.ignore"),
-        .text = i18nc("@action", "Add to .&gitignore"),
         .icon = {},
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { ignoreSelected(); },
         .isAvailable =
@@ -319,48 +305,38 @@ void CommitWindow::addFileCommands()
 
     commands()->add({
         .id = QStringLiteral("commitWindow.commit"),
-        .text = i18nc("@action", "&Commit"),
         .icon = QStringLiteral("vcs-commit"),
-        .shortcuts = {Qt::CTRL | Qt::Key_Return, Qt::CTRL | Qt::Key_Enter},
         .changesRepository = true,
         .run = [this] { commit(false); },
         .isAvailable = [this] { return m_status && isMessageCurrent() && commitProblem().isEmpty(); },
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.commitAndPush"),
-        .text = i18nc("@action", "Commit && &Push"),
         .icon = QStringLiteral("vcs-push"),
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { commit(true); },
         .isAvailable = [this] { return m_status && isMessageCurrent() && commitProblem().isEmpty() && canPush(); },
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.recentMessages"),
-        .text = i18nc("@action", "&Recent Messages…"),
         .icon = QStringLiteral("document-open-recent"),
-        .shortcuts = {},
         .run = [this] { showRecentMessages(); },
         .isAvailable = [this] { return !m_isCommitting; },
     });
 
-    const auto addStep = [this](const QString &id, const QString &text, Qt::Key key, int step) {
+    const auto addStep = [this](const QString &id, int step) {
         commands()->add({
             .id = id,
-            .text = text,
             .icon = {},
-            .shortcuts = {Qt::CTRL | key},
             .run = [this, step] { m_shownList->selectNeighbour(step); },
             .isAvailable = {},
         });
     };
-    addStep(QStringLiteral("commitWindow.nextFile"), i18nc("@action", "Next File"), Qt::Key_N, 1);
-    addStep(QStringLiteral("commitWindow.previousFile"), i18nc("@action", "Previous File"), Qt::Key_P, -1);
+    addStep(QStringLiteral("commitWindow.nextFile"), 1);
+    addStep(QStringLiteral("commitWindow.previousFile"), -1);
     commands()->add({
         .id = QStringLiteral("commitWindow.refresh"),
-        .text = i18nc("@action", "&Refresh"),
         .icon = QStringLiteral("view-refresh"),
-        .shortcuts = {Qt::Key_F5},
         .run = [this] { mainWindow()->refresh(); },
         .isAvailable = {},
     });
@@ -385,12 +361,10 @@ void CommitWindow::addFileCommands()
 
 void CommitWindow::addLineCommands()
 {
-    const auto add = [this](const QString &id, const QString &text, const QString &icon, const QKeySequence &key, LineAction action, bool isHunk) {
+    const auto add = [this](const QString &id, const QString &icon, LineAction action, bool isHunk) {
         commands()->add({
             .id = id,
-            .text = text,
             .icon = icon,
-            .shortcuts = {key},
             .panel = m_diff->viewer(),
             .menu = MenuId::Viewer,
             .section = isHunk ? -1 : -2, // Above the commands for reading.
@@ -406,12 +380,12 @@ void CommitWindow::addLineCommands()
     const QString stageIcon = QStringLiteral("vcs-added");
     const QString unstageIcon = QStringLiteral("vcs-removed");
     const QString discardIcon = QStringLiteral("edit-undo");
-    add(QStringLiteral("commitWindow.stageLines"), i18nc("@action", "&Stage Lines"), stageIcon, Qt::Key_S, LineAction::Stage, false);
-    add(QStringLiteral("commitWindow.unstageLines"), i18nc("@action", "&Unstage Lines"), unstageIcon, Qt::Key_U, LineAction::Unstage, false);
-    add(QStringLiteral("commitWindow.discardLines"), i18nc("@action", "Disca&rd Lines…"), discardIcon, Qt::Key_R, LineAction::Discard, false);
-    add(QStringLiteral("commitWindow.stageHunk"), i18nc("@action", "Stage Hunk"), stageIcon, Qt::SHIFT | Qt::Key_S, LineAction::Stage, true);
-    add(QStringLiteral("commitWindow.unstageHunk"), i18nc("@action", "Unstage Hunk"), unstageIcon, Qt::SHIFT | Qt::Key_U, LineAction::Unstage, true);
-    add(QStringLiteral("commitWindow.discardHunk"), i18nc("@action", "Discard Hunk…"), discardIcon, Qt::SHIFT | Qt::Key_R, LineAction::Discard, true);
+    add(QStringLiteral("commitWindow.stageLines"), stageIcon, LineAction::Stage, false);
+    add(QStringLiteral("commitWindow.unstageLines"), unstageIcon, LineAction::Unstage, false);
+    add(QStringLiteral("commitWindow.discardLines"), discardIcon, LineAction::Discard, false);
+    add(QStringLiteral("commitWindow.stageHunk"), stageIcon, LineAction::Stage, true);
+    add(QStringLiteral("commitWindow.unstageHunk"), unstageIcon, LineAction::Unstage, true);
+    add(QStringLiteral("commitWindow.discardHunk"), discardIcon, LineAction::Discard, true);
 }
 
 bool CommitWindow::canChangeLines(LineAction action) const

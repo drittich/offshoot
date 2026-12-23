@@ -115,11 +115,12 @@ std::optional<WorktreeSource> selectedWorktree(const MainWindow *window)
     return sourceAt(window, commit, shortId, shortId);
 }
 
-void addCommand(MainWindow *window, const QString &id, MenuId menu, int section, std::optional<WorktreeSource> (*source)(const MainWindow *))
+void addCommand(MainWindow *window, const QString &id, MenuId menu, int section, const QString &description, std::optional<WorktreeSource> (*source)(const MainWindow *))
 {
     window->commands()->add({
         .id = id,
         .text = i18nc("@action", "Create &Worktree…"),
+        .description = description,
         .icon = QStringLiteral("folder-new"),
         .shortcuts = {},
         .menu = menu,
@@ -133,8 +134,8 @@ void addCommand(MainWindow *window, const QString &id, MenuId menu, int section,
 
 void addCreateWorktree(MainWindow *window)
 {
-    addCommand(window, QStringLiteral("commit.createWorktree"), MenuId::Commit, 20, selectedCommit);
+    addCommand(window, QStringLiteral("commit.createWorktree"), MenuId::Commit, 20, i18nc("@action", "Create Worktree from Commit…"), selectedCommit);
     window->commands()->addToMenu(QStringLiteral("commit.createWorktree"), MenuId::Commands, 20);
-    addCommand(window, QStringLiteral("ref.createWorktree"), MenuId::Ref, 20, selectedRef);
-    addCommand(window, QStringLiteral("worktree.create"), MenuId::Worktree, 10, selectedWorktree);
+    addCommand(window, QStringLiteral("ref.createWorktree"), MenuId::Ref, 20, i18nc("@action", "Create Worktree from Branch or Tag…"), selectedRef);
+    addCommand(window, QStringLiteral("worktree.create"), MenuId::Worktree, 10, i18nc("@action", "Create Worktree from Worktree…"), selectedWorktree);
 }

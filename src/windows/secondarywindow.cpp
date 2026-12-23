@@ -26,9 +26,7 @@ SecondaryWindow::SecondaryWindow(MainWindow *mainWindow)
 
     m_commands->add({
         .id = QStringLiteral("window.close"),
-        .text = i18nc("@action", "&Close Window"),
         .icon = QStringLiteral("window-close"),
-        .shortcuts = {Qt::CTRL | Qt::Key_W},
         .run = [this] { close(); },
         .isAvailable = {},
     });

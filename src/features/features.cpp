@@ -29,4 +29,5 @@ void addFeatures(MainWindow *window)
     addCorrections(window);
     addStash(window);
     addWorktreeRemoval(window);
+    addSettings(window);
 }

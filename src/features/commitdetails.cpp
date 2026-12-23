@@ -63,6 +63,7 @@ void addCommitDetails(MainWindow *window)
     commands->add({
         .id = QStringLiteral("commit.copyHash"),
         .text = i18nc("@action copy to clipboard", "Commit &Hash"),
+        .description = i18nc("@action", "Copy Commit Hash"),
         .icon = QStringLiteral("edit-copy"),
         .shortcuts = {},
         .menu = MenuId::CopyCommit,
@@ -72,10 +73,11 @@ void addCommitDetails(MainWindow *window)
 
     // The history doesn't hold these, so they are read when asked for. A second copy replaces the first.
     const auto copying = std::make_shared<Request>();
-    const auto addCopy = [=](const QString &id, const QString &text, const std::function<QString(const CommitDetails &)> &value) {
+    const auto addCopy = [=](const QString &id, const QString &text, const QString &description, const std::function<QString(const CommitDetails &)> &value) {
         commands->add({
             .id = id,
             .text = text,
+            .description = description,
             .icon = {},
             .shortcuts = {},
             .menu = MenuId::CopyCommit,
@@ -92,11 +94,11 @@ void addCommitDetails(MainWindow *window)
             .isAvailable = hasCommit,
         });
     };
-    addCopy(QStringLiteral("commit.copyMessage"), i18nc("@action copy to clipboard", "&Message"), &CommitDetails::message);
-    addCopy(QStringLiteral("commit.copyAuthor"), i18nc("@action copy to clipboard", "&Author"), [](const CommitDetails &details) {
+    addCopy(QStringLiteral("commit.copyMessage"), i18nc("@action copy to clipboard", "&Message"), i18nc("@action", "Copy Commit Message"), &CommitDetails::message);
+    addCopy(QStringLiteral("commit.copyAuthor"), i18nc("@action copy to clipboard", "&Author"), i18nc("@action", "Copy Author"), [](const CommitDetails &details) {
         return CommitView::personText(details.author);
     });
-    addCopy(QStringLiteral("commit.copyDate"), i18nc("@action copy to clipboard", "Author &Date"), [](const CommitDetails &details) {
+    addCopy(QStringLiteral("commit.copyDate"), i18nc("@action copy to clipboard", "Author &Date"), i18nc("@action", "Copy Author Date"), [](const CommitDetails &details) {
         return CommitView::dateText(details.authorDate);
     });
 }

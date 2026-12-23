@@ -1,5 +1,8 @@
 #include "app/commandregistry.h"
 
+#include "app/shortcutsettings.h"
+#include "app/windowcommands.h"
+
 #include <KActionCollection>
 #include <KLocalizedString>
 #include <KMainWindow>
@@ -52,10 +55,16 @@ CommandRegistry::CommandRegistry(KMainWindow *window)
     , m_actions(new KActionCollection(this))
 {
     qApp->installEventFilter(this);
+    connect(ShortcutSettings::instance(), &ShortcutSettings::changed, this, &CommandRegistry::applyShortcuts);
 }
 
-QAction *CommandRegistry::add(const Command &command)
+QAction *CommandRegistry::add(const Command &definition)
 {
+    Command command = definition;
+    if (const WindowCommand *listed = command.text.isEmpty() ? findWindowCommand(command.id) : nullptr) {
+        command.text = listed->text;
+        command.shortcuts = listed->shortcuts;
+    }
     Q_ASSERT_X(!m_actions->action(command.id), "CommandRegistry", qPrintable(command.id));
 
     auto *action = new QAction(QIcon::fromTheme(command.icon), command.text, m_actions);
@@ -64,6 +73,8 @@ QAction *CommandRegistry::add(const Command &command)
     });
     m_actions->addAction(command.id, action);
     m_actions->setDefaultShortcuts(action, command.shortcuts);
+    action->setShortcuts(ShortcutSettings::shortcuts(command.id, command.shortcuts));
+    m_registered.append({.id = command.id, .text = command.description.isEmpty() ? KLocalizedString::removeAcceleratorMarker(command.text) : command.description, .menu = command.menu, .defaults = command.shortcuts, .panels = {}});
     if (command.panel) {
         action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         attachToPanel(action, command.panel);
@@ -88,6 +99,26 @@ QAction *CommandRegistry::add(const Command &command)
         m_window->toolBar()->addAction(action);
     }
     return action;
+}
+
+QList<CommandRegistry::Configurable> CommandRegistry::configurableCommands() const
+{
+    QList<Configurable> commands;
+    for (Configurable command : m_registered) {
+        QAction *action = m_actions->action(command.id);
+        if (KActionCollection::isShortcutsConfigurable(action)) {
+            command.panels = m_panelActions.keys(action);
+            commands << command;
+        }
+    }
+    return commands;
+}
+
+void CommandRegistry::applyShortcuts()
+{
+    for (const Configurable &command : std::as_const(m_registered)) {
+        m_actions->action(command.id)->setShortcuts(ShortcutSettings::shortcuts(command.id, command.defaults));
+    }
 }
 
 void CommandRegistry::attachToPanel(QAction *action, QWidget *panel)

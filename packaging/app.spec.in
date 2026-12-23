@@ -22,7 +22,7 @@ BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6I18n)
 BuildRequires:  cmake(KF6SyntaxHighlighting)
 BuildRequires:  cmake(KF6WidgetsAddons)
-BuildRequires:  cmake(KF6XmlGui)
+BuildRequires:  cmake(KF6XmlGui) >= 6.12
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6Gui)
 %if %{with tests}
@@ -42,6 +42,7 @@ BuildRequires:  xdg-utils
 Requires:       git-core
 Requires:       hicolor-icon-theme
 Requires:       kf6-kconfig%{?_isa} >= 6.33
+Requires:       kf6-kxmlgui%{?_isa} >= 6.12
 # Asks for passwords when fetching.
 Recommends:     ksshaskpass
 # Opens files in other applications.

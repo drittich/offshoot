@@ -42,7 +42,7 @@ void createCorrection(MainWindow *window, CorrectionKind kind)
         },
         [=](const WorkingTreeStatus &status) {
             if (status.staged.isEmpty()) {
-                window->showError(i18n("Nothing is staged. First stage the changes that correct “%1” in the Commit window (Ctrl+Space).", target.subject));
+                window->showError(i18n("Nothing is staged. First stage the changes that correct “%1” in the Commit window.", target.subject));
             } else {
                 checkTarget();
             }

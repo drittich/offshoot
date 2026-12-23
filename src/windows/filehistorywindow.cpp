@@ -131,41 +131,39 @@ QWidget *FileHistoryWindow::createContents()
 
 void FileHistoryWindow::addCommands()
 {
-    const auto add = [this](const QString &id, const QString &text, const QKeySequence &key, const std::function<void()> &run) {
-        commands()->add({.id = id, .text = text, .icon = {}, .shortcuts = {key}, .run = run, .isAvailable = {}});
+    const auto add = [this](const QString &id, const std::function<void()> &run) {
+        commands()->add({.id = id, .icon = {}, .run = run, .isAvailable = {}});
     };
-    add(QStringLiteral("fileHistory.goToGrid"), i18nc("@action", "Go to Commits"), Qt::CTRL | Qt::Key_1, [this] {
+    add(QStringLiteral("fileHistory.goToGrid"), [this] {
         m_grid->setFocus(Qt::ShortcutFocusReason);
     });
-    add(QStringLiteral("fileHistory.goToCommit"), i18nc("@action", "Go to Commit Details"), Qt::CTRL | Qt::Key_2, [this] {
+    add(QStringLiteral("fileHistory.goToCommit"), [this] {
         showTab(m_commitView);
     });
-    add(QStringLiteral("fileHistory.goToDiff"), i18nc("@action", "Go to Diff"), Qt::CTRL | Qt::Key_3, [this] {
+    add(QStringLiteral("fileHistory.goToDiff"), [this] {
         showTab(m_diff);
     });
-    add(QStringLiteral("fileHistory.goToView"), i18nc("@action", "Go to View"), Qt::CTRL | Qt::Key_4, [this] {
+    add(QStringLiteral("fileHistory.goToView"), [this] {
         showTab(m_viewer);
     });
-    add(QStringLiteral("fileHistory.goToBlame"), i18nc("@action", "Go to Blame"), Qt::CTRL | Qt::Key_5, [this] {
+    add(QStringLiteral("fileHistory.goToBlame"), [this] {
         showTab(m_blame);
     });
     commands()
         ->add({
             .id = QStringLiteral("fileHistory.blameWorkingDirectory"),
-            .text = i18nc("@option:check", "Working Directory"),
             .icon = QStringLiteral("folder"),
-            .shortcuts = {},
             .run = [this] { setBlamesWorkingDirectory(!m_blamesWorkingDirectory); },
             .isAvailable = [this] { return repository()->hasWorkTree() && !m_workingPath.isEmpty(); },
         })
         ->setCheckable(true);
-    add(QStringLiteral("fileHistory.nextTab"), i18nc("@action", "Next Tab"), Qt::CTRL | Qt::Key_Tab, [this] {
+    add(QStringLiteral("fileHistory.nextTab"), [this] {
         moveThroughTabs(1);
     });
-    add(QStringLiteral("fileHistory.previousTab"), i18nc("@action", "Previous Tab"), Qt::CTRL | Qt::SHIFT | Qt::Key_Tab, [this] {
+    add(QStringLiteral("fileHistory.previousTab"), [this] {
         moveThroughTabs(-1);
     });
-    add(QStringLiteral("fileHistory.refresh"), i18nc("@action", "Refresh"), Qt::Key_F5, [this] {
+    add(QStringLiteral("fileHistory.refresh"), [this] {
         mainWindow()->refresh();
     });
 }

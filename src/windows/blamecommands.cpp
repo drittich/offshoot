@@ -23,7 +23,6 @@ constexpr int optionsSection = -10;
 
 struct Option {
     QString id;
-    QString text;
     const char *setting;
     bool BlameOptions::*value;
 };
@@ -46,9 +45,7 @@ void addBlameCommands(SecondaryWindow *window, BlameView *view)
 
     QAction *previous = add({
         .id = QStringLiteral("blame.previous"),
-        .text = i18nc("@action", "Blame &Previous Revision"),
         .icon = QStringLiteral("go-previous"),
-        .shortcuts = {Qt::Key_B},
         .panel = view,
         .menu = MenuId::Viewer,
         .section = lineSection,
@@ -57,9 +54,7 @@ void addBlameCommands(SecondaryWindow *window, BlameView *view)
     });
     QAction *back = add({
         .id = QStringLiteral("blame.back"),
-        .text = i18nc("@action", "Bac&k"),
         .icon = QStringLiteral("edit-undo"),
-        .shortcuts = {Qt::ALT | Qt::Key_Left},
         .panel = view,
         .menu = MenuId::Viewer,
         .section = lineSection,
@@ -68,9 +63,7 @@ void addBlameCommands(SecondaryWindow *window, BlameView *view)
     });
     add({
         .id = QStringLiteral("blame.showCommit"),
-        .text = i18nc("@action", "Show Commit in &Main Window"),
         .icon = QStringLiteral("vcs-commit"),
-        .shortcuts = {Qt::Key_Return, Qt::Key_Enter},
         .panel = view,
         .menu = MenuId::Viewer,
         .section = lineSection,
@@ -93,16 +86,14 @@ void addBlameCommands(SecondaryWindow *window, BlameView *view)
 
     BlameOptions options;
     for (const Option &option : {
-             Option{QStringLiteral("blame.ignoreWhitespace"), i18nc("@option:check", "&Ignore Whitespace Changes"), "IgnoreWhitespace", &BlameOptions::ignoreWhitespace},
-             Option{QStringLiteral("blame.detectMoved"), i18nc("@option:check", "&Detect Lines Moved within the File"), "DetectMoved", &BlameOptions::detectMoved},
-             Option{QStringLiteral("blame.detectCopied"), i18nc("@option:check", "Detect Lines Moved or Copied from &Other Files"), "DetectCopied", &BlameOptions::detectCopied},
+             Option{QStringLiteral("blame.ignoreWhitespace"), "IgnoreWhitespace", &BlameOptions::ignoreWhitespace},
+             Option{QStringLiteral("blame.detectMoved"), "DetectMoved", &BlameOptions::detectMoved},
+             Option{QStringLiteral("blame.detectCopied"), "DetectCopied", &BlameOptions::detectCopied},
          }) {
         options.*option.value = settings().readEntry(option.setting, options.*option.value);
         QAction *action = add({
             .id = option.id,
-            .text = option.text,
             .icon = {},
-            .shortcuts = {},
             .panel = view,
             .menu = MenuId::Viewer,
             .section = optionsSection,

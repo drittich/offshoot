@@ -193,9 +193,7 @@ void ConflictWindow::addCommands()
     };
     m_mergeTool = commands()->add({
         .id = QStringLiteral("conflictWindow.mergeTool"),
-        .text = i18nc("@action", "Open in &Merge Tool"),
         .icon = QStringLiteral("document-open"),
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { openMergeTool(); },
         .isAvailable =
@@ -207,36 +205,28 @@ void ConflictWindow::addCommands()
     // These two get their texts from the operation.
     m_useOurs = commands()->add({
         .id = QStringLiteral("conflictWindow.useOurs"),
-        .text = i18nc("@action", "Use the Current Version…"),
         .icon = {},
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { useSide(ConflictSide::Ours); },
         .isAvailable = [canUse] { return canUse(ConflictSide::Ours); },
     });
     m_useTheirs = commands()->add({
         .id = QStringLiteral("conflictWindow.useTheirs"),
-        .text = i18nc("@action", "Use the Other Version…"),
         .icon = {},
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { useSide(ConflictSide::Theirs); },
         .isAvailable = [canUse] { return canUse(ConflictSide::Theirs); },
     });
     m_markResolved = commands()->add({
         .id = QStringLiteral("conflictWindow.markResolved"),
-        .text = i18nc("@action", "Mark as &Resolved"),
         .icon = QStringLiteral("dialog-ok"),
-        .shortcuts = {},
         .changesRepository = true,
         .run = [this] { markResolved(); },
         .isAvailable = [this] { return !selectedConflicts().isEmpty(); },
     });
     commands()->add({
         .id = QStringLiteral("conflictWindow.refresh"),
-        .text = i18nc("@action", "&Refresh"),
         .icon = QStringLiteral("view-refresh"),
-        .shortcuts = {Qt::Key_F5},
         .run = [this] { mainWindow()->refresh(); },
         .isAvailable = {},
     });

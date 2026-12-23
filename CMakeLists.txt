@@ -11,7 +11,7 @@ set(APP_LICENSE "LicenseRef-proprietary") # an SPDX id, once a licence is chosen
 project(${APP_NAME} VERSION ${APP_VERSION} LANGUAGES CXX)
 
 set(QT_MIN_VERSION "6.8.0")
-set(KF_MIN_VERSION "6.10.0")
+set(KF_MIN_VERSION "6.12.0")
 
 find_package(ECM ${KF_MIN_VERSION} REQUIRED NO_MODULE)
 list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})

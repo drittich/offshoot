@@ -33,3 +33,4 @@ void addCommit(MainWindow *window);
 void addCorrections(MainWindow *window);
 void addStash(MainWindow *window);
 void addWorktreeRemoval(MainWindow *window);
+void addSettings(MainWindow *window);

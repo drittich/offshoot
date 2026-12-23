@@ -45,11 +45,14 @@ enum class MenuId {
 struct Command {
     /// Stable identifier such as "repository.open". Shortcuts are stored under it, and tests use it.
     QString id;
-    QString text;
+    /// Leave out the text and the shortcuts of a command that is listed in app/windowcommands.cpp.
+    QString text = {};
+    /// What the shortcut editor calls it, if the text only makes sense in its menu.
+    QString description = {};
     /// Freedesktop icon name; may be empty.
     QString icon;
     /// The default shortcuts, which the user can change.
-    QList<QKeySequence> shortcuts;
+    QList<QKeySequence> shortcuts = {};
     /// The panel whose shortcuts these are: they work only while the focus is in it, and there they win
     /// over the same key elsewhere in the window. Null for the whole window.
     QWidget *panel = nullptr;
@@ -92,6 +95,20 @@ public:
     /// The menu that commands with this id are placed in.
     QMenu *menu(MenuId id);
 
+    /// A command whose shortcuts the user can change.
+    struct Configurable {
+        QString id;
+        /// Its description, or else its text as it was registered, without accelerator.
+        QString text;
+        /// Where the command was placed first.
+        MenuId menu = MenuId::None;
+        QList<QKeySequence> defaults;
+        /// Empty if the shortcuts work in the whole window.
+        QList<QWidget *> panels;
+    };
+    /// In the order they were registered.
+    QList<Configurable> configurableCommands() const;
+
     /// Re-evaluates every isAvailable. Call it when something they depend on has changed.
     void updateAvailability();
 
@@ -102,6 +119,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void applyShortcuts();
     void attachToPanel(QAction *action, QWidget *panel);
     QAction *panelAction(QWidget *focused, const QKeyEvent &event) const;
     QMenu *createMenu(MenuId id);
@@ -109,6 +127,8 @@ private:
 
     KMainWindow *m_window;
     KActionCollection *m_actions;
+    /// The text and menu of each command as it was registered.
+    QList<Configurable> m_registered;
     QHash<QAction *, std::function<bool()>> m_availability;
     QHash<MenuId, QMenu *> m_menus;
     /// The section of each entry of each menu, including separators.
