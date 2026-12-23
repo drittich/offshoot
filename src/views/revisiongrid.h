@@ -3,7 +3,9 @@
 #include "git/request.h"
 #include "repository/repository.h"
 
+#include <QHash>
 #include <QPersistentModelIndex>
+#include <QStringList>
 #include <QWidget>
 
 #include <memory>
@@ -12,6 +14,7 @@
 class QLabel;
 class QTreeView;
 class QVBoxLayout;
+class QuickSearch;
 class RevisionModel;
 
 /// Lists commits, or explains why there are none.
@@ -28,7 +31,8 @@ public:
     /// Empties the grid, drops the filter and stops any loading.
     void clear();
 
-    /// Loads the history. The rows already shown stay until the first new ones arrive.
+    /// Loads the history. The rows already shown stay until the new ones include the selected commits and
+    /// those in view, so that these don't move. New commits appear when the grid is scrolled to the top.
     void load(const std::shared_ptr<Repository> &repository, const Head &head);
 
     /// What part of the history is shown.
@@ -41,9 +45,19 @@ public:
     std::optional<Commit> selectedCommit() const;
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
+    /// The child of the selected commit that is closest to it in the grid.
+    std::optional<Commit> nearestChild() const;
+    /// Whether a commit is shown, or might be if the history finished loading or the filter changed.
+    bool mayShow(const QString &id) const;
+
+    /// The search by typing in the grid.
+    QuickSearch *quickSearch() const;
 
     /// Shows these refs as labels on their commits.
     void setRefs(const Refs &refs);
+
+    /// Shows dates as how long ago they were, which is the default, or in full.
+    void setRelativeDates(bool relative);
 
     /// Selects a commit by its full id and scrolls to it. If the history is still loading, that
     /// happens once the commit arrives, unless something else is selected first. If the filter leaves
@@ -58,6 +72,8 @@ Q_SIGNALS:
     void loadFailed(const GitError &error);
     void filterChanged();
     void missingCommitChanged();
+    /// selectCommit() couldn't find this commit, though there is no filter.
+    void commitNotFound(const QString &id);
     /// selectedCommit() is another commit, or the same one after a refresh.
     void selectedCommitChanged();
     /// The user asked for the menu of the selected commits.
@@ -67,6 +83,23 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
+    /// What the user is looking at, to find it again after a refresh.
+    struct Place {
+        /// The selected commits in the order they were selected.
+        QStringList selected;
+        /// The commits in view from the top down. Empty if the grid is scrolled to the top.
+        QStringList visible;
+        /// The commit that selectedCommit() returns was in view.
+        bool selectionIsVisible = false;
+    };
+
+    Place currentPlace() const;
+    /// Whether the new rows that have arrived are enough to return to the current place.
+    bool placeHasArrived() const;
+    void restoreSelection(const QStringList &ids);
+    void restoreScrolling(const Place &place);
+    bool isInView(const QModelIndex &index) const;
+
     void updateSelectedCommit();
     void startLoading();
     void showRows(const QList<Commit> &commits);
@@ -79,6 +112,7 @@ private:
 
     RevisionModel *m_model;
     QTreeView *m_view;
+    QuickSearch *m_quickSearch;
     /// Covers the empty view, which stays visible beneath it and so keeps the focus.
     QLabel *m_emptyMessage;
     QVBoxLayout *m_layout;
@@ -89,14 +123,17 @@ private:
     /// The rows shown are from before the current load.
     bool m_rowsAreOld = false;
     bool m_isLoading = false;
+    bool m_isRestoring = false;
     /// The commit to select when it arrives, or empty.
     QString m_wanted;
     /// The wanted commit was asked for, so not finding it needs an explanation.
     bool m_wantedByUser = false;
     QString m_missing;
-    /// Filtered commits found so far. They are laid out together at the end: until then each missing
-    /// parent would take up a lane.
+    /// Commits that arrived but aren't shown yet. After a refresh they wait for the place the user is at.
+    /// Filtered ones are laid out together at the end: until then each missing parent would take up a lane.
     QList<Commit> m_found;
+    /// The position in m_found of each commit, filled in only after a refresh.
+    QHash<QString, qsizetype> m_foundRows;
     Request m_history;
     QPersistentModelIndex m_selected;
 };

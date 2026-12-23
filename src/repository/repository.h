@@ -29,6 +29,14 @@ struct Head {
     }
 };
 
+/// What Repository::findCommit() found.
+struct CommitMatch {
+    /// The commit's full id, or empty if there is no match.
+    QString id = {};
+    /// There is no single match because several objects' ids start with the text.
+    bool isAmbiguous = false;
+};
+
 /**
  * The one interface the UI uses to read from a Git repository.
  *
@@ -58,6 +66,9 @@ public:
      * @p commits is called with each batch, then @p done once.
      */
     Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
+
+    /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
+    Request findCommit(const QString &text, Callback<CommitMatch> done) const;
 
     /// Reads the parts of a commit that the history leaves out.
     Request loadCommitDetails(const QString &id, Callback<CommitDetails> done) const;

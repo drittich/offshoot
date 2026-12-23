@@ -11,3 +11,4 @@ void addLayoutCommands(MainWindow *window);
 void addCommitDetails(MainWindow *window);
 void addRefs(MainWindow *window);
 void addGridFilters(MainWindow *window);
+void addGridNavigation(MainWindow *window);
