@@ -1,6 +1,6 @@
 # 07: Diff viewer reading tools
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 06
 Spec: ../spec.md (user stories 59, 60, 61, 62, 63, 64, 66)
 
