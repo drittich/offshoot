@@ -1,6 +1,6 @@
 # 25: Stage, unstage and discard hunks and lines
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 07, 23
 Spec: ../spec.md (user stories 100, 101)
 
