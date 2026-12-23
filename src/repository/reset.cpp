@@ -143,22 +143,6 @@ void Repository::reset(ResetMode mode, const QString &commit, const Head &head, 
             });
     };
     unlessOperationUnfinished(done, [=, repository = *this] {
-        readForChange<Head>(
-            [=](const auto &read) {
-                return repository.loadHead(read);
-            },
-            done,
-            [=](const Head &now) {
-                if (now.commit != head.commit || now.branch != head.branch) {
-                    done(std::unexpected(GitError{
-                        .command = {},
-                        .output = i18n("HEAD has changed since the dialog was shown, so nothing was reset."),
-                    }));
-                } else if (mode == ResetMode::Hard) {
-                    checkFiles();
-                } else {
-                    moveHead();
-                }
-            });
+        repository.unlessHeadChanged(head, done, mode == ResetMode::Hard ? std::function<void()>(checkFiles) : moveHead);
     });
 }

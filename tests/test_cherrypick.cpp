@@ -28,6 +28,8 @@ class TestCherryPick : public QObject
 private Q_SLOTS:
     void cherryPicks();
     void reverts();
+    void refusesIfHeadHasMoved_data();
+    void refusesIfHeadHasMoved();
     void offeredOnlyWhereItApplies();
     void conflictIsContinued_data();
     void conflictIsContinued();
@@ -648,6 +650,27 @@ void TestCherryPick::mainlineCanBeCancelled()
     QTRY_VERIFY(!parentList(app));
     QCOMPARE(state(repository), before);
     QTRY_VERIFY(app.menuItem(u"Commands"_s, u"Merge…"_s)->isEnabled());
+}
+
+void TestCherryPick::refusesIfHeadHasMoved_data()
+{
+    addBothActions();
+}
+
+void TestCherryPick::refusesIfHeadHasMoved()
+{
+    QFETCH(const QString, entry);
+    const TestRepository repository = Fixtures::conflicting();
+    repository.git({u"branch"_s, u"release"_s, u"topic~1"_s});
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    repository.git({u"switch"_s, u"--quiet"_s, u"release"_s});
+    const QString before = state(repository);
+    choose(app, u"Topic work"_s, entry);
+
+    QTRY_VERIFY2(failure(app).contains(u"HEAD has changed"_s), qPrintable(failure(app) + app.message()));
+    QCOMPARE(state(repository), before);
 }
 
 APP_TEST_MAIN(TestCherryPick)

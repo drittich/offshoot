@@ -16,16 +16,17 @@ void createCorrection(MainWindow *window, CorrectionKind kind)
     const Commit target = *window->revisionGrid()->selectedCommit();
     const QString failure =
         kind == CorrectionKind::Fixup ? i18n("The fixup commit could not be created.") : i18n("The squash commit could not be created.");
+    const Head head = window->head();
     const auto create = [=] {
         window->actions()->run(failure, [=](const Repository &repository, const auto &done) {
-            repository.commitCorrection(kind, target.id, done);
+            repository.commitCorrection(kind, target.id, head, done);
         });
     };
     const auto checkTarget = [=] {
         window->actions()->prepare<QList<Commit>>(
             failure,
-            [=, head = window->head().commit](const Repository &repository, const auto &done) {
-                return repository.loadCommitsBetween(target.id, head, done);
+            [=](const Repository &repository, const auto &done) {
+                return repository.loadCommitsBetween(target.id, head.commit, done);
             },
             [=](const QList<Commit> &missing) {
                 if (missing.isEmpty()) {

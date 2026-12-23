@@ -19,16 +19,6 @@ bool isRebasing(const QDir &gitDirectory)
     return gitDirectory.exists(QStringLiteral("rebase-merge")) || gitDirectory.exists(QStringLiteral("rebase-apply"));
 }
 
-/// For a step before the rebase, which only calls back if it fails.
-Repository::Callback<void> failureOnly(const Done &done)
-{
-    return [done](const std::expected<void, GitError> &result) {
-        if (!result) {
-            done(std::unexpected(result.error()));
-        }
-    };
-}
-
 QByteArray read(const QDir &directory, const char *name)
 {
     QFile file(directory.filePath(QLatin1String(name)));
@@ -245,37 +235,22 @@ Request Repository::loadRebasePlan(const Head &head, const QString &onto, Callba
 void Repository::rebase(const Head &head, const QString &onto, Callback<RebaseOutcome> done) const
 {
     unlessOperationUnfinished(failureOnly(done), [=, repository = *this] {
-        readWithinChange<Head>(
-            [repository](const auto &read) {
-                return repository.loadHead(read);
-            },
-            [=](const std::expected<Head, GitError> &now) {
-                if (!now) {
-                    done(std::unexpected(now.error()));
-                    return;
-                }
-                if (now->commit != head.commit || now->branch != head.branch) {
-                    done(std::unexpected(GitError{
-                        .command = {},
-                        .output = i18n("HEAD has changed since the preview was shown, so nothing was rebased."),
-                    }));
-                    return;
-                }
-                // Each option that the user's configuration could set is given, so that the preview holds.
-                const GitArguments arguments{"rebase",
-                                             "--merge",
-                                             "--no-autostash",
-                                             "--no-autosquash",
-                                             "--no-fork-point",
-                                             "--no-rebase-merges",
-                                             "--no-update-refs",
-                                             onto.toLatin1()};
-                const Expected expected{
-                    .onto = onto.toLatin1(),
-                    .selection = {"--topo-order", "--reverse", "--no-merges", "--right-only", "--cherry-pick", onto.toLatin1() + "..." + head.commit.toLatin1(), "--"},
-                };
-                runRebase(repository.m_git, QDir(repository.m_gitDirectory), arguments, expected, done);
-            });
+        repository.unlessHeadChanged(head, failureOnly(done), [=] {
+            // Each option that the user's configuration could set is given, so that the preview holds.
+            const GitArguments arguments{"rebase",
+                                         "--merge",
+                                         "--no-autostash",
+                                         "--no-autosquash",
+                                         "--no-fork-point",
+                                         "--no-rebase-merges",
+                                         "--no-update-refs",
+                                         onto.toLatin1()};
+            const Expected expected{
+                .onto = onto.toLatin1(),
+                .selection = {"--topo-order", "--reverse", "--no-merges", "--right-only", "--cherry-pick", onto.toLatin1() + "..." + head.commit.toLatin1(), "--"},
+            };
+            runRebase(repository.m_git, QDir(repository.m_gitDirectory), arguments, expected, done);
+        });
     });
 }
 

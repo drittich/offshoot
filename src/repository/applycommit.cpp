@@ -105,21 +105,20 @@ void ApplyStep::fail(const GitError &error) const
     m_done(std::unexpected(error));
 }
 
-void Repository::applyCommit(ApplyMode mode, const QString &commit, int mainline, Callback<ApplyResult> done) const
+void Repository::applyCommit(ApplyMode mode, const QString &commit, int mainline, const Head &head, Callback<ApplyResult> done) const
 {
-    unlessOperationUnfinished(
-        [done](const std::expected<void, GitError> &result) {
-            done(std::unexpected(result.error()));
-        },
-        [=, git = m_git] {
-            const QByteArray command = mode == ApplyMode::Revert ? "revert" : "cherry-pick";
-            GitArguments arguments{command};
-            if (mode == ApplyMode::Revert) {
-                arguments << "--no-edit";
-            }
-            if (mainline > 0) {
-                arguments << "--mainline=" + QByteArray::number(mainline);
-            }
-            ApplyStep(git, command, done).start(arguments << commit.toLatin1());
+    const QByteArray command = mode == ApplyMode::Revert ? "revert" : "cherry-pick";
+    GitArguments arguments{command};
+    if (mode == ApplyMode::Revert) {
+        arguments << "--no-edit";
+    }
+    if (mainline > 0) {
+        arguments << "--mainline=" + QByteArray::number(mainline);
+    }
+    arguments << commit.toLatin1();
+    unlessOperationUnfinished(failureOnly(done), [=, repository = *this] {
+        repository.unlessHeadChanged(head, failureOnly(done), [=] {
+            ApplyStep(repository.m_git, command, done).start(arguments);
         });
+    });
 }

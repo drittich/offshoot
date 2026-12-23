@@ -183,29 +183,23 @@ void Repository::commitWith(const GitArguments &options, const QString &message,
         message.toUtf8() + '\n');
 }
 
-void Repository::commit(const QString &message, Callback<void> done) const
+void Repository::commit(const QString &message, const Head &head, Callback<void> done) const
 {
     Q_ASSERT(!message.isEmpty());
-    commitWith({}, message, done);
-}
-
-void Repository::amend(const QString &commit, const QString &message, Callback<void> done) const
-{
-    Q_ASSERT(!message.isEmpty());
-    m_git.runChange({"rev-parse", "--verify", "HEAD"}, [commit, message, done, repository = *this](const GitResult &result) {
-        if (!result.ok()) {
-            done(std::unexpected(result.error));
-        } else if (const QString head = QString::fromLatin1(result.output.trimmed()); head != commit) {
-            GitError error = result.error;
-            error.output = i18n("The last commit has changed in the meantime: it was %1 and is now %2.", commit, head);
-            done(std::unexpected(error));
-        } else {
-            repository.commitWith({"--amend"}, message, done);
-        }
+    unlessHeadChanged(head, done, [message, done, repository = *this] {
+        repository.commitWith({}, message, done);
     });
 }
 
-void Repository::commitCorrection(CorrectionKind kind, const QString &target, Callback<void> done) const
+void Repository::amend(const QString &message, const Head &head, Callback<void> done) const
+{
+    Q_ASSERT(!message.isEmpty());
+    unlessHeadChanged(head, done, [message, done, repository = *this] {
+        repository.commitWith({"--amend"}, message, done);
+    });
+}
+
+void Repository::commitCorrection(CorrectionKind kind, const QString &target, const Head &head, Callback<void> done) const
 {
     GitArguments arguments{"-c", "i18n.commitEncoding=UTF-8", "commit"};
     if (kind == CorrectionKind::Fixup) {
@@ -214,7 +208,9 @@ void Repository::commitCorrection(CorrectionKind kind, const QString &target, Ca
         // Without a message, Git would add the user's template.
         arguments << "--squash=" + target.toLatin1() << "--message=";
     }
-    change(arguments, done);
+    unlessHeadChanged(head, done, [arguments, done, repository = *this] {
+        repository.change(arguments, done);
+    });
 }
 
 Request Repository::loadRemoteBranchesWith(const QString &commit, Callback<QStringList> done) const

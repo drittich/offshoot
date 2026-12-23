@@ -719,15 +719,16 @@ bool CommitWindow::canPush() const
 
 void CommitWindow::commit(bool thenPush)
 {
+    const Head head = mainWindow()->head();
     if (!isAmending()) {
-        runCommit(thenPush);
+        runCommit(thenPush, head);
         return;
     }
     const QString commit = m_message->amendedCommit();
-    const auto amend = [self = QPointer(this), commit, thenPush] {
+    const auto amend = [self = QPointer(this), commit, thenPush, head] {
         // Something else may have happened while the user was asked.
         if (self && !self->isHidden() && self->m_message->amendedCommit() == commit) {
-            self->runCommit(thenPush);
+            self->runCommit(thenPush, head);
         }
     };
     mainWindow()->actions()->prepare<QStringList>(
@@ -754,7 +755,7 @@ void CommitWindow::commit(bool thenPush)
         });
 }
 
-void CommitWindow::runCommit(bool thenPush)
+void CommitWindow::runCommit(bool thenPush, const Head &head)
 {
     m_message->keepDraft();
     m_isCommitting = true;
@@ -765,7 +766,7 @@ void CommitWindow::runCommit(bool thenPush)
     mainWindow()->actions()->runWithResult<bool>(
         isAmending() ? i18n("The commit could not be amended. The message and the staged files are kept.")
                      : i18n("The commit could not be created. The message and the staged files are kept."),
-        [self = QPointer(this), draft = m_message->toPlainText(), text = m_message->message(), amended = m_message->amendedCommit()](
+        [self = QPointer(this), draft = m_message->toPlainText(), text = m_message->message(), isAmend = isAmending(), head](
             const Repository &repository,
             const auto &done) {
             const auto finished = [self, done, draft, root = repository.root()](const std::expected<void, GitError> &result) {
@@ -788,10 +789,10 @@ void CommitWindow::runCommit(bool thenPush)
                     done(std::unexpected(result.error()));
                 }
             };
-            if (amended.isEmpty()) {
-                repository.commit(text, finished);
+            if (isAmend) {
+                repository.amend(text, head, finished);
             } else {
-                repository.amend(amended, text, finished);
+                repository.commit(text, head, finished);
             }
         },
         [window = mainWindow(), thenPush, before](bool) {

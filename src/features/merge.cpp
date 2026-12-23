@@ -56,10 +56,10 @@ void openMergeDialog(MainWindow *window, const QList<MergeSource> &suggested)
         }
     }
 
-    const QString branch = window->head().branch;
-    auto *dialog = new MergeDialog(branch, sources, !suggested.isEmpty(), window);
+    const Head head = window->head();
+    auto *dialog = new MergeDialog(head.branch, sources, !suggested.isEmpty(), window);
     QObject::connect(dialog, &QDialog::accepted, window, [=] {
-        merge(window, dialog->source(), dialog->mode(), branch);
+        merge(window, dialog->source(), dialog->mode(), head);
     });
     openActionDialog(window, dialog);
 }
@@ -100,15 +100,15 @@ bool canMerge(const MainWindow *window)
 }
 }
 
-void merge(MainWindow *window, const MergeSource &source, MergeMode mode, const QString &branch)
+void merge(MainWindow *window, const MergeSource &source, MergeMode mode, const Head &head)
 {
     window->actions()->runWithResult<MergeOutcome>(
-        i18n("“%1” could not be merged into “%2”.", source.name, branch),
+        i18n("“%1” could not be merged into “%2”.", source.name, head.branch),
         [=](const Repository &repository, const auto &done) {
-            repository.merge(source.revision, mode, done);
+            repository.merge(source.revision, mode, head, done);
         },
         [=](MergeOutcome outcome) {
-            if (const QString message = describe(outcome, source.name, branch); !message.isEmpty()) {
+            if (const QString message = describe(outcome, source.name, head.branch); !message.isEmpty()) {
                 window->showSuccess(message);
             }
         });

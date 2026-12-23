@@ -1,5 +1,7 @@
 #include "repository/repository.h"
 
+#include <KLocalizedString>
+
 #include <QDir>
 #include <QFileInfo>
 
@@ -148,4 +150,25 @@ Request Repository::loadHead(Callback<Head> done) const
         });
     });
     return Request(request);
+}
+
+void Repository::unlessHeadChanged(const Head &head, Callback<void> done, const std::function<void()> &then) const
+{
+    readWithinChange<Head>(
+        [this](const Callback<Head> &finished) {
+            return loadHead(finished);
+        },
+        [head, done, then](const std::expected<Head, GitError> &now) {
+            if (!now) {
+                done(std::unexpected(now.error()));
+            } else if (now->commit != head.commit || now->branch != head.branch) {
+                done(std::unexpected(GitError{
+                    .command = {},
+                    .output = i18n("HEAD has changed since it was last read here, so nothing was done. Another program may have committed or "
+                                   "checked something out. The window shows the present state now, so check it and try again."),
+                }));
+            } else {
+                then();
+            }
+        });
 }

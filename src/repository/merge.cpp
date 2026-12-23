@@ -70,21 +70,23 @@ void runMerge(const GitRunner &git, const QByteArray &source, const QByteArray &
 }
 }
 
-void Repository::merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const
+void Repository::merge(const QByteArray &source, MergeMode mode, const Head &head, Callback<MergeOutcome> done) const
 {
-    m_git.runChange({"merge-base", "--is-ancestor", source, "HEAD"}, [git = m_git, source, mode, done](const GitResult &result) {
-        if (result.ok()) {
-            done(MergeOutcome::AlreadyUpToDate);
-            return;
-        }
-        if (result.exitCode != 1) {
-            done(std::unexpected(result.error));
-            return;
-        }
-        // The short name makes a better merge message, but could mean another ref, such as a tag of the same name.
-        const QByteArray name = shortName(source);
-        git.runChange({"rev-parse", "--symbolic-full-name", "--verify", "--quiet", "--end-of-options", name}, [=](const GitResult &result) {
-            runMerge(git, source, result.output.trimmed() == source ? name : source, mode, done);
+    unlessHeadChanged(head, failureOnly(done), [git = m_git, source, mode, done] {
+        git.runChange({"merge-base", "--is-ancestor", source, "HEAD"}, [git, source, mode, done](const GitResult &result) {
+            if (result.ok()) {
+                done(MergeOutcome::AlreadyUpToDate);
+                return;
+            }
+            if (result.exitCode != 1) {
+                done(std::unexpected(result.error));
+                return;
+            }
+            // The short name makes a better merge message, but could mean another ref, such as a tag of the same name.
+            const QByteArray name = shortName(source);
+            git.runChange({"rev-parse", "--symbolic-full-name", "--verify", "--quiet", "--end-of-options", name}, [=](const GitResult &result) {
+                runMerge(git, source, result.output.trimmed() == source ? name : source, mode, done);
+            });
         });
     });
 }

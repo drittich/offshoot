@@ -306,10 +306,7 @@ void Repository::continueOperation(const Operation &operation, Callback<ApplyRes
 void Repository::skipCommit(const Operation &operation, Callback<ApplyResult> done) const
 {
     Q_ASSERT(operation.isApplying() && operation.canBeSkipped);
-    const auto failed = [done](const std::expected<void, GitError> &result) {
-        done(std::unexpected(result.error()));
-    };
-    unlessOperationChanged(operation, failed, [operation, done, git = m_git] {
+    unlessOperationChanged(operation, failureOnly(done), [operation, done, git = m_git] {
         ApplyStep(git, commandOf(operation), done).goOn("--skip");
     });
 }

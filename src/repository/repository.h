@@ -254,15 +254,17 @@ public:
     /// Finds out which of these files, all in conflict, still contain conflict markers.
     Request loadConflictMarkers(const QList<QByteArray> &paths, Callback<QList<QByteArray>> done) const;
 
-    /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
-    void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;
+    /// Merges @p source, a ref's full name or a commit's id, into the current branch. Fails without changing anything if HEAD
+    /// isn't as in @p head. Conflicts are an outcome, not a failure.
+    void merge(const QByteArray &source, MergeMode mode, const Head &head, Callback<MergeOutcome> done) const;
 
     /**
      * Cherry-picks or reverts one commit on the current branch or detached HEAD. For a merge commit, @p mainline is the
-     * number of the parent that its changes are relative to, counted from 1. For others it is 0. Conflicts are an
-     * outcome, not a failure. If the result has no changes, no commit is created and nothing is left unfinished.
+     * number of the parent that its changes are relative to, counted from 1. For others it is 0. Fails without changing
+     * anything if HEAD isn't as in @p head. Conflicts are an outcome, not a failure. If the result has no changes, no
+     * commit is created and nothing is left unfinished.
      */
-    void applyCommit(ApplyMode mode, const QString &commit, int mainline, Callback<ApplyResult> done) const;
+    void applyCommit(ApplyMode mode, const QString &commit, int mainline, const Head &head, Callback<ApplyResult> done) const;
 
     /// Works out what rebasing the current branch onto a commit would do. Leaves RebasePlan::uncommitted empty.
     Request loadRebasePlan(const Head &head, const QString &onto, Callback<RebasePlan> done) const;
@@ -303,12 +305,13 @@ public:
     Request loadRecentMessages(const QString &commit, Callback<QStringList> done) const;
     /// Finds out whether the next commit will conclude a merge.
     Request loadIsMerging(Callback<bool> done) const;
-    /// Commits what is staged, with the user's hooks and signing settings. The message must not be empty.
-    void commit(const QString &message, Callback<void> done) const;
-    /// Replaces the last commit by one with this message and what is staged. Fails if it isn't @p commit any more.
-    void amend(const QString &commit, const QString &message, Callback<void> done) const;
+    /// Commits what is staged, with the user's hooks and signing settings. The message must not be empty. Like the two below, it
+    /// fails without changing anything if HEAD isn't as in @p head.
+    void commit(const QString &message, const Head &head, Callback<void> done) const;
+    /// Replaces the last commit by one with this message and what is staged.
+    void amend(const QString &message, const Head &head, Callback<void> done) const;
     /// Commits what is staged as a correction, which a rebase with autosquash later melts into @p target.
-    void commitCorrection(CorrectionKind kind, const QString &target, Callback<void> done) const;
+    void commitCorrection(CorrectionKind kind, const QString &target, const Head &head, Callback<void> done) const;
     /// Lists the remote branches that contain a commit, such as "origin/main".
     Request loadRemoteBranchesWith(const QString &commit, Callback<QStringList> done) const;
 
@@ -346,6 +349,8 @@ private:
     /// Runs a change that consists of one command with this standard input.
     void changeWithInput(const GitArguments &arguments, const QByteArray &input, Callback<void> done) const;
     void discardUnchecked(const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Calls @p then, or @p done with an explanation if HEAD isn't as in @p head, which the user has seen.
+    void unlessHeadChanged(const Head &head, Callback<void> done, const std::function<void()> &then) const;
     /// Calls @p then, or @p done with an explanation while a merge, rebase, cherry-pick or revert is unfinished.
     void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
     /// Calls @p then, or @p done with an explanation if the unfinished operation isn't at the same point as in @p operation.
@@ -362,6 +367,16 @@ private:
     {
         const auto request = std::make_shared<Request>();
         *request = read([request, done](const std::expected<T, GitError> &result) { done(result); });
+    }
+    /// For a check that comes before a change with a result. It only calls back if it fails.
+    template<typename T>
+    static Callback<void> failureOnly(const Callback<T> &done)
+    {
+        return [done](const std::expected<void, GitError> &result) {
+            if (!result) {
+                done(std::unexpected(result.error()));
+            }
+        };
     }
     /// Runs a change that consists of several commands, up to the first that fails.
     void changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const;

@@ -147,6 +147,7 @@ private Q_SLOTS:
     void squashMessageIsFilledIn();
     void createsFixupAndSquashCommits();
     void correctionsExplainWhatIsMissing();
+    void correctionsRefuseIfHeadHasMoved();
 };
 
 void TestCommitMessages::unfinishedMessageIsKept()
@@ -525,6 +526,22 @@ void TestCommitMessages::correctionsExplainWhatIsMissing()
     QVERIFY(app.disabledEntries(u"commitMenu"_s).contains(u"Create Fixup Commit"_s));
     app.press(Qt::Key_Escape);
     QCOMPARE(repository.id(), head);
+}
+
+void TestCommitMessages::correctionsRefuseIfHeadHasMoved()
+{
+    const TestRepository repository = Fixtures::linear();
+    repository.git({u"branch"_s, u"other"_s});
+    stageFile(repository, u"a"_s);
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 3);
+
+    const QString head = repository.id();
+    repository.git({u"switch"_s, u"--quiet"_s, u"other"_s});
+    app.clickCommit(u"Commit 2"_s);
+    app.press(Qt::CTRL | Qt::Key_X);
+    QTRY_VERIFY(app.shows(u"failureDialog"_s));
+    QCOMPARE(repository.id(u"other"_s), head);
 }
 
 APP_TEST_MAIN(TestCommitMessages)

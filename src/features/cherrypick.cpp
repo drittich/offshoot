@@ -22,13 +22,13 @@ QString describe(ApplyMode mode, const Commit &commit, const ApplyResult &result
     return isRevert ? i18n("“%1” was reverted.", commit.subject) : i18n("“%1” was cherry-picked.", commit.subject);
 }
 
-/// @p mainline is the number of the parent to compare a merge commit with, or 0 for other commits.
-void apply(MainWindow *window, ApplyMode mode, const Commit &commit, int mainline)
+/// @p mainline is the number of the parent to compare a merge commit with, or 0 for other commits. HEAD has to be as in @p head still.
+void apply(MainWindow *window, ApplyMode mode, const Commit &commit, int mainline, const Head &head)
 {
     window->actions()->runWithResult<ApplyResult>(
         mode == ApplyMode::Revert ? i18n("“%1” could not be reverted.", commit.subject) : i18n("“%1” could not be cherry-picked.", commit.subject),
         [=](const Repository &repository, const auto &done) {
-            repository.applyCommit(mode, commit.id, mainline, done);
+            repository.applyCommit(mode, commit.id, mainline, head, done);
         },
         [=](const ApplyResult &result) {
             // The notice about the unfinished operation explains conflicts.
@@ -42,8 +42,9 @@ void apply(MainWindow *window, ApplyMode mode, const Commit &commit, int mainlin
 void applySelected(MainWindow *window, ApplyMode mode)
 {
     const Commit commit = *window->revisionGrid()->selectedCommit();
+    const Head head = window->head();
     if (commit.parents.size() < 2) {
-        apply(window, mode, commit, 0);
+        apply(window, mode, commit, 0, head);
         return;
     }
     window->actions()->prepare<QList<Commit>>(
@@ -54,7 +55,7 @@ void applySelected(MainWindow *window, ApplyMode mode)
         [=](const QList<Commit> &parents) {
             auto *dialog = new MainlineDialog(mode, commit, parents, window);
             QObject::connect(dialog, &QDialog::accepted, window, [=] {
-                apply(window, mode, commit, dialog->mainline());
+                apply(window, mode, commit, dialog->mainline(), head);
             });
             openActionDialog(window, dialog);
         });

@@ -166,6 +166,7 @@ private Q_SLOTS:
     void needsStagedFilesAndMessage();
     void concludesMergeWithoutChanges();
     void failingHookKeepsMessageAndStaging();
+    void refusesIfHeadHasMoved();
     void hooksAndSigningApply();
     void templateFillsTheMessage();
     void unreadableTemplateIsReported();
@@ -744,6 +745,37 @@ void TestCommitWindow::closingWindowsEndsTheProgramOnlyWithTheMainOne()
     });
     QCOMPARE(runFor(5000), 0);
     QVERIFY(!app.shows(u"commitWindow"_s));
+}
+
+void TestCommitWindow::refusesIfHeadHasMoved()
+{
+    const TestRepository repository = Fixtures::linear();
+    repository.git({u"branch"_s, u"other"_s});
+    repository.write(u"new"_s, "new\n");
+    repository.git({u"add"_s, u"new"_s});
+    AppDriver app({repository.path()});
+    openCommitWindow(app);
+    QTRY_COMPARE(staged(app).size(), 1);
+    typeMessage(app, u"Message"_s);
+
+    const QString head = repository.id();
+    repository.git({u"switch"_s, u"--quiet"_s, u"other"_s});
+    app.press(Qt::CTRL | Qt::Key_Return);
+
+    QTRY_VERIFY2(failure(app).contains(u"HEAD has changed"_s), qPrintable(failure(app)));
+    QCOMPARE(repository.id(u"other"_s), head);
+    QCOMPARE(status(repository), u"A  new"_s);
+    app.press(Qt::Key_Escape);
+
+    // The window now says where the commit goes, so the user can go on.
+    QTRY_VERIFY(app.find(u"commitWindow"_s)->windowTitle().contains(u"Commit to other"_s));
+    QCOMPARE(message(app)->toPlainText(), u"Message"_s);
+    app.find(u"commitWindow"_s)->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(app.find(u"commitWindow"_s)));
+    QTRY_VERIFY(isEnabled(app, u"commit"_s));
+    app.press(Qt::CTRL | Qt::Key_Return);
+    QTRY_COMPARE(app.subjects().value(0), u"Message"_s);
+    QCOMPARE(repository.id(u"main"_s), head);
 }
 
 APP_TEST_MAIN(TestCommitWindow)

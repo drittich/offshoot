@@ -71,7 +71,8 @@ private:
     bool canPush() const;
     /// Asks first if that would amend a commit that is on a remote. With @p thenPush, pushes the branch once the commit exists.
     void commit(bool thenPush);
-    void runCommit(bool thenPush);
+    /// Commits, if HEAD is still as in @p head.
+    void runCommit(bool thenPush, const Head &head);
 
     /// Reads the files again.
     void reload();

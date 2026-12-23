@@ -45,6 +45,7 @@ private Q_SLOTS:
     void conflictShowsNoticeUntilContinued();
     void squashConflictHasNothingToContinue();
     void failureIsExplained();
+    void refusesIfHeadHasMoved();
     void failedHookLeavesMergeToContinue();
     void recognisesMergeStartedOutside();
     void recognisesMergeInLinkedWorktree();
@@ -712,6 +713,24 @@ void TestMerge::recognisesOtherOperations()
     const bool canBeFinished = command.first() == u"cherry-pick"_s || command.first() == u"revert"_s;
     QCOMPARE(noticeButton(app, u"Continue"_s) != nullptr, canBeFinished);
     QCOMPARE(noticeButton(app, u"Abort…"_s) != nullptr, canBeFinished);
+    QCOMPARE(state(repository), before);
+}
+
+void TestMerge::refusesIfHeadHasMoved()
+{
+    const TestRepository repository = Fixtures::conflicting();
+    repository.git({u"branch"_s, u"release"_s, u"topic~1"_s});
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+
+    app.clickCommit(u"Topic work"_s);
+    app.press(Qt::CTRL | Qt::Key_M);
+    QVERIFY(app.shows(u"mergeDialog"_s));
+    repository.git({u"switch"_s, u"--quiet"_s, u"release"_s});
+    const QString before = state(repository);
+    app.press(Qt::Key_Return);
+
+    QTRY_VERIFY2(failure(app).contains(u"HEAD has changed"_s), qPrintable(failure(app) + app.message()));
     QCOMPARE(state(repository), before);
 }
 

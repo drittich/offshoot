@@ -88,11 +88,12 @@ void pull(MainWindow *window, const PullSource &source, PullAction action)
             if (!window->isVisible()) {
                 return; // The user closed it during the fetch.
             }
+            const Head now{.branch = head.branch, .commit = fetched.currentCommit, .shortCommit = {}};
             // Unlike a merge, a rebase needs a clean working tree even if the branch only has to move forward.
             if (action == PullAction::Rebase && !fetched.canFastForward) {
-                rebaseOntoFetched(window, {.branch = head.branch, .commit = fetched.currentCommit, .shortCommit = {}}, fetched, name);
+                rebaseOntoFetched(window, now, fetched, name);
             } else {
-                merge(window, {.revision = fetched.revision, .text = name, .name = name}, MergeMode::FastForward, head.branch);
+                merge(window, {.revision = fetched.revision, .text = name, .name = name}, MergeMode::FastForward, now);
             }
         });
 }
