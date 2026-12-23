@@ -62,15 +62,15 @@ void RevisionGrid::clear()
 void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Head &head)
 {
     m_rowsAreOld = true;
-    if (m_wantedCommit.isEmpty()) {
-        const std::optional<Commit> selected = selectedCommit();
-        m_wantedCommit = selected ? selected->id : head.commit;
-    }
     m_history = repository->loadHistory(
         head,
-        [this](const QList<Commit> &commits) {
+        [this, head](const QList<Commit> &commits) {
             const bool first = std::exchange(m_rowsAreOld, false);
             if (first) {
+                if (m_wantedCommit.isEmpty()) {
+                    const std::optional<Commit> selected = selectedCommit();
+                    m_wantedCommit = selected ? selected->id : head.commit;
+                }
                 m_model->clear();
             }
             const int firstRow = m_model->rowCount();

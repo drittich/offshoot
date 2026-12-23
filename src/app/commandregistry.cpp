@@ -6,9 +6,15 @@
 #include <KToolBar>
 
 #include <QAction>
+#include <QApplication>
+#include <QComboBox>
 #include <QIcon>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 
 namespace
 {
@@ -40,7 +46,7 @@ CommandRegistry::CommandRegistry(KMainWindow *window)
     , m_window(window)
     , m_actions(new KActionCollection(this))
 {
-    m_actions->addAssociatedWidget(window);
+    qApp->installEventFilter(this);
 }
 
 QAction *CommandRegistry::add(const Command &command)
@@ -53,6 +59,16 @@ QAction *CommandRegistry::add(const Command &command)
     });
     m_actions->addAction(command.id, action);
     m_actions->setDefaultShortcuts(action, command.shortcuts);
+    if (command.panel) {
+        action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        command.panel->addAction(action);
+        m_panelActions.insert(command.panel, action);
+        connect(command.panel, &QObject::destroyed, this, [this, panel = command.panel] {
+            m_panelActions.remove(panel);
+        });
+    } else {
+        m_window->addAction(action);
+    }
 
     if (command.isAvailable) {
         m_availability.insert(action, command.isAvailable);
@@ -79,6 +95,81 @@ void CommandRegistry::updateAvailability()
     for (const auto &[action, isAvailable] : m_availability.asKeyValueRange()) {
         action->setEnabled(isAvailable());
     }
+}
+
+namespace
+{
+/// Whether the widget uses keys for editing text. It then gets each key first.
+bool isTextField(const QWidget *widget)
+{
+    if (const auto *line = qobject_cast<const QLineEdit *>(widget)) {
+        return !line->isReadOnly();
+    }
+    if (const auto *text = qobject_cast<const QTextEdit *>(widget)) {
+        return !text->isReadOnly();
+    }
+    if (const auto *text = qobject_cast<const QPlainTextEdit *>(widget)) {
+        return !text->isReadOnly();
+    }
+    if (const auto *combo = qobject_cast<const QComboBox *>(widget)) {
+        return combo->isEditable();
+    }
+    return qobject_cast<const QAbstractSpinBox *>(widget);
+}
+
+bool matches(const QKeyEvent &event, const QList<QKeySequence> &shortcuts)
+{
+    const Qt::KeyboardModifiers modifiers = event.modifiers() & ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
+    const auto key = Qt::Key(event.key());
+    if (shortcuts.contains(QKeySequence(modifiers | key))) {
+        return true;
+    }
+    // Shift may only have been needed to type the symbol, as with Ctrl++.
+    const bool symbol = key < Qt::Key_Escape && !QChar::isLetter(uint(key)) && key != Qt::Key_Space;
+    return symbol && (modifiers & Qt::ShiftModifier) && shortcuts.contains(QKeySequence((modifiers & ~Qt::ShiftModifier) | key));
+}
+}
+
+QAction *CommandRegistry::panelAction(QWidget *focused, const QKeyEvent &event) const
+{
+    for (QWidget *widget = focused; widget && widget != m_window; widget = widget->isWindow() ? nullptr : widget->parentWidget()) {
+        const auto [begin, end] = m_panelActions.equal_range(widget);
+        for (auto it = begin; it != end; ++it) {
+            if (matches(event, it.value()->shortcuts())) {
+                return it.value();
+            }
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Gives panels priority. Left to itself, Qt would find a key used by both a panel and the window
+ * ambiguous and run neither.
+ *
+ * Qt first offers each key to the focused widget and its parents as a ShortcutOverride. Accepting that
+ * keeps Qt's own shortcuts out of it, and the key press that follows runs the command. A text field is
+ * passed over, so it can claim what it uses for editing before the offer reaches its parent.
+ */
+bool CommandRegistry::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress) || m_panelActions.isEmpty() || !watched->isWidgetType()) {
+        return false;
+    }
+    auto *widget = static_cast<QWidget *>(watched);
+    if (isTextField(widget) || QApplication::activePopupWidget()) {
+        return false;
+    }
+    auto *keyEvent = static_cast<QKeyEvent *>(event);
+    QAction *action = panelAction(widget, *keyEvent);
+    if (!action) {
+        return false;
+    }
+    keyEvent->accept();
+    if (event->type() == QEvent::KeyPress && (!keyEvent->isAutoRepeat() || action->autoRepeat())) {
+        action->trigger(); // Does nothing if the command isn't available.
+    }
+    return true;
 }
 
 QMenu *CommandRegistry::menu(MenuId id)
