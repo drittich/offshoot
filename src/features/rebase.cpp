@@ -219,7 +219,7 @@ void addRebase(MainWindow *window)
     const QString icon = QStringLiteral("vcs-merge");
     window->commands()->add({
         .id = QStringLiteral("branch.rebase"),
-        .text = i18nc("@action", "R&ebase Current Branch…"),
+        .text = i18nc("@action", "&Rebase Current Branch…"),
         .icon = icon,
         .shortcuts = {Qt::CTRL | Qt::SHIFT | Qt::Key_E},
         .menu = MenuId::Commands,

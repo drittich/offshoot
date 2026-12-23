@@ -71,7 +71,7 @@ void addFileTree(MainWindow *window)
     });
     window->commands()->add({
         .id = QStringLiteral("navigate.findFile"),
-        .text = i18nc("@action", "&Find File…"),
+        .text = i18nc("@action", "F&ind File…"),
         .icon = QStringLiteral("edit-find"),
         .shortcuts = {Qt::CTRL | Qt::SHIFT | Qt::Key_F},
         .menu = MenuId::Navigate,

@@ -178,7 +178,7 @@ void addPull(MainWindow *window)
     });
     commands->add({
         .id = QStringLiteral("remote.quickPull"),
-        .text = i18nc("@action", "Quick P&ull"),
+        .text = i18nc("@action", "Quick Pu&ll"),
         .icon = icon,
         .shortcuts = {Qt::CTRL | Qt::SHIFT | Qt::Key_P},
         .menu = MenuId::Commands,
@@ -189,7 +189,7 @@ void addPull(MainWindow *window)
     });
     commands->add({
         .id = QStringLiteral("remote.defaultPull"),
-        .text = i18nc("@action", "Quick Pull &or Fetch"),
+        .text = i18nc("@action", "Qu&ick Pull or Fetch"),
         .icon = icon,
         .shortcuts = {Qt::Key_F8},
         .menu = MenuId::Commands,

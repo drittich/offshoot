@@ -136,7 +136,7 @@ void CompareCommits::addCommands()
 
     commands->add({
         .id = QStringLiteral("compare.workingDirectory"),
-        .text = i18nc("@action", "Compare to &Working Directory"),
+        .text = i18nc("@action", "Compare to Wor&king Directory"),
         .icon = QStringLiteral("vcs-diff"),
         .shortcuts = {Qt::CTRL | Qt::Key_D},
         .panel = grid,
@@ -148,7 +148,7 @@ void CompareCommits::addCommands()
 
     QAction *mark = commands->add({
         .id = QStringLiteral("compare.selectBase"),
-        .text = i18nc("@option:check", "Select as Comparison Bas&e"),
+        .text = i18nc("@option:check", "Se&lect as Comparison Base"),
         .icon = {},
         .shortcuts = {Qt::CTRL | Qt::Key_L},
         .panel = grid,
@@ -166,7 +166,7 @@ void CompareCommits::addCommands()
 
     commands->add({
         .id = QStringLiteral("compare.toBase"),
-        .text = i18nc("@action", "&Compare to Base"),
+        .text = i18nc("@action", "Comp&are to Base"),
         .icon = {},
         .shortcuts = {Qt::CTRL | Qt::Key_R},
         .panel = grid,
@@ -181,7 +181,7 @@ void CompareCommits::addCommands()
     });
     m_swap = commands->add({
         .id = QStringLiteral("compare.swap"),
-        .text = i18nc("@action", "&Swap Base and Target"),
+        .text = i18nc("@action", "Swap Base a&nd Target"),
         .icon = QStringLiteral("exchange-positions"),
         .shortcuts = {},
         .menu = MenuId::Commit,

@@ -202,7 +202,7 @@ void addUnfinishedOperation(MainWindow *window)
     const auto conflictWindow = std::make_shared<QPointer<ConflictWindow>>();
     QAction *resolveAction = commands->add({
         .id = QStringLiteral("operation.resolve"),
-        .text = i18nc("@action", "&Resolve Conflicts…"),
+        .text = i18nc("@action", "Resol&ve Conflicts…"),
         .icon = QStringLiteral("vcs-conflicting"),
         .shortcuts = {},
         .menu = MenuId::Commands,
@@ -219,7 +219,7 @@ void addUnfinishedOperation(MainWindow *window)
     });
     QAction *continueAction = commands->add({
         .id = QStringLiteral("operation.continue"),
-        .text = i18nc("@action", "Continue &Operation"),
+        .text = i18nc("@action", "Co&ntinue Operation"),
         .icon = QStringLiteral("dialog-ok-apply"),
         .shortcuts = {},
         .menu = MenuId::Commands,

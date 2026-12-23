@@ -105,7 +105,7 @@ void addFamilyCommands(MainWindow *window)
     const auto last = [](const QList<Revision> &parents) {
         return parents.last();
     };
-    addParent(QStringLiteral("grid.parent"), i18nc("@action", "Go to &Parent"), Qt::CTRL | Qt::Key_P, first);
+    addParent(QStringLiteral("grid.parent"), i18nc("@action", "Go to Pa&rent"), Qt::CTRL | Qt::Key_P, first);
     window->commands()->add({
         .id = QStringLiteral("grid.child"),
         .text = i18nc("@action", "Go to C&hild"),
@@ -117,7 +117,7 @@ void addFamilyCommands(MainWindow *window)
         .run = [grid] { grid->selectRevision(*grid->nearestChild()); },
         .isAvailable = [grid] { return grid->nearestChild().has_value(); },
     });
-    addParent(QStringLiteral("grid.firstParent"), i18nc("@action", "Go to &First Parent"), Qt::CTRL | Qt::Key_Left, first);
+    addParent(QStringLiteral("grid.firstParent"), i18nc("@action", "Go to Fir&st Parent"), Qt::CTRL | Qt::Key_Left, first);
     addParent(QStringLiteral("grid.lastParent"), i18nc("@action", "Go to L&ast Parent"), Qt::CTRL | Qt::Key_Right, last);
 }
 
@@ -171,7 +171,7 @@ void addSearchCommands(MainWindow *window)
             .isAvailable = [search] { return search->hasText(); },
         });
     };
-    addFind(QStringLiteral("grid.nextMatch"), i18nc("@action of the text typed in the grid", "&Next Match"), Qt::ALT | Qt::Key_Down, &QuickSearch::findNext);
+    addFind(QStringLiteral("grid.nextMatch"), i18nc("@action of the text typed in the grid", "Ne&xt Match"), Qt::ALT | Qt::Key_Down, &QuickSearch::findNext);
     addFind(QStringLiteral("grid.previousMatch"), i18nc("@action", "Pre&vious Match"), Qt::ALT | Qt::Key_Up, &QuickSearch::findPrevious);
     QObject::connect(search, &QuickSearch::hasTextChanged, commands, &CommandRegistry::updateAvailability);
 }

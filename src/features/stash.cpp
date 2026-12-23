@@ -102,7 +102,7 @@ void addStash(MainWindow *window)
     CommandRegistry *commands = window->commands();
     commands->add({
         .id = QStringLiteral("stash.create"),
-        .text = i18nc("@action", "&Stash Changes…"),
+        .text = i18nc("@action", "Stash Chan&ges…"),
         .icon = QStringLiteral("vcs-stash"),
         .shortcuts = {Qt::CTRL | Qt::ALT | Qt::Key_Up},
         .menu = MenuId::Commands,
@@ -114,7 +114,7 @@ void addStash(MainWindow *window)
     });
     commands->add({
         .id = QStringLiteral("stash.popLatest"),
-        .text = i18nc("@action", "&Pop Latest Stash"),
+        .text = i18nc("@action", "Pop Lat&est Stash"),
         .icon = QStringLiteral("vcs-stash-pop"),
         .shortcuts = {Qt::CTRL | Qt::ALT | Qt::Key_Down},
         .menu = MenuId::Commands,
@@ -143,7 +143,7 @@ void addStash(MainWindow *window)
     addToRefMenu(QStringLiteral("stash.pop"), i18nc("@action", "&Pop Stash"), QStringLiteral("vcs-stash-pop"), [window](const Ref &stash) {
         pop(window, stash, false);
     });
-    addToRefMenu(QStringLiteral("stash.drop"), i18nc("@action", "Dr&op Stash…"), QStringLiteral("edit-delete"), [window](const Ref &stash) {
+    addToRefMenu(QStringLiteral("stash.drop"), i18nc("@action", "Drop &Stash…"), QStringLiteral("edit-delete"), [window](const Ref &stash) {
         drop(window, stash);
     });
 }

@@ -6,11 +6,39 @@
 
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRadioButton>
+
+namespace
+{
+/// Lets Tab stop only at the chosen one of several radio buttons, wherever it comes from. Qt itself does so only once one of
+/// them has had the focus. Before that, Tab can stop at another one and then leave the chosen one out.
+void tabToChosenOptions(const QDialog *dialog)
+{
+    const QList<QRadioButton *> options = dialog->findChildren<QRadioButton *>();
+    for (QRadioButton *option : options) {
+        const auto choose = [option] {
+            const QList<QRadioButton *> choices = option->parentWidget()->findChildren<QRadioButton *>(Qt::FindDirectChildrenOnly);
+            for (QRadioButton *choice : choices) {
+                choice->setFocusPolicy(choice == option ? Qt::StrongFocus : Qt::ClickFocus);
+            }
+        };
+        if (option->isChecked()) {
+            choose();
+        }
+        QObject::connect(option, &QRadioButton::toggled, option, [choose](bool isChosen) {
+            if (isChosen) {
+                choose();
+            }
+        });
+    }
+}
+}
 
 void openActionDialog(MainWindow *window, QDialog *dialog)
 {
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     QObject::connect(window, &MainWindow::repositoryChanged, dialog, &QDialog::reject);
+    tabToChosenOptions(dialog);
     dialog->open();
 }
 
