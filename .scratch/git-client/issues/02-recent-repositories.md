@@ -1,6 +1,6 @@
 # 02: Start view and recent repositories
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: ../spec.md (user stories 5, 6, 7, 8)
 
