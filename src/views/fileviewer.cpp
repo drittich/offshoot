@@ -177,6 +177,7 @@ FileViewer::FileViewer(QWidget *parent)
     m_imagePage->setFocusPolicy(Qt::StrongFocus);
 
     m_pages->addWidget(m_text);
+    setFocusProxy(m_text);
     m_pages->addWidget(m_imagePage);
     m_pages->addWidget(m_noticePage);
     m_pages->setCurrentWidget(m_noticePage);
@@ -273,6 +274,7 @@ void FileViewer::showPage(QWidget *page)
     QWidget *previous = m_pages->currentWidget();
     const bool hadFocus = previous->hasFocus() || previous->isAncestorOf(QApplication::focusWidget());
     m_pages->setCurrentWidget(page);
+    setFocusProxy(page);
     if (hadFocus) {
         page->setFocus();
     }

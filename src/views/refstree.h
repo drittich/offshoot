@@ -38,8 +38,9 @@ public:
 Q_SIGNALS:
     void loaded(const Refs &refs);
     void loadFailed(const GitError &error);
-    /// The user chose a ref. This is its commit, or for a stash the commit it was made on.
+    /// The user chose a branch or tag. This is its commit.
     void commitChosen(const QString &commit);
+    void stashChosen(const Ref &stash);
     /// selectedRef() may have changed.
     void selectedRefChanged();
     /// The user double-clicked the selected ref.

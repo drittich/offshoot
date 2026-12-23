@@ -1,4 +1,5 @@
 #include "features/features.h"
+#include "features/shownstash.h"
 
 #include "app/commandregistry.h"
 #include "features/comparecommits.h"
@@ -32,6 +33,16 @@ void showUncommitted(MainWindow *window, DiffPanel *panel, const Revision &revis
         from = head;
     }
     panel->showComparisons(window->repository(), {{title, {.from = from, .to = revision}}});
+}
+
+/// Shows what a stash holds: the changes to tracked files, then the untracked files.
+void showStash(MainWindow *window, DiffPanel *panel, const Ref &stash)
+{
+    QList<DiffPanel::Group> groups{{i18nc("@title:group message of a stash", "Stash: %1", stash.message), {.from = stash.base, .to = stash.commit}}};
+    if (!stash.untracked.isEmpty()) {
+        groups.append({i18nc("@title:group", "Untracked files"), {.from = {}, .to = stash.untracked}});
+    }
+    panel->showComparisons(window->repository(), groups);
 }
 
 /// Compares the selected commit with each of its parents.
@@ -97,12 +108,29 @@ void addDiff(MainWindow *window)
     window->viewerCommands()->addViewer(panel->viewer());
     window->detailTabs()->addTab(panel, QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@title:tab", "Diff"));
 
+    auto *shownStash = new ShownStash(window);
     auto *compare = new CompareCommits(window);
     auto *bar = new ComparisonBar(compare->swapAction(), compare->stopAction());
     bar->hide();
     panel->addBar(bar);
-    QObject::connect(compare, &CompareCommits::changed, panel, [=] {
-        showSelection(window, panel, bar, compare);
+    const auto show = [=] {
+        if (const std::optional<Ref> stash = shownStash->stash()) {
+            bar->hide();
+            showStash(window, panel, *stash);
+        } else {
+            showSelection(window, panel, bar, compare);
+        }
+    };
+    QObject::connect(compare, &CompareCommits::changed, panel, show);
+    QObject::connect(shownStash, &ShownStash::changed, panel, show);
+    // Comparing ends showing a stash and the other way round.
+    QObject::connect(compare, &CompareCommits::requested, shownStash, &ShownStash::clear);
+    QObject::connect(shownStash, &ShownStash::chosen, compare, [window, panel, compare] {
+        if (compare->sides()) {
+            compare->stop();
+        }
+        // The focus stays in the left panel.
+        window->detailTabs()->setCurrentWidget(panel);
     });
     QObject::connect(compare, &CompareCommits::requested, panel, [window, panel] {
         // The focus stays in the grid, where the next commit to compare is chosen.

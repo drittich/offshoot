@@ -6,6 +6,7 @@
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
 #include "repository/diff.h"
+#include "repository/filehistory.h"
 #include "repository/filestamp.h"
 #include "repository/historyfilter.h"
 #include "repository/merge.h"
@@ -95,6 +96,12 @@ public:
      */
     Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
 
+    /**
+     * Finds the commits that changed one file, under all the names it has had. If @p file is in the history of
+     * @p head, that includes later changes, and otherwise only those up to @p file.
+     */
+    Request loadFileHistory(const FileRevision &file, const Head &head, Callback<FileHistory> done) const;
+
     /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
     Request findCommit(const QString &text, Callback<CommitMatch> done) const;
 
@@ -135,6 +142,23 @@ public:
     void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
     /// Finds the other working tree that has a branch checked out. An empty path means that none has.
     Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
+
+    /// Lists the files that a stash holds changes to, including its untracked files.
+    Request loadStashFiles(const Ref &stash, Callback<QList<QByteArray>> done) const;
+    /**
+     * Stashes the changes to tracked files, and the untracked files if asked. Does nothing if there are none.
+     * Without a message, Git describes the stash by its commit. Fails while another operation is unfinished.
+     */
+    void stash(const QString &message, bool includeUntracked, Callback<void> done) const;
+    /**
+     * Puts a stash's changes back into the working tree and keeps the stash. Like the two below, it finds the stash by
+     * its commit, whatever its number is by now, and fails if it is gone. If the changes conflict, it fails and leaves
+     * the conflicts in the working tree. Otherwise a failure changes nothing.
+     */
+    void applyStash(const Ref &stash, Callback<void> done) const;
+    /// Applies a stash, then drops it if there were no conflicts. With @p onlyIfLatest, fails if there is a newer one.
+    void popStash(const Ref &stash, bool onlyIfLatest, Callback<void> done) const;
+    void dropStash(const Ref &stash, Callback<void> done) const;
 
     /// Finds the untracked and ignored files that a hard reset to @p commit replaces with files of its own.
     Request loadUntrackedInTheWay(const QString &commit, Callback<QList<ChangedFile>> done) const;
@@ -214,6 +238,8 @@ public:
 
     /// Lists every file of a commit, in Git's order, in which the files of a folder are always next to each other.
     Request loadTree(const QString &commit, Callback<QList<TreeFile>> done) const;
+    /// Finds one file of a commit, or nothing if the commit doesn't have it.
+    Request loadTreeFile(const FileRevision &file, Callback<std::optional<TreeFile>> done) const;
     /// Reads the contents of a file from its blob id, or nothing if they have more than @p sizeLimit bytes.
     Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
     /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.
