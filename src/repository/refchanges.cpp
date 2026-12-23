@@ -46,13 +46,9 @@ Request Repository::loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback
     return Request(request);
 }
 
-void Repository::createBranch(const QString &name, const QString &commit, bool checkOut, Callback<void> done) const
+void Repository::createBranch(const QString &name, const QString &commit, Callback<void> done) const
 {
-    if (checkOut) {
-        change({"switch", "--no-track", "--create", name.toUtf8(), commit.toLatin1()}, done);
-    } else {
-        change({"branch", "--no-track", "--", name.toUtf8(), commit.toLatin1()}, done);
-    }
+    change({"branch", "--no-track", "--", name.toUtf8(), commit.toLatin1()}, done);
 }
 
 void Repository::renameBranch(const Ref &branch, const QString &name, Callback<void> done) const

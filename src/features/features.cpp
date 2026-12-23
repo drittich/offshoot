@@ -8,6 +8,7 @@ void addFeatures(MainWindow *window)
     addDiff(window);
     addRefs(window);
     addBranchAndTagCommands(window);
+    addCheckout(window);
     addGridFilters(window);
     addWorkingTree(window);
 }
