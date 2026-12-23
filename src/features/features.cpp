@@ -5,6 +5,7 @@ void addFeatures(MainWindow *window)
     addRepositoryCommands(window);
     addLayoutCommands(window);
     addCommitDetails(window);
+    addDiff(window);
     addRefs(window);
     addBranchAndTagCommands(window);
     addGridFilters(window);

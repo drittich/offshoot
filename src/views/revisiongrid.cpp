@@ -278,6 +278,12 @@ QList<Commit> RevisionGrid::childrenOf(const QString &id) const
     return m_model->childrenOf(id);
 }
 
+std::optional<Commit> RevisionGrid::findCommit(const QString &id) const
+{
+    const int row = m_model->rowOf(id);
+    return row < 0 ? std::nullopt : std::optional(m_model->commitAt(row));
+}
+
 void RevisionGrid::updateSelectedCommit()
 {
     // Qt reports the current row and the selection one after the other, so for a moment they disagree.

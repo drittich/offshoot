@@ -115,6 +115,21 @@ The repository may change while the user is thinking. Where that could lose some
 - `RevisionGrid::selectCommit(id)` selects a commit, waiting for it if the history is still loading.
 - A stash's `stash@{n}` changes when another is added or dropped; its `commit` doesn't.
 
+## File lists and diffs
+
+These views are shared, and know nothing of the grid or of a commit's parents:
+
+- `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows. That is right for commits, which never change, but a comparison with the index or the working directory will need to be read again.
+- `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`.
+- `FileViewer` shows a `FileDiff` as text in its `TextView`, or describes a change that has no useful text.
+- `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
+
+`features/diff.cpp` decides what to compare for the selected commit.
+
+`FileDiff::patch` holds the exact bytes from Git. `FileDiff::lines` covers all of them, and entry *n* is text block *n* of the `TextView`. Build patches from `patch`, never from the displayed text, which has carriage returns hidden and undisplayable characters replaced.
+
+In tests, `TextView`'s accessible description gives the kind and numbers of the line the cursor is on.
+
 ## Filter the grid
 
 - `HistoryFilter` says which part of the history a `RevisionGrid` shows. To change one condition, copy `grid->filter()`, change it and pass it to `grid->setFilter()`, which reads the history again.

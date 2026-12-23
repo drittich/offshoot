@@ -1,6 +1,6 @@
 # 16: Create, rename and delete branches and tags
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04, 05
 Spec: ../spec.md (user stories 16, 51, 87, 88, 89, 90, 128, 129, 130)
 
