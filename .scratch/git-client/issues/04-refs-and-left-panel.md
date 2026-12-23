@@ -1,6 +1,6 @@
 # 04: Ref labels and the left panel
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: ../spec.md (user stories 21, 22, 45, 46, 47, 48, 49)
 
