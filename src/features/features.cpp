@@ -3,4 +3,5 @@
 void addFeatures(MainWindow *window)
 {
     addRepositoryCommands(window);
+    addLayoutCommands(window);
 }
