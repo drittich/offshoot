@@ -20,6 +20,8 @@ void setUpApplication()
     // Lets the desktop match windows to the launcher entry, and so find their icon.
     about.setDesktopFileName(QString::fromLatin1(AppInfo::id));
     KAboutData::setApplicationData(about);
+    // Other desktops' themes lack many of the icons.
+    QIcon::setFallbackThemeName(QStringLiteral("breeze"));
     QApplication::setWindowIcon(QIcon::fromTheme(QString::fromLatin1(AppInfo::id)));
 }
 
@@ -29,6 +31,7 @@ MainWindow *launchMainWindow(const QStringList &arguments)
     parser.addPositionalArgument(QStringLiteral("path"), i18n("Repository to open, or any folder inside it."), QStringLiteral("[path]"));
     KAboutData::applicationData().setupCommandLine(&parser);
     parser.process(arguments);
+    KAboutData::applicationData().processCommandLine(&parser); // Options such as --license, which end the app.
 
     auto *window = new MainWindow;
     window->show();

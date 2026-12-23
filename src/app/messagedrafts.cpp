@@ -1,5 +1,7 @@
 #include "app/messagedrafts.h"
 
+#include "app/settingssync.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -45,7 +47,7 @@ void write(KConfigGroup group, const QList<MessageDraft> &drafts)
         group.writeEntry(purposesKey, purposes);
         group.writeEntry(textsKey, texts);
     }
-    group.syncNow();
+    syncSettings(group);
 }
 }
 

@@ -363,6 +363,11 @@ void MainWindow::showClosing()
     m_message->setMessageType(KMessageWidget::Information);
 }
 
+void MainWindow::addNotice(QWidget *notice)
+{
+    qobject_cast<QVBoxLayout *>(centralWidget()->layout())->insertWidget(0, notice);
+}
+
 void MainWindow::addSecondaryWindow(SecondaryWindow *window)
 {
     m_secondaryWindows.removeAll(nullptr);

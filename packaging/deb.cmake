@@ -1,0 +1,17 @@
+# "cpack -G DEB" makes the package for Debian and Ubuntu; packaging/build-releases.sh runs it there.
+set(CPACK_PACKAGE_NAME ${APP_NAME})
+set(CPACK_PACKAGE_VERSION ${APP_VERSION})
+set(CPACK_PACKAGE_CONTACT "https://github.com/${APP_REPOSITORY}")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/${APP_REPOSITORY}")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Browse and manage Git repositories")
+set(CPACK_PACKAGE_DESCRIPTION "${APP_DISPLAY_NAME} is a graphical Git client for the KDE desktop.")
+set(CPACK_PACKAGE_FILE_NAME "${APP_NAME}_${APP_VERSION}_${APP_PACKAGE}")
+string(REGEX REPLACE "\\.deb$" "" CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_FILE_NAME}")
+set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+set(CPACK_STRIP_FILES ON)
+set(CPACK_DEBIAN_PACKAGE_SECTION "vcs")
+# The linked libraries are found by themselves. This is what can't be seen: programs that the app runs, and plugins.
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "git (>= 1:2.45), hicolor-icon-theme, qt6-svg-plugins")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "breeze-icon-theme, ksshaskpass, pkexec, qt6-wayland, xdg-utils")
+include(CPack)

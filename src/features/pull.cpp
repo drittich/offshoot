@@ -5,6 +5,7 @@
 #include "features/remotes.h"
 
 #include "app/commandregistry.h"
+#include "app/settingssync.h"
 #include "views/operationnotice.h"
 #include "views/refstree.h"
 #include "windows/actiondialogs.h"
@@ -48,7 +49,7 @@ void setDefaultAction(PullAction action)
     const char *stored = action == PullAction::Merge ? "merge" : action == PullAction::Rebase ? "rebase" : "fetch";
     KConfigGroup group = settings();
     group.writeEntry(defaultActionKey, stored);
-    group.syncNow();
+    syncSettings(group);
 }
 
 PullAction configuredAction(const Remotes &remotes, const QString &branch)

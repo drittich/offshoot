@@ -6,7 +6,7 @@ Spec: ../spec.md (user stories 18, 125, 126, 127)
 
 ## What to build
 
-All the Git Extensions keys in the spec work where I expect, I can change any of them, and the finished app looks at home in KDE.
+All the keys in the spec work where I expect, I can change any of them, and the finished app looks at home in KDE.
 
 ## Acceptance criteria
 

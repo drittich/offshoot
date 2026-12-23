@@ -10,7 +10,7 @@
 | `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/`, and `Request` and `GitError` from `git/` |
 | `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. `ActionRunner` runs changes; the dialogs are here too. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
-| `src/app/` | Startup, `CommandRegistry`, `RecentRepositories`, `MessageDrafts` and `ShortcutSettings` (stored settings), `windowcommands.cpp` (the commands of the other windows) and the generated `appinfo.h`. | |
+| `src/app/` | Startup, `CommandRegistry`, `Updater`, `RecentRepositories`, `MessageDrafts` and `ShortcutSettings` (stored settings), `windowcommands.cpp` (the commands of the other windows) and the generated `appinfo.h`. | |
 
 `src/**` and `tests/test_*.cpp` are globbed, so a new file needs no CMake edit. The application's name is set at the top of the root `CMakeLists.txt`; in C++ use `AppInfo`, never a literal.
 
@@ -314,12 +314,21 @@ The developer's machine may have KDE Frameworks libraries of different versions,
 
 For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Recommends:` if the app works without it.
 
+## Updates
+
+`Updater` asks GitHub for the latest release, checks the package's SHA-256 checksum against the one that GitHub lists, and lets the system's package manager install it through `pkexec`. `features/help.cpp` has the menu and the notice. A build that isn't in a package never looks by itself, and only offers the release page. GitHub shows releases only if the repository is public.
+
+Tests never use the network: `TestEnvironment` clears the server, and `tests/test_updates.cpp` sets one of its own, with stand-ins for `pkexec` and `dnf`.
+
 ## Packaging
 
 - `packaging/build-rpm.sh` fills in `packaging/app.spec.in` from the values at the top of the root `CMakeLists.txt` and builds the last commit into `build/rpm/`. With `--quick`, it leaves out the tests.
 - Packages are built with link-time optimisation. `tests/CMakeLists.txt` turns it off for the test programs, because linking each would optimise the whole application again.
 - `data/` holds the launcher entry, software-centre metadata and icon. They install under `APP_ID`, which the app also sets as its desktop file name so that Plasma matches windows to the launcher entry.
 - `packaging/check-rpm.sh` tests the last commit in throwaway podman containers: build, `rpmlint`, install, open a repository, uninstall. It changes nothing on your machine except for keeping podman's Fedora base image. Run it after changing dependencies or installed files.
+- `packaging/build-releases.sh` builds, tests and tries out the packages for Fedora, openSUSE Tumbleweed, Debian, Ubuntu and Arch in containers, from the last commit. openSUSE shares `app.spec.in` with Fedora; `deb.cmake` and `PKGBUILD.in` are for the others. Add a new dependency to all of them, and to `prepare` in the script.
+- `packaging/publish-release.sh` puts those packages on GitHub as a release. Raise `APP_VERSION` first: installed copies offer only a higher one.
+- Each package is built with `APP_PACKAGE`, the end of its file name. `Updater` picks the file of a release that ends in it, so the names must not change.
 - `APP_ID` is a placeholder. The licence is MIT: `LICENSE` has the text, `APP_LICENSE` its SPDX id, and `setUpApplication` tells KDE.
 
 ## File lists and diffs

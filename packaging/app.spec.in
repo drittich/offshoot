@@ -12,12 +12,22 @@ Source0:        %{name}-%{version}.tar.gz
 
 # Build dependencies. Keep in step with find_package() in CMakeLists.txt.
 BuildRequires:  cmake
-BuildRequires:  extra-cmake-modules
 BuildRequires:  gcc-c++
 BuildRequires:  gettext
+%if 0%{?suse_version}
+BuildRequires:  kf6-extra-cmake-modules
+BuildRequires:  AppStream
+BuildRequires:  glib2-tools
+BuildRequires:  hicolor-icon-theme
+BuildRequires:  ninja
+%else
+BuildRequires:  appstream
+BuildRequires:  extra-cmake-modules
+BuildRequires:  glib2
 BuildRequires:  kf6-rpm-macros
 BuildRequires:  ninja-build
-BuildRequires:  cmake(KF6Config) >= 6.33
+%endif
+BuildRequires:  cmake(KF6Config) >= 6.12
 BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6I18n)
 BuildRequires:  cmake(KF6SyntaxHighlighting)
@@ -25,26 +35,40 @@ BuildRequires:  cmake(KF6WidgetsAddons)
 BuildRequires:  cmake(KF6XmlGui) >= 6.12
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6Gui)
+BuildRequires:  cmake(Qt6Network)
 %if %{with tests}
 BuildRequires:  cmake(Qt6Test)
 %endif
 BuildRequires:  cmake(Qt6Widgets)
 # For the checks
-BuildRequires:  appstream
 BuildRequires:  desktop-file-utils
 BuildRequires:  git-core
-BuildRequires:  glib2
 BuildRequires:  xdg-utils
+
+# The end of the package's file name, by which the app finds its updates.
+%if 0%{?suse_version}
+%global package_suffix opensuse-tumbleweed.%{_arch}.rpm
+%else
+%global package_suffix %{?dist}.%{_arch}.rpm
+%endif
 
 # Runtime dependencies. rpmbuild finds the linked libraries by itself, so list only
 # what it can't see: programs the app runs, plugins, owners of shared folders, and
 # KDE Frameworks versions when the app needs a recent function.
 Requires:       git-core
 Requires:       hicolor-icon-theme
-Requires:       kf6-kconfig%{?_isa} >= 6.33
+%if ! 0%{?suse_version}
+# The app may use what was new in the version that it was built with.
+%global kconfig_version %(rpm -q --queryformat '%%{version}' kf6-kconfig-devel 2>/dev/null | grep -E '^[0-9.]+$' || echo 6.12)
+Requires:       kf6-kconfig%{?_isa} >= %{kconfig_version}
 Requires:       kf6-kxmlgui%{?_isa} >= 6.12
+%endif
+# Its icons, on desktops that have others.
+Recommends:     breeze-icon-theme
 # Asks for passwords when fetching.
 Recommends:     ksshaskpass
+# Installs updates.
+Recommends:     polkit
 # Opens files in other applications.
 Recommends:     xdg-utils
 
@@ -57,11 +81,21 @@ repository and shows its history.
 
 %build
 # The macro turns tests off unless told otherwise.
-%cmake_kf6 -DBUILD_TESTING:BOOL=%{?with_tests:ON}%{!?with_tests:OFF}
+%if 0%{?suse_version}
+%global __builder ninja
+%cmake_kf6 -DAPP_PACKAGE=%{package_suffix} -DBUILD_TESTING:BOOL=%{?with_tests:ON}%{!?with_tests:OFF}
+%kf6_build
+%else
+%cmake_kf6 -DAPP_PACKAGE=%{package_suffix} -DBUILD_TESTING:BOOL=%{?with_tests:ON}%{!?with_tests:OFF}
 %cmake_build
+%endif
 
 %install
+%if 0%{?suse_version}
+%kf6_install
+%else
 %cmake_install
+%endif
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/@APP_ID@.desktop

@@ -23,7 +23,7 @@ I can open a Commit window, choose which files to include, write a message and c
 
 - The window closes after a successful commit. While Git is still committing, it stays open, because the message is needed if a hook fails.
 - Corrected after the final review: nothing is committed if HEAD isn't where the window showed it, for example because another branch was checked out in a terminal. The message stays, and the window then shows the present branch. The same goes for fixup and squash commits.
-- Ctrl+Enter commits, as in Git Extensions; the spec's table doesn't list it. The Commit button is disabled when nothing is staged, the message is empty or still the template, or files are in conflict, and the reason is shown beside it. A merge can be committed without staged changes.
+- Ctrl+Enter commits; the spec's table doesn't list it. The Commit button is disabled when nothing is staged, the message is empty or still the template, or files are in conflict, and the reason is shown beside it. A merge can be committed without staged changes.
 - Stage All and Unstage All take the files shown, so a filter narrows them. Stage All leaves out files in conflict. Staging such a file by itself marks it as resolved, as in Git.
 - The template's comment lines are shown but not committed, unless `commit.cleanup` keeps them. Other lines that start with # are part of the message, so "#12 is fixed" works.
 - Add to .gitignore adds the exact path to the file in the root folder.

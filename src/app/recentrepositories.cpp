@@ -1,5 +1,7 @@
 #include "app/recentrepositories.h"
 
+#include "app/settingssync.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -30,7 +32,7 @@ void RecentRepositories::add(const QString &root)
     paths.prepend(root);
     group.writeEntry(pathsKey, paths);
     group.writeEntry(lastOpenKey, root);
-    group.syncNow();
+    syncSettings(group);
 }
 
 void RecentRepositories::remove(const QString &root)
@@ -42,7 +44,7 @@ void RecentRepositories::remove(const QString &root)
     if (group.readEntry(lastOpenKey, QString()) == root) {
         group.deleteEntry(lastOpenKey);
     }
-    group.syncNow();
+    syncSettings(group);
 }
 
 QString RecentRepositories::lastOpen()
@@ -54,5 +56,5 @@ void RecentRepositories::clearLastOpen()
 {
     KConfigGroup group = settings();
     group.deleteEntry(lastOpenKey);
-    group.syncNow();
+    syncSettings(group);
 }

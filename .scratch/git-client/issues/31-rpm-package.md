@@ -11,7 +11,7 @@ I can install the app on Fedora as an RPM and start it from the application laun
 ## Acceptance criteria
 
 - [x] An RPM builds from a clean checkout with documented commands and declares its runtime dependencies, including Git
-- [x] Installing it adds a launcher entry with an original icon; Git Extensions' name and artwork aren't used
+- [x] Installing it adds a launcher entry with an original icon
 - [x] The launcher entry and package metadata pass Fedora's standard validation tools
 - [x] The installed app opens a repository, and uninstalling leaves nothing behind except user settings
 - [x] If the app name is still undecided, the placeholder is used and noted in this ticket's comments

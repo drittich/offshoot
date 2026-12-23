@@ -1,14 +1,14 @@
-# Git client for Fedora KDE, modelled on Git Extensions
+# Git client for Fedora KDE
 
 Status: ready-for-agent
 
 ## Problem Statement
 
-I know Git Extensions well from Windows: its layout, its commit graph, its right-click menus and its keyboard shortcuts. It is not a practical option on my Fedora KDE desktop, and the Git clients that are available there arrange things differently and use different keys. I want to browse history, compare commits, trace who changed a line, manage branches, commit and sync without relearning a tool or dropping to the command line for routine work.
+I am used to a certain kind of Git client: a commit graph with panels around it, right-click menus and keyboard shortcuts for everything. The Git clients that are available on my Fedora KDE desktop arrange things differently and use different keys. I want to browse history, compare commits, trace who changed a line, manage branches, commit and sync without relearning a tool or dropping to the command line for routine work.
 
 ## Solution
 
-A native KDE desktop application that implements a subset of Git Extensions using a similar panel layout and, where possible, the same keys:
+A native KDE desktop application with that panel layout and those keys:
 
 - A left panel with a searchable tree of branches, remotes, tags and stashes.
 - A revision grid with the commit graph, ref labels, message, author, date and short SHA.
@@ -37,7 +37,7 @@ The reference images in the repo's examples folder are the guide for layout. The
 
 ### Layout and refresh
 
-12. As a Git Extensions user, I want the left panel, revision grid and lower tabs in their familiar positions, so that I don't have to relearn the layout.
+12. As a user, I want the left panel, revision grid and lower tabs in their familiar positions, so that I don't have to relearn the layout.
 13. As a developer, I want to resize panels and have sizes remembered, so that the window suits my screen.
 14. As a developer, I want to toggle the left panel (Ctrl+Alt+C), so that I can give the grid more room.
 15. As a developer, I want to refresh (F5), so that I can see changes made outside the app.
@@ -189,7 +189,7 @@ The reference images in the repo's examples folder are the guide for layout. The
 
 ### Keyboard, safety and settings
 
-125. As a Git Extensions user, I want its default shortcuts to work in the same contexts, so that my habits carry over.
+125. As a user, I want the default shortcuts below to work in their contexts, so that my habits carry over.
 126. As a developer, I want to view and change shortcuts, so that I can resolve clashes with my desktop.
 127. As a keyboard user, I want direct focus keys for each panel and full keyboard operation of menus and dialogs, so that I can work without a mouse.
 128. As a developer, I want actions that don't apply to be disabled, so that I'm not offered something that will fail.
@@ -207,13 +207,20 @@ The reference images in the repo's examples folder are the guide for layout. The
 137. As a developer, I want to remove a worktree after being warned about anything I would lose, so that I can clean up safely.
 138. As a developer, I want to clean up entries of worktrees whose folders are gone, so that their branches can be used again.
 
+### Version, updates and distributions
+
+139. As a user, I want to see the app's version, so that I know what I am running.
+140. As a user, I want to be told when a newer version is on GitHub and to install it from the app, so that I stay up to date without effort.
+141. As a user, I want to switch that check off, so that the app contacts nobody without my wish.
+142. As a user of another distribution, I want a package made for it, so that I can install the app there.
+
 ## Implementation Decisions
 
 ### Platform
 
 - C++ with Qt 6 Widgets and KDE Frameworks 6, built with CMake and Extra CMake Modules. Target the current Fedora KDE release on Wayland. The desktop UI uses Widgets, not QML.
 - Use KDE Frameworks for standard application concerns: actions and shortcut editing, configuration, icons, message banners, translated strings and syntax highlighting.
-- The application needs a name and its own icon. Until one is chosen, keep the name in a single place so it is easy to change. Do not use Git Extensions' name or artwork as the app's branding.
+- The application needs a name and its own icon. Until one is chosen, keep the name in a single place so it is easy to change.
 
 ### Git access
 
@@ -266,7 +273,7 @@ The reference images in the repo's examples folder are the guide for layout. The
 
 ### Keyboard shortcuts
 
-Defaults follow the current Git Extensions source. The same key can have different meanings in different contexts, so shortcuts are scoped to the focused panel or window; a focused panel takes priority over the main window. Single-letter shortcuts must never fire while a text field has focus.
+The same key can have different meanings in different contexts, so shortcuts are scoped to the focused panel or window; a focused panel takes priority over the main window. Single-letter shortcuts must never fire while a text field has focus.
 
 | Context | Defaults |
 | --- | --- |
@@ -282,7 +289,7 @@ Defaults follow the current Git Extensions source. The same key can have differe
 | Commit window | Ctrl+1 unstaged; Ctrl+2 diff; Ctrl+3 staged; Ctrl+4 message; Ctrl+S stage all; Ctrl+N and Ctrl+P next and previous file; F3 difftool; F5 refresh |
 | Left panel | F2 rename; Delete delete; F3 search |
 
-- F5 in the main window is an app decision: the Git Extensions defaults consulted list F5 only for the Commit window.
+- F5 refreshes the main window as well as the Commit window.
 - Use the defaults even where Plasma might intercept one globally. Users can reassign them in the shortcut editor.
 
 ### State
@@ -321,15 +328,13 @@ Defaults follow the current Git Extensions source. The same key can have differe
 - Submodule management beyond showing that a submodule changed.
 - Moving, locking and repairing worktrees.
 - Bisect, reflog browsing, Git notes, patches and archives.
-- GitHub or other hosting integration, including pull requests.
+- GitHub or other hosting integration, including pull requests. The app looks there only for its own updates.
 - Plugins, custom scripts and avatars downloaded from the internet.
-- Other platforms, and packaging formats other than RPM.
-- Exact visual or feature parity with Git Extensions.
+- Platforms other than Linux on 64-bit PCs, and formats that work on any distribution, such as Flatpak and AppImage.
 
 ## Further Notes
 
 - The brief describes browsing, comparison, checkout, merge, history and blame. Commit, stash and remote sync were added to scope by the project owner while this spec was being prepared.
 - This spec is too large for one implementation issue. Suggested order: test harness and opening a repository; revision grid and refs; Commit, Diff and File tree tabs; comparison; history and blame; branch actions; conflicts; commit window; stash; remotes; packaging. Each step should leave a usable app.
-- The shortcut table comes from the Git Extensions master branch, while the manual linked in the brief covers release 7.3, so some keys may differ from an installed version.
 - The reference screenshots are from around version 3. They guide layout, not exact appearance.
 - There is no glossary or ADR yet. Good first glossary terms are revision grid, left panel, artificial row, base and target. The stack and the use of the `git` executable are good candidates for ADRs.

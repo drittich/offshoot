@@ -34,3 +34,5 @@ void addCorrections(MainWindow *window);
 void addStash(MainWindow *window);
 void addWorktreeRemoval(MainWindow *window);
 void addSettings(MainWindow *window);
+/// The version, and updates from GitHub.
+void addHelp(MainWindow *window);

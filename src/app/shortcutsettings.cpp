@@ -1,5 +1,7 @@
 #include "app/shortcutsettings.h"
 
+#include "app/settingssync.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -47,6 +49,6 @@ void ShortcutSettings::save(const Changes &changes)
         }
         group.writeEntry(id, texts);
     }
-    group.syncNow();
+    syncSettings(group);
     Q_EMIT changed();
 }

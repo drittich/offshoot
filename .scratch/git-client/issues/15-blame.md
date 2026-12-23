@@ -25,6 +25,6 @@ I can see who last changed each line of a file and why, and trace further back w
 - In the Blame tab, B goes to the file as it was before the current line's commit and to that line there, and Alt+Left goes back. Enter shows the commit in the main window. The spec has no keys for these.
 - That earlier version isn't always a commit in the list above, so the selection there doesn't change. The tab names the file and the commit it shows.
 - "Previous revision" is disabled for lines that have no earlier version, which includes those of a file's first commit even if that isn't the root.
-- Whitespace changes are ignored by default, as in Git Extensions. Moved and copied lines aren't looked for by default, because that is slower. The options are remembered.
+- Whitespace changes are ignored by default. Moved and copied lines aren't looked for by default, because that is slower. The options are remembered.
 - The file appears first, and the commits beside it when Git has finished. Going to another commit or tab, changing an option or closing the window stops Git. There is no separate Cancel button.
 - Git's `blame.ignoreRevsFile` setting applies. If it names a missing file, blame fails and the message says so.

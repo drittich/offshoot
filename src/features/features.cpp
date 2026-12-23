@@ -30,4 +30,5 @@ void addFeatures(MainWindow *window)
     addStash(window);
     addWorktreeRemoval(window);
     addSettings(window);
+    addHelp(window);
 }

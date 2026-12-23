@@ -1,6 +1,8 @@
 #include "harness/environment.h"
 
 #include "app/appinfo.h"
+#include "app/settingssync.h"
+#include "app/updater.h"
 
 #include <KSharedConfig>
 
@@ -20,6 +22,7 @@ int directoryCount = 0;
 
 TestEnvironment::TestEnvironment()
 {
+    Updater::setServer({}); // Tests must not use the network.
     sandbox = std::make_unique<QTemporaryDir>();
     if (!sandbox->isValid()) {
         qFatal("Could not create a temporary directory: %s", qPrintable(sandbox->errorString()));
@@ -85,7 +88,7 @@ void prepareSettings()
     static QByteArray previousTest;
     const QByteArray test = QByteArray(QTest::currentTestFunction()) + ':' + QTest::currentDataTag();
     const KSharedConfig::Ptr config = KSharedConfig::openConfig();
-    config->syncNow();
+    syncSettings(*config);
     if (test != previousTest) {
         previousTest = test;
         for (const char *variable : {"XDG_CONFIG_HOME", "XDG_STATE_HOME"}) {

@@ -7,4 +7,8 @@ inline constexpr char name[] = "@APP_NAME@";
 inline constexpr char displayName[] = "@APP_DISPLAY_NAME@";
 inline constexpr char id[] = "@APP_ID@";
 inline constexpr char version[] = "@APP_VERSION@";
+/// Owner and name on GitHub.
+inline constexpr char repository[] = "@APP_REPOSITORY@";
+/// The end of the file name of the package that this was built for. Empty for a build that isn't in a package.
+inline constexpr char package[] = "@APP_PACKAGE@";
 }

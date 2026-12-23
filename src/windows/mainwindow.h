@@ -92,6 +92,9 @@ public:
     /// Shows in the same place what a command did, if the window doesn't make that obvious. The next refresh hides it.
     void showSuccess(const QString &message);
 
+    /// Places a notice of a feature above everything else.
+    void addNotice(QWidget *notice);
+
     /// Closes this window before the main one, which then waits if it refuses. SecondaryWindow calls this itself.
     void addSecondaryWindow(SecondaryWindow *window);
 

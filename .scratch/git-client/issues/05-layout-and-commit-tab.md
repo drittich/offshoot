@@ -6,7 +6,7 @@ Spec: ../spec.md (user stories 12, 13, 14, 26, 52, 53, 54, 55, 56)
 
 ## What to build
 
-The window has the familiar Git Extensions arrangement: left panel, grid above and tabs below. The Commit tab shows the full details of the selected commit.
+The window has the familiar arrangement: left panel, grid above and tabs below. The Commit tab shows the full details of the selected commit.
 
 ## Acceptance criteria
 

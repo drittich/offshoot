@@ -25,6 +25,7 @@ enum class MenuId {
     View,
     Commands,
     Tools,
+    Help,
     /// The context menu of the revision grid's commits.
     Commit,
     /// Its "Copy to Clipboard" submenu.

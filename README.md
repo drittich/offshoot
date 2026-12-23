@@ -1,6 +1,6 @@
 # Offshoot
 
-A Git client for Fedora KDE, modelled on [Git Extensions](https://gitextensions.github.io/).
+A Git client for the Linux desktop, made with KDE's libraries.
 
 It uses the installed `git`, so your configuration, hooks and credentials apply. With it you can:
 
@@ -12,7 +12,7 @@ It uses the installed `git`, so your configuration, hooks and credentials apply.
 
 It asks before anything that can lose work, and lists what would be lost.
 
-Everything can be done with the keyboard. The keys are those of Git Extensions, and you can change them in Tools > Settings (Ctrl+,).
+Everything can be done with the keyboard. You can change the keys in Tools > Settings (Ctrl+,).
 
 ## Build
 
@@ -39,7 +39,11 @@ cmake --build build
 
 `path` can be any folder inside a repository. Without it, press Ctrl+O to choose one.
 
-## Install as an RPM
+## Install
+
+The [releases](https://github.com/drittich/offshoot/releases) have packages for 64-bit PCs with Fedora 44 and 45, openSUSE Tumbleweed, Debian 13, Ubuntu 26.04 and Arch Linux. An installed package looks for a new version once a day, tells you, and installs it if you agree. You can switch that off in the Help menu, which also shows the version.
+
+## Build an RPM
 
 ```sh
 sudo dnf install rpm-build dnf-plugins-core

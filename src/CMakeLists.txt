@@ -14,6 +14,7 @@ target_include_directories(applib PUBLIC
 target_link_libraries(applib PUBLIC
     Qt6::Core
     Qt6::Gui
+    Qt6::Network
     Qt6::Widgets
     KF6::ConfigCore
     KF6::CoreAddons

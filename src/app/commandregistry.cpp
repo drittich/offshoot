@@ -34,6 +34,8 @@ QString menuTitle(MenuId id)
         return i18nc("@title:menu", "&Commands");
     case MenuId::Tools:
         return i18nc("@title:menu", "&Tools");
+    case MenuId::Help:
+        return i18nc("@title:menu", "&Help");
     case MenuId::CopyCommit:
         return i18nc("@title:menu", "Copy to &Clipboard");
     case MenuId::Commit:
