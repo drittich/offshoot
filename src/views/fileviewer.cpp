@@ -319,6 +319,11 @@ void FileViewer::startSearch()
     m_findBar->open();
 }
 
+bool FileViewer::hasSearch() const
+{
+    return m_findBar->hasSearch();
+}
+
 void FileViewer::findNext()
 {
     m_findBar->findNext();

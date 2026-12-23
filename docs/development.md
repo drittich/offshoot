@@ -169,7 +169,17 @@ Then:
 - If the revision is in the history of HEAD, later changes are included. Otherwise the history ends at the revision.
 - `RevisionGrid::showCommits` shows a given list of commits instead of reading the history.
 - To add a tab, use `m_tabs` in `createContents()`, and update it in `showSelectedCommit()` and when the tab changes, as `showFile()` does. `pathInSelectedCommit()` is the file's path there; never use the path that the window was opened with.
+- The Blame tab shows the selected commit, or the working directory if the user was looking at an uncommitted change or chose it with the button. `FileHistory::pathAtHead` gives the path there.
 - `selectedFile` in `features/filehistory.cpp` gives the file selected in the Diff or File tree tab, with a commit that has it in its history. For a deleted file, that commit doesn't have the file itself.
+
+### Blame
+
+- `BlameView` shows a file with a note beside each block of lines, and follows a line to earlier versions of the file. `addBlameCommands` gives it its keys, tool bar and menu entries, for any `SecondaryWindow`.
+- `Repository::loadBlame` gives each line an `Origin`: the commit, the path there, and the file before that commit. `previous` is empty exactly when there is no earlier version. Don't work it out from the commit's parents, because a rename or merge makes that wrong.
+- `loadPreviousLine` takes the line's number in its origin, not the one displayed.
+- Call `BlameView::stop()` when the view is hidden, because Git can take long. What was read already stays.
+- `TextView::setNotes` shows texts and tool tips beside lines, and works in any text view until its text changes.
+- To make blame wait in a test, use `SlowBlame` in `tests/test_blame.cpp`.
 
 ## Add a panel
 
@@ -237,6 +247,8 @@ For a library, such as KF6 SyntaxHighlighting:
 3. `packaging/app.spec.in`: add `BuildRequires: cmake(KF6SyntaxHighlighting)`. rpmbuild finds the runtime library by itself. If the code needs a minimum KDE Frameworks version, add that to `BuildRequires` and also add `Requires: <package>%{?_isa} >= <version>`, because the library names don't carry one.
 4. `README.md`: add the `-devel` package to the `dnf install` line.
 
+The developer's machine may have KDE Frameworks libraries of different versions, and CMake then doesn't find a library whose dependencies are older than itself. This is why the app doesn't use KIO.
+
 For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Recommends:` if the app works without it.
 
 ## Packaging
@@ -286,6 +298,15 @@ In tests, `TextView`'s accessible description gives the kind and numbers of the 
 - The panel's keys also work in its `FileViewer`, unless the viewer has the same key.
 - Availability is already updated when the selection in either list or the tab changes.
 - `FileTreeModel` works out a folder's rows when they are first needed. Don't go through all of its rows; use `files()` instead.
+
+## Open files in other programs
+
+- `FileTools` has the commands `file.difftool`, `file.edit`, `file.openTemporary` and `file.saveAs`, for the main window and for a window with lists of its own. Give it a list and a function that returns the selected file as a `FileTools::Selection`, as `CommitWindow` does. Then call `addPanel` for each further list and `addViewer` for each viewer that shows the selected file's diff. F3 in a viewer opens the difftool while there is no search.
+- `windows/externalprogram.h` starts any other program: `openInEditor`, `openWithDefaultApplication`, `openTerminal` and `startProgram`. They return at once and report only a program that can't be started or fails within ten seconds.
+- For a git command that opens a program, use `GitRunner::runTool`. It has no `Request`, so nothing stops it.
+- Both let the program outlive the app. Never give such a process a parent or a pipe for its output: the program would end with the app, and with it the user's unsaved work.
+- `storedFile(file)` gives the version of a file that Git has, if it isn't only on disk, and `Repository::saveVersion` writes it as a checkout would.
+- Tests must never start a real program. Put stubs for `xdg-open` and `konsole` first on `PATH`, as `tests/test_externaltools.cpp` does.
 
 ## Filter the grid
 

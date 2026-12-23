@@ -1,6 +1,9 @@
 #include "repository/diff.h"
 #include "repository/repository.h"
 
+#include <KLocalizedString>
+
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 
@@ -15,17 +18,6 @@ QByteArray emptyTree(qsizetype idLength)
 {
     return idLength == 64 ? QByteArrayLiteral("6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321")
                           : QByteArrayLiteral("4b825dc642cb6eb9a060e54bf8d69288fbee4904");
-}
-
-/// Compares two trees with none of the user's settings that would change the output.
-GitArguments diffTree(const Comparison &comparison, const GitArguments &options)
-{
-    const QByteArray from = comparison.from.commit.toLatin1();
-    const QByteArray to = comparison.to.commit.toLatin1();
-    GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "diff-tree", "-r", "-M", "--no-ext-diff", "--no-textconv", "--no-color"};
-    arguments << "--submodule=short" << "--ignore-submodules=none" << options;
-    arguments << (from.isEmpty() ? emptyTree(to.size()) : from) << (to.isEmpty() ? emptyTree(from.size()) : to);
-    return arguments;
 }
 
 /// Whether Git can only make this comparison the other way round. It always puts the working directory last,
@@ -57,15 +49,13 @@ ChangedFile reversed(ChangedFile file)
     return file;
 }
 
-/// Compares with the index or the working directory. Unlike the plumbing commands, "git diff" doesn't take a file
-/// for changed only because it was touched, but it follows more of the user's settings.
-GitArguments diffUncommitted(const Comparison &asked, const GitArguments &options)
+/// Names the sides of a comparison that involves uncommitted work, for "git diff" and "git difftool".
+GitArguments uncommittedSides(const Comparison &asked)
 {
     const Comparison comparison = isBackwards(asked) ? reversed(asked) : asked;
-    GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "-c", "diff.autoRefreshIndex=true", "diff", "-M", "--no-ext-diff", "--no-textconv"};
-    arguments << "--no-color" << "--no-relative" << "--inter-hunk-context=0" << "--submodule=short" << "--ignore-submodules=none" << options;
+    GitArguments arguments;
     if (isBackwards(asked)) {
-        arguments << "-R" << "--src-prefix=b/" << "--dst-prefix=a/"; // It swaps the prefixes too.
+        arguments << "-R";
     }
     if (comparison.to.kind == Revision::Kind::Index) {
         arguments << "--cached";
@@ -74,6 +64,34 @@ GitArguments diffUncommitted(const Comparison &asked, const GitArguments &option
         arguments << comparison.from.commit.toLatin1();
     } // Otherwise it is the index or, before the first commit, nothing. Git assumes both by itself.
     return arguments;
+}
+
+/// Names the two trees of a comparison between commits.
+GitArguments committedSides(const Comparison &comparison)
+{
+    const QByteArray from = comparison.from.commit.toLatin1();
+    const QByteArray to = comparison.to.commit.toLatin1();
+    return {from.isEmpty() ? emptyTree(to.size()) : from, to.isEmpty() ? emptyTree(from.size()) : to};
+}
+
+/// Compares two trees with none of the user's settings that would change the output.
+GitArguments diffTree(const Comparison &comparison, const GitArguments &options)
+{
+    GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "diff-tree", "-r", "-M", "--no-ext-diff", "--no-textconv", "--no-color"};
+    arguments << "--submodule=short" << "--ignore-submodules=none" << options;
+    return arguments + committedSides(comparison);
+}
+
+/// Compares with the index or the working directory. Unlike the plumbing commands, "git diff" doesn't take a file
+/// for changed only because it was touched, but it follows more of the user's settings.
+GitArguments diffUncommitted(const Comparison &comparison, const GitArguments &options)
+{
+    GitArguments arguments{"-c", "diff.suppressBlankEmpty=false", "-c", "diff.autoRefreshIndex=true", "diff", "-M", "--no-ext-diff", "--no-textconv"};
+    arguments << "--no-color" << "--no-relative" << "--inter-hunk-context=0" << "--submodule=short" << "--ignore-submodules=none" << options;
+    if (isBackwards(comparison)) {
+        arguments << "--src-prefix=b/" << "--dst-prefix=a/"; // Turning the comparison round swaps the prefixes too.
+    }
+    return arguments + uncommittedSides(comparison);
 }
 
 GitArguments diffCommand(const Comparison &comparison, const GitArguments &options)
@@ -197,14 +215,20 @@ constexpr qsizetype longestQuickLine = 50'000;
 /// More lines of context than any file has.
 constexpr int everyLine = 1'000'000'000;
 
+/// Names an untracked file and nothing, for "--no-index".
+GitArguments untrackedSides(const ChangedFile &file)
+{
+    // A file called "-" would mean standard input.
+    const QByteArray path = file.path == "-" ? QByteArrayLiteral("./-") : file.path;
+    const QByteArray nothing = "/dev/null";
+    return file.isFromDisk ? GitArguments{"--", path, nothing} : GitArguments{"--", nothing, path};
+}
+
 /// The command that writes the diff of one file, in the format that @p options choose.
 GitArguments fileDiffCommand(const Comparison &comparison, const ChangedFile &file, GitArguments options)
 {
     if (file.status == ChangedFile::Status::Untracked) {
-        // A file called "-" would mean standard input.
-        const QByteArray path = file.path == "-" ? QByteArrayLiteral("./-") : file.path;
-        const QByteArray nothing = "/dev/null";
-        return diffUncommitted({}, options << "--no-index") + (file.isFromDisk ? GitArguments{"--", path, nothing} : GitArguments{"--", nothing, path});
+        return diffUncommitted({}, options << "--no-index") + untrackedSides(file);
     }
     if (file.status == ChangedFile::Status::Conflicted) {
         options << "--ours"; // Otherwise the patch compares three versions at once.
@@ -335,4 +359,58 @@ Request Repository::loadFileDiff(const Comparison &comparison, const ChangedFile
             }
         });
     return Request(request);
+}
+
+namespace
+{
+GitArguments difftoolCommand(const Comparison &comparison, const ChangedFile &file)
+{
+    // Without the user's trust in it, Git would say nothing about the tool's exit code. See isToolFailure().
+    GitArguments arguments{"-c", "diff.autoRefreshIndex=true", "difftool", "--gui", "--no-prompt", "--trust-exit-code", "--ext-diff", "-M"};
+    arguments << "--no-relative" << "--submodule=short" << "--ignore-submodules=none";
+    if (file.status == ChangedFile::Status::Untracked) {
+        return arguments << "--no-index" << untrackedSides(file);
+    }
+    if (file.status == ChangedFile::Status::Conflicted) {
+        arguments << "--ours";
+    }
+    return arguments << (comparison.canChange() ? uncommittedSides(comparison) : committedSides(comparison)) << pathspecs(file);
+}
+
+/// Tells a tool that didn't work from one whose exit code only says that the files differ. The latter has nothing to
+/// explain, so the only output is Git's line about it, which ends with a file name. A tool that ran for a while did open.
+bool isToolFailure(const GitResult &result, const ChangedFile &file, const QElapsedTimer &sinceStart)
+{
+    constexpr qint64 startingTime = 10'000;
+    if (diffSucceeded(result, file) || sinceStart.hasExpired(startingTime)) {
+        return false;
+    }
+    const QString &output = result.error.output;
+    const bool isOnlyExitCode = !output.contains(QLatin1Char('\n'))
+        && std::ranges::any_of(QList<QByteArray>{file.path, file.oldPath, "/dev/null"}, [&output](const QByteArray &name) {
+               return !name.isEmpty() && output.endsWith(QString::fromUtf8(name));
+           });
+    return !isOnlyExitCode;
+}
+}
+
+void Repository::openDifftool(const Comparison &comparison, const ChangedFile &file, Callback<void> done) const
+{
+    // Without one, Git would open whichever tool it finds, even one that needs a terminal.
+    m_git.runTool({"config", "--get-regexp", "^(diff|merge)\\.(gui)?tool$"}, [git = m_git, comparison, file, done](const GitResult &configured) {
+        if (!configured.ok()) {
+            done(std::unexpected(configured.exitCode == 1 ? GitError{{}, i18n("No difftool is configured in Git. Set diff.tool in its configuration to choose one.")}
+                                                          : configured.error));
+            return;
+        }
+        QElapsedTimer sinceStart;
+        sinceStart.start();
+        git.runTool(difftoolCommand(comparison, file), [file, sinceStart, done](const GitResult &result) {
+            if (isToolFailure(result, file, sinceStart)) {
+                done(std::unexpected(result.error));
+            } else {
+                done({});
+            }
+        });
+    });
 }

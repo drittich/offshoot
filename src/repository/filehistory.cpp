@@ -185,6 +185,7 @@ public:
             if (m_history.latestChange.isEmpty()) {
                 m_done(m_history);
             } else if (head.isEmpty() || head == m_file.commit) {
+                m_startsAtHead = !head.isEmpty();
                 readNames();
             } else {
                 goToHead(head.toLatin1());
@@ -291,7 +292,10 @@ private:
                 m_commit = m_file.commit.toLatin1();
                 m_path = m_file.path;
                 readNames();
-            } else if (ids.isEmpty()) {
+                return;
+            }
+            m_history.pathAtHead = m_startsAtHead ? m_path : QByteArray();
+            if (ids.isEmpty()) {
                 m_done(m_history);
             } else {
                 readCommits(ids);

@@ -2,6 +2,7 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/blame.h"
 #include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
@@ -19,6 +20,7 @@
 #include "repository/reset.h"
 #include "repository/startingmessage.h"
 #include "repository/status.h"
+#include "repository/storedfile.h"
 #include "repository/tree.h"
 
 #include <QList>
@@ -103,6 +105,11 @@ public:
      * @p head, that includes later changes, and otherwise only those up to @p file.
      */
     Request loadFileHistory(const FileRevision &file, const Head &head, Callback<FileHistory> done) const;
+
+    /// Finds the commit that each line of a file comes from. This is slow for a long file with a long history.
+    Request loadBlame(const BlamedFile &file, const BlameOptions &options, Callback<Blame> done) const;
+    /// Finds where a line, given by its number in the origin, was in the file before that. The origin must have a previous file.
+    Request loadPreviousLine(const Blame::Origin &origin, int line, Callback<int> done) const;
 
     /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
     Request findCommit(const QString &text, Callback<CommitMatch> done) const;
@@ -271,6 +278,16 @@ public:
     Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
     /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.
     std::optional<QByteArray> readWorkingFile(const QByteArray &path, qsizetype sizeLimit) const;
+
+    /**
+     * Shows how a file from loadChanges() differs in the user's difftool. This only reads, but nothing stops the tool, not even
+     * the end of the app. @p done is called when the tool closes, or if it doesn't work.
+     */
+    void openDifftool(const Comparison &comparison, const ChangedFile &file, Callback<void> done) const;
+    /// The absolute path of a file in the working tree, or empty if there is no such file.
+    QString workingFile(const QByteArray &path) const;
+    /// Writes a stored version of a file to a path outside the repository, as a checkout would write it.
+    Request saveVersion(const StoredFile &file, const QString &destination, Callback<void> done) const;
 
 private:
     Repository(const QString &root, const QString &gitDirectory, bool hasWorkTree);
