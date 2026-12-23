@@ -2,6 +2,7 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/applycommit.h"
 #include "repository/blame.h"
 #include "repository/checkout.h"
 #include "repository/commit.h"
@@ -130,6 +131,9 @@ public:
     /// Finds the commits that @p from reaches and @p to doesn't, newest first, with the same parts filled in.
     Request loadCommitsBetween(const QString &from, const QString &to, Callback<QList<Commit>> done) const;
 
+    /// Reads a commit's parents in their order, with the same parts filled in.
+    Request loadParents(const Commit &commit, Callback<QList<Commit>> done) const;
+
     /// Creates a branch at a commit without checking it out.
     void createBranch(const QString &name, const QString &commit, Callback<void> done) const;
     void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;
@@ -200,9 +204,12 @@ public:
     /// Lists the files whose conflicts were resolved since the unfinished operation began.
     Request loadResolvedFiles(Callback<QList<QByteArray>> done) const;
     /// Finishes an operation that canBeFinished(), with the message Git prepared. Fails while there are conflicts.
-    /// For a rebase, use continueRebase().
-    void continueOperation(const Operation &operation, Callback<void> done) const;
-    /// Returns to the state before an operation that canBeFinished(). Fails if it has gone on or been replaced by now.
+    /// Commits of a cherry-pick or revert that would change nothing are left out. For a rebase, use continueRebase().
+    void continueOperation(const Operation &operation, Callback<ApplyResult> done) const;
+    /// Goes on with a cherry-pick or revert without the commit it stopped at, if Operation::canBeSkipped. That discards what
+    /// is staged and in conflict. Fails without changing anything if the operation isn't as in @p operation.
+    void skipCommit(const Operation &operation, Callback<ApplyResult> done) const;
+    /// Aborts an operation that canBeFinished(), see Operation::abortEffect. Fails if it has gone on or been replaced by now.
     void abortOperation(const Operation &operation, Callback<void> done) const;
 
     /**
@@ -219,6 +226,13 @@ public:
 
     /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
     void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;
+
+    /**
+     * Cherry-picks or reverts one commit on the current branch or detached HEAD. For a merge commit, @p mainline is the
+     * number of the parent that its changes are relative to, counted from 1. For others it is 0. Conflicts are an
+     * outcome, not a failure. If the result has no changes, no commit is created and nothing is left unfinished.
+     */
+    void applyCommit(ApplyMode mode, const QString &commit, int mainline, Callback<ApplyResult> done) const;
 
     /// Works out what rebasing the current branch onto a commit would do. Leaves RebasePlan::uncommitted empty.
     Request loadRebasePlan(const Head &head, const QString &onto, Callback<RebasePlan> done) const;

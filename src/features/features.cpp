@@ -16,6 +16,7 @@ void addFeatures(MainWindow *window)
     addGridFilters(window);
     addGridNavigation(window);
     addMergeCommands(window);
+    addCherryPick(window);
     addRebase(window);
     addUnfinishedOperation(window);
     addRemoteCommands(window);

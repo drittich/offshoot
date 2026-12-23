@@ -36,10 +36,19 @@ struct Operation {
     /// For a rebase, which step it stopped at, counted from 1, and how many there are. 0 if that isn't known.
     int step = 0;
     int stepCount = 0;
-    /// Whether the app can leave out the commit it stopped at. See Repository::skipRebasedCommit().
+    /// Whether the app can leave out the commit it stopped at. See Repository::skipRebasedCommit() and skipCommit().
     bool canBeSkipped = false;
     /// The message of the stash that the conflicts come from, if they do.
     QString stash = {};
+    /// What aborting does. A series of cherry-picks or reverts may have created commits already.
+    enum class AbortEffect {
+        RestoresState,
+        /// Also removes the commits that the series has created.
+        RemovesCommits,
+        /// The user has committed since, so Git only forgets the rest of the series.
+        KeepsEverything,
+    };
+    AbortEffect abortEffect = AbortEffect::RestoresState;
     /// The files that are still in conflict.
     QList<Conflict> conflicts = {};
 
@@ -48,6 +57,12 @@ struct Operation {
     /// Whether the app can continue and abort this kind. See Repository::continueOperation().
     bool canBeFinished() const
     {
-        return kind == Kind::Merge || kind == Kind::Rebase;
+        return kind == Kind::Merge || kind == Kind::Rebase || isApplying();
+    }
+
+    /// Whether this is a cherry-pick or a revert.
+    bool isApplying() const
+    {
+        return kind == Kind::CherryPick || kind == Kind::Revert;
     }
 };

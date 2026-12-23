@@ -23,6 +23,7 @@ void addRemoteCommands(MainWindow *window);
 void addPull(MainWindow *window);
 void addUnfinishedOperation(MainWindow *window);
 void addMergeCommands(MainWindow *window);
+void addCherryPick(MainWindow *window);
 void addRebase(MainWindow *window);
 void addWorkingTree(MainWindow *window);
 void addCommit(MainWindow *window);

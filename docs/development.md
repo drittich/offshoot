@@ -218,10 +218,17 @@ Then:
 
 - `window->operationNotice()->operation()` says whether a merge, rebase, cherry-pick, revert or `git am` is unfinished, or files are in conflict. It is read from the repository's actual state on every refresh, so it doesn't matter who started it.
 - To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Add its texts to `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`.
-- The notice shows Skip if `Operation::canBeSkipped`, which `identify` sets. So far, only a rebase can skip.
+- The notice shows Skip if `Operation::canBeSkipped`, which `identify` sets. `operation.skip` dispatches on the kind.
 - To add a button to the notice, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
 - If going on or aborting discards work that the user confirmed, wrap it in `unlessOperationChanged`. It fails if the operation is at another point by then.
 - A command that Git refuses meanwhile should check for `Operation::Kind::None` in its `isAvailable`, as Merge does. Inside a change, use `unlessOperationUnfinished`. Both recognise operations with `identify` in `operation.cpp`.
+
+### Cherry-pick and revert
+
+- `Repository::applyCommit`, `continueOperation` and `skipCommit` report an `ApplyResult`. They run Git through `ApplyStep`, which skips commits that would change nothing, because Git would stop at each of them. The user is told instead.
+- A revert of one commit that stops without conflicts isn't unfinished to Git, so there is no Skip or Abort. `ApplyStep::start` undoes what it left behind.
+- `Operation::abortEffect` says what aborting does to a series started on the command line: it can remove commits, or keep everything if the user has committed since.
+- After a context menu was used in a test, Qt's offscreen platform still sends keys to it. Trigger `menuItem(...)` instead of pressing keys.
 
 ### Rebase
 
