@@ -77,6 +77,13 @@ public:
      */
     void runTransfer(const std::shared_ptr<Transfer> &transfer, const GitArguments &arguments, Finished finished) const;
 
+    /**
+     * Runs one command that opens a program for the user, such as "git difftool". It goes on even after the app has ended. Unlike
+     * the others, it runs in the user's own language, since the program inherits that. The error's output is the start of
+     * everything the program and git printed.
+     */
+    void runTool(const GitArguments &arguments, Finished finished) const;
+
 private:
     QString m_directory;
 };

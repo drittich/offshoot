@@ -93,6 +93,15 @@ FileList *DiffPanel::fileList() const
     return m_files;
 }
 
+std::optional<std::pair<Comparison, ChangedFile>> DiffPanel::selectedChange() const
+{
+    const std::optional<FileList::Entry> selected = m_files->selectedFile();
+    if (!selected || selected->group >= m_groups.size()) {
+        return {};
+    }
+    return std::pair(m_groups[selected->group].comparison, selected->file);
+}
+
 FileViewer *DiffPanel::viewer() const
 {
     return m_viewer;

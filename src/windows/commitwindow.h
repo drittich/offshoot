@@ -7,6 +7,7 @@
 
 class DiffPanel;
 class FileList;
+class FileTools;
 class QLabel;
 class QPlainTextEdit;
 class QSplitter;
@@ -61,6 +62,7 @@ private:
     FileList *m_shownList;
     QLabel *m_diffTitle;
     DiffPanel *m_diff;
+    FileTools *m_tools;
     QPlainTextEdit *m_message;
     QLabel *m_hint;
     /// Stays while HEAD is detached.

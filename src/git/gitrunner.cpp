@@ -1,6 +1,7 @@
 #include "git/gitrunner.h"
 
 #include "git/credentials.h"
+#include "git/outputfile.h"
 #include "git/transfer.h"
 
 #include <KLocalizedString>
@@ -117,10 +118,10 @@ void setPasswordPrompt(QProcessEnvironment &environment)
     environment.insert(QStringLiteral("SSH_ASKPASS_REQUIRE"), QStringLiteral("force"));
 }
 
-QProcessEnvironment gitEnvironment()
+/// The user's environment, without inherited values that would point every command at some other repository.
+QProcessEnvironment userEnvironment()
 {
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    // Inherited values would point every command at some other repository.
     for (const char *name : {"GIT_DIR",
                              "GIT_WORK_TREE",
                              "GIT_COMMON_DIR",
@@ -128,10 +129,16 @@ QProcessEnvironment gitEnvironment()
                              "GIT_OBJECT_DIRECTORY",
                              "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                              "GIT_NAMESPACE",
-                             "GIT_PREFIX",
-                             "LANGUAGE"}) {
+                             "GIT_PREFIX"}) {
         environment.remove(QLatin1String(name));
     }
+    return environment;
+}
+
+QProcessEnvironment gitEnvironment()
+{
+    QProcessEnvironment environment = userEnvironment();
+    environment.remove(QStringLiteral("LANGUAGE"));
     environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
     setPasswordPrompt(environment);
@@ -230,8 +237,11 @@ void reportResult(QProcess *process, const GitArguments &arguments, const GitRun
     QObject::connect(process, &QProcess::finished, process, [process, arguments, finish](int exitCode, QProcess::ExitStatus status) {
         GitResult result;
         result.exitCode = status == QProcess::NormalExit ? exitCode : -1;
-        result.output = process->readAllStandardOutput();
-        const QByteArray messages = process->processChannelMode() == QProcess::MergedChannels ? result.output : process->readAllStandardError();
+        QByteArray messages;
+        if (process->isReadable()) { // Not if its output goes to a file.
+            result.output = process->readAllStandardOutput();
+            messages = process->processChannelMode() == QProcess::MergedChannels ? result.output : process->readAllStandardError();
+        }
         result.error = {displayCommand(arguments), displayOutput(messages)};
         if (status == QProcess::CrashExit && result.error.output.isEmpty()) {
             result.error.output = i18n("Git stopped unexpectedly.");
@@ -365,4 +375,20 @@ void GitRunner::runTransfer(const std::shared_ptr<Transfer> &transfer, const Git
     transfer->setProcess(process);
     Q_EMIT transfer->commandStarted(displayCommand(arguments));
     process->start(QIODevice::ReadOnly);
+}
+
+void GitRunner::runTool(const GitArguments &arguments, Finished finished) const
+{
+    QProcessEnvironment environment = userEnvironment();
+    environment.insert(QStringLiteral("GIT_OPTIONAL_LOCKS"), QStringLiteral("0"));
+    QProcess *process = newProcess(m_directory, environment, arguments);
+    const auto output = std::make_shared<OutputFile>();
+    reportResult(process, arguments, [process, output, finished](GitResult result) {
+        process->deleteLater();
+        if (result.exitCode != 0 && result.error.output.isEmpty()) {
+            result.error.output = displayOutput(output->read());
+        }
+        finished(result);
+    });
+    output->start(process);
 }

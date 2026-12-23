@@ -202,6 +202,8 @@ For a library, such as KF6 SyntaxHighlighting:
 3. `packaging/app.spec.in`: add `BuildRequires: cmake(KF6SyntaxHighlighting)`. rpmbuild finds the runtime library by itself. If the code needs a minimum KDE Frameworks version, add that to `BuildRequires` and also add `Requires: <package>%{?_isa} >= <version>`, because the library names don't carry one.
 4. `README.md`: add the `-devel` package to the `dnf install` line.
 
+The developer's machine may have KDE Frameworks libraries of different versions, and CMake then doesn't find a library whose dependencies are older than itself. This is why the app doesn't use KIO.
+
 For a program the app runs, add `Requires:` in `packaging/app.spec.in`, or `Recommends:` if the app works without it.
 
 ## Packaging
@@ -248,6 +250,16 @@ In tests, `TextView`'s accessible description gives the kind and numbers of the 
 - The panel's keys also work in its `FileViewer`, unless the viewer has the same key.
 - Availability is already updated when the selection in either list or the tab changes.
 - `FileTreeModel` works out a folder's rows when they are first needed. Don't go through all of its rows; use `files()` instead.
+
+## Open files in other programs
+
+- `FileTools` has the commands `file.difftool`, `file.edit`, `file.openTemporary` and `file.saveAs`, for the main window and for a window with lists of its own. Give it a list and a function that returns the selected file as a `FileTools::Selection`, as `CommitWindow` does. Then call `addPanel` for each further list and `addViewer` for each viewer that shows the selected file's diff. F3 in a viewer opens the difftool while there is no search.
+- `windows/externalprogram.h` starts any other program: `openInEditor`, `openWithDefaultApplication`, `openTerminal` and `startProgram`. They return at once and report only a program that can't be started or fails within ten seconds.
+- For a git command that opens a program, use `GitRunner::runTool`. It has no `Request`, so nothing stops it.
+- Both let the program outlive the app. Never give such a process a parent or a pipe for its output: the program would end with the app, and with it the user's unsaved work.
+- `storedFile(file)` gives the version of a file that Git has, if it isn't only on disk, and `Repository::saveVersion` writes it as a checkout would.
+- `DiffPanel::selectedChange()` gives the selected file with its comparison.
+- Tests must never start a real program. Put stubs for `xdg-open` and `konsole` first on `PATH`, as `tests/test_externaltools.cpp` does.
 
 ## Filter the grid
 

@@ -41,6 +41,8 @@ public:
     void addBar(QWidget *bar);
 
     FileList *fileList() const;
+    /// The selected file and the comparison that lists it.
+    std::optional<std::pair<Comparison, ChangedFile>> selectedChange() const;
     FileViewer *viewer() const;
     /// The border between the list and the diff, whose position the owner may want to remember.
     QSplitter *splitter() const;

@@ -46,6 +46,8 @@ public:
     TextView *textView() const;
 
     void startSearch();
+    /// Whether there is a search for findNext() to continue.
+    bool hasSearch() const;
     void findNext();
     void findPrevious();
     void startGoToLine();
@@ -55,6 +57,8 @@ Q_SIGNALS:
     void loadLargeRequested();
     /// The user changed diffOptions(). The owner should read the diff again and show it, without clearing this first.
     void diffOptionsChanged();
+    /// The user wants to see the change in the difftool.
+    void difftoolRequested();
     /// What is shown, selected or chosen in it changed.
     void stateChanged();
     void contextMenuRequested(const QPoint &globalPosition);

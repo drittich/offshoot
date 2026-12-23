@@ -7,6 +7,7 @@
 #include "views/pathtext.h"
 #include "views/textview.h"
 #include "windows/actionrunner.h"
+#include "windows/filetools.h"
 #include "windows/mainwindow.h"
 #include "windows/viewercommands.h"
 
@@ -35,6 +36,18 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     , m_shownList(m_unstaged)
     , m_diffTitle(new QLabel)
     , m_diff(new DiffPanel)
+    , m_tools(new FileTools(this,
+                            {
+                                .commands = commands(),
+                                .panel = m_unstaged,
+                                .repository = [this] { return repository(); },
+                                .selected =
+                                    [this] {
+                                        const auto change = m_diff->selectedChange();
+                                        return change ? FileTools::Selection(change->first, change->second) : FileTools::Selection();
+                                    },
+                                .showError = [this](const QString &message, const GitError &error) { showError(message, error); },
+                            }))
     , m_message(new QPlainTextEdit)
     , m_hint(new QLabel)
     , m_detachedWarning(new KMessageWidget)
@@ -46,6 +59,8 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     showHead();
 
     addCommands();
+    m_tools->addPanel(m_staged);
+    m_tools->addViewer(m_diff->viewer());
     addFileCommands();
     viewerCommands()->addViewer(m_diff->viewer());
     setContents(createContents());
@@ -306,6 +321,10 @@ void CommitWindow::addFileCommands()
         for (const QString &id : commandIds) {
             menu->addAction(commands()->action(id));
         }
+        menu->addSeparator();
+        for (const QString &id : FileTools::commandIds()) {
+            menu->addAction(commands()->action(id));
+        }
         connect(list, &FileList::contextMenuRequested, menu, [menu](const QPoint &position) {
             menu->popup(position);
         });
@@ -510,6 +529,7 @@ void CommitWindow::showSelectedFile(FileList *list)
     if (!selected) {
         m_diffTitle->clear();
         m_diff->clear();
+        commands()->updateAvailability();
         return;
     }
     const QString name = pathText(selected->file.path);
@@ -520,4 +540,5 @@ void CommitWindow::showSelectedFile(FileList *list)
         m_diffTitle->setText(i18nc("@title:group file", "Unstaged: %1", name));
         m_diff->showFile(repository(), {.from = Revision::Kind::Index, .to = Revision::Kind::WorkingDirectory}, selected->file);
     }
+    commands()->updateAvailability();
 }
