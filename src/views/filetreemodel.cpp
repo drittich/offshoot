@@ -192,9 +192,7 @@ QVariant FileTreeModel::data(const QModelIndex &index, int role) const
         return pathText(file.path.sliced(node->nameStart, size));
     };
     if (!node->isFolder) {
-        return role == Qt::DisplayRole || role == Qt::AccessibleTextRole || role == Qt::DecorationRole || role == Qt::ToolTipRole
-            ? fileData(file, name(), role)
-            : QVariant();
+        return fileData(file, name(), role);
     }
     switch (role) {
     case Qt::DisplayRole:

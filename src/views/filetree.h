@@ -9,9 +9,11 @@
 #include <memory>
 #include <optional>
 
+class FileMatches;
 class FileTreeModel;
 class FileViewer;
 class QLabel;
+class QLineEdit;
 class QSplitter;
 class QStackedWidget;
 class QTreeView;
@@ -34,7 +36,11 @@ public:
     /// Forgets everything, for another repository.
     void clear();
 
+    /// The selected file, whether in the tree or among the matches of a search.
     std::optional<TreeFile> selectedFile() const;
+
+    /// Lets the user type part of a file's name or path. The files that match take the place of the tree.
+    void startSearch();
 
     FileViewer *viewer() const;
     /// The border between the files and the contents, whose position the owner may want to remember.
@@ -47,22 +53,32 @@ Q_SIGNALS:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void load();
-    void showFiles(const QList<TreeFile> &files);
-    /// Selects the row with the wanted path, or says that there is none.
+    void setFiles(const QList<TreeFile> &files);
+    /// Shows the tree, the matches or a message, whichever applies now.
+    void updatePage();
+    void search();
+    /// Goes back to the tree and what was selected in it.
+    void leaveSearch();
+    /// Selects the row with the wanted path. If there is none, the tree says so, and the matches select the first one.
     void selectWanted();
+    /// The rows shown, or null if there is a message in their place.
+    QTreeView *currentView() const;
     void updateSelection();
     /// Shows the contents of the file now selected, in place of the previous one.
     void showSelectedFile();
     void readFailed(const GitError &error);
-    void showPage(QWidget *page);
 
+    QLineEdit *m_search;
     QStackedWidget *m_pages;
     QTreeView *m_tree;
+    QTreeView *m_matchesView;
     QLabel *m_message;
     FileTreeModel *m_model;
+    FileMatches *m_matches;
     FileViewer *m_viewer;
     QSplitter *m_splitter;
 
@@ -71,6 +87,8 @@ private:
     /// The files still have to be read, because the tree is hidden or reading something failed.
     bool m_needsLoading = false;
     bool m_isLoaded = false;
+    /// What showMessage() was given.
+    QString m_messageText;
     /// Set while the rows change, when the views' own signals mean nothing.
     bool m_isUpdating = false;
     Request m_loadingFiles;
@@ -78,6 +96,9 @@ private:
 
     /// The path of the row that the user selected last, as in FileTreeModel::pathAt(). It may not be in this commit.
     QByteArray m_wanted;
+    /// The same from before the search, to return to.
+    QByteArray m_beforeSearch;
+    bool m_wasSearching = false;
     QSet<QByteArray> m_openFolders;
     std::optional<TreeFile> m_selected;
     /// What the selected file contains, kept until the user has decided whether to show it if it is large.

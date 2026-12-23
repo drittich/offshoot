@@ -65,4 +65,18 @@ void addFileTree(MainWindow *window)
         .run = [window, tree] { window->showDetailTab(tree); },
         .isAvailable = [window] { return window->repository() != nullptr; },
     });
+    window->commands()->add({
+        .id = QStringLiteral("navigate.findFile"),
+        .text = i18nc("@action", "&Find File…"),
+        .icon = QStringLiteral("edit-find"),
+        .shortcuts = {Qt::CTRL | Qt::SHIFT | Qt::Key_F},
+        .menu = MenuId::Navigate,
+        .section = 5,
+        .run =
+            [window, tree] {
+                window->showDetailTab(tree);
+                tree->startSearch();
+            },
+        .isAvailable = [window] { return window->revisionGrid()->selectedCommit().has_value(); },
+    });
 }

@@ -6,6 +6,7 @@
 #include <KLocalizedString>
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QBuffer>
 #include <QContextMenuEvent>
@@ -14,7 +15,6 @@
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListView>
 #include <QPlainTextEdit>
 #include <QTextBlock>
 #include <QTextLayout>
@@ -103,6 +103,17 @@ QString notice(const AppDriver &app)
     return labelText(app, u"diffNotice"_s);
 }
 
+/// The files that match the search.
+QStringList matches(const AppDriver &app)
+{
+    QStringList paths;
+    const auto *view = app.find<QTreeView>(u"fileMatches"_s);
+    for (int row = 0; view && row < view->model()->rowCount(); ++row) {
+        paths << view->model()->index(row, 0).data().toString();
+    }
+    return paths;
+}
+
 /// Goes to the File tree tab, at the latest commit.
 void openTree(const AppDriver &app)
 {
@@ -146,6 +157,17 @@ private Q_SLOTS:
     void commitWithoutFilesSaysSo();
     void refreshKeepsWhatIsShown();
     void otherRepositoryStartsAfresh();
+    void fileIsFoundByName();
+    void matchesCanBeBrowsed();
+    void searchWithoutMatchesSaysSo();
+    void searchFollowsTheSelection();
+    void findNeedsACommit();
+    void largeTreeDoesNotFreezeTheWindow();
+    void changedFileIsShownInTheTree();
+    void missingFileIsExplained_data();
+    void missingFileIsExplained();
+    void showInTreeNeedsAChangedFile();
+    void treeHasAContextMenu();
 };
 
 void TestFileTree::treeShowsTheCommitsFiles()
@@ -484,6 +506,307 @@ void TestFileTree::otherRepositoryStartsAfresh()
     QTRY_COMPARE(rows(app), QStringList({u"src, folder"_s, u"Second.txt"_s}));
     QCOMPARE(text(app), QString());
     QCOMPARE(notice(app), QString());
+}
+
+namespace
+{
+/// A commit with a few files to look for.
+TestRepository searchable()
+{
+    TestRepository repository;
+    repository.write(u"src/main/util.cpp"_s, "util\n");
+    repository.write(u"src/Main.cpp"_s, "main\n");
+    repository.write(u"docs/domain.md"_s, "domain\n");
+    repository.write(u"other"_s, "other\n");
+    repository.commit(u"First"_s);
+    return repository;
+}
+}
+
+void TestFileTree::fileIsFoundByName()
+{
+    const TestRepository repository = searchable();
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.selectedSubjects().isEmpty());
+
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_F);
+    auto *search = app.find<QLineEdit>(u"fileSearch"_s);
+    QVERIFY(search);
+    QVERIFY(search->hasFocus());
+    QTest::keyClicks(search, u"main"_s);
+
+    // Those with a matching name come before those that are only in a matching folder.
+    QTRY_COMPARE(matches(app), QStringList({u"docs/domain.md"_s, u"src/Main.cpp"_s, u"src/main/util.cpp"_s}));
+    QTRY_COMPARE(text(app), u"domain"_s);
+    QTest::keyClicks(search, u".c"_s);
+    QCOMPARE(matches(app), QStringList(u"src/Main.cpp"_s));
+    QTRY_COMPARE(text(app), u"main"_s);
+
+    // Enter shows where it is.
+    app.press(Qt::Key_Return);
+    QCOMPARE(selectedRow(app), u"Main.cpp"_s);
+    QCOMPARE(rows(app), QStringList({u"docs, folder"_s, u"src, folder"_s, u"  main, folder"_s, u"  Main.cpp"_s, u"First.txt"_s, u"other"_s}));
+    QVERIFY(tree(app)->hasFocus());
+    QCOMPARE(search->text(), QString());
+    QCOMPARE(text(app), u"main"_s);
+}
+
+void TestFileTree::matchesCanBeBrowsed()
+{
+    const TestRepository repository = searchable();
+    AppDriver app({repository.path()});
+    openTree(app);
+    clickRow(app, u"other"_s);
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_F);
+    auto *search = app.find<QLineEdit>(u"fileSearch"_s);
+    QTest::keyClicks(search, u"src/"_s);
+    QCOMPARE(matches(app).size(), 2);
+    QTRY_COMPARE(text(app), u"main"_s);
+
+    app.press(Qt::Key_Down);
+    QTRY_COMPARE(text(app), u"util"_s);
+    QVERIFY(search->hasFocus());
+
+    auto *list = app.find<QTreeView>(u"fileMatches"_s);
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, list->visualRect(list->model()->index(0, 0)).center());
+    QTRY_COMPARE(text(app), u"main"_s);
+    app.press(Qt::Key_Down);
+    QTRY_COMPARE(text(app), u"util"_s);
+
+    // Escape goes back to what was shown before.
+    app.press(Qt::Key_Escape);
+    QCOMPARE(selectedRow(app), u"other"_s);
+    QVERIFY(tree(app)->hasFocus());
+    QTRY_COMPARE(text(app), u"other"_s);
+}
+
+void TestFileTree::searchWithoutMatchesSaysSo()
+{
+    const TestRepository repository = searchable();
+    AppDriver app({repository.path()});
+    openTree(app);
+    clickRow(app, u"other"_s);
+    QTRY_COMPARE(text(app), u"other"_s);
+
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_F);
+    auto *search = app.find<QLineEdit>(u"fileSearch"_s);
+    QTest::keyClicks(search, u"xyz"_s);
+    QCOMPARE(labelText(app, u"fileTreeMessage"_s), u"No files match the search."_s);
+    QCOMPARE(text(app), QString());
+
+    // Enter has nothing to go to.
+    app.press(Qt::Key_Return);
+    QVERIFY(search->hasFocus());
+    QCOMPARE(search->text(), u"xyz"_s);
+
+    app.press(Qt::Key_Escape);
+    QCOMPARE(selectedRow(app), u"other"_s);
+    QTRY_COMPARE(text(app), u"other"_s);
+}
+
+void TestFileTree::searchFollowsTheSelection()
+{
+    const TestRepository repository = Fixtures::linear(3);
+    AppDriver app({repository.path()});
+    openTree(app);
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_F);
+    QTest::keyClicks(app.find<QLineEdit>(u"fileSearch"_s), u"commit"_s);
+    QCOMPARE(matches(app).size(), 3);
+
+    app.clickCommit(u"Commit 2"_s);
+
+    QTRY_COMPARE(matches(app), QStringList({u"Commit 1.txt"_s, u"Commit 2.txt"_s}));
+}
+
+void TestFileTree::findNeedsACommit()
+{
+    const TestRepository repository = Fixtures::linear(1);
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.selectedSubjects().isEmpty());
+    QAction *find = app.menuItem(u"Navigate"_s, u"Find File…"_s);
+    QVERIFY(find);
+    QVERIFY(find->isEnabled());
+
+    app.clickCommit(u"Working directory"_s);
+
+    QTRY_VERIFY(!find->isEnabled());
+}
+
+void TestFileTree::largeTreeDoesNotFreezeTheWindow()
+{
+    constexpr int fileCount = 100'000;
+    const TestRepository repository = Fixtures::empty();
+    QByteArray stream = "blob\nmark :1\ndata 5\ntext\n\ncommit refs/heads/main\ncommitter A <a@example.com> 1700000000 +0000\ndata 5\nLarge\n";
+    for (int i = 0; i < fileCount; ++i) {
+        // One folder holds half of the files.
+        const int folder = i % 2 ? i % 1000 : 0;
+        stream += "M 100644 :1 folder" + QByteArray::number(folder) + "/file" + QByteArray::number(i) + ".cpp\n";
+    }
+    repository.write(u".git/tree"_s, stream);
+    repository.git({u"-c"_s, u"alias.import=!git fast-import --quiet <.git/tree"_s, u"import"_s});
+    repository.git({u"config"_s, u"core.bare"_s, u"true"_s}); // Otherwise every file counts as deleted.
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.selectedSubjects().size(), 1);
+
+    // While the window does anything else, this timer has to wait.
+    qint64 longestWait = 0;
+    QElapsedTimer sinceLast;
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &timer, [&] {
+        longestWait = std::max(longestWait, sinceLast.restart());
+    });
+    sinceLast.start();
+    timer.start(0);
+    app.press(Qt::CTRL | Qt::Key_4);
+    QTRY_VERIFY(!rows(app).isEmpty());
+    openFolder(app, u"folder0"_s);    QCOMPARE(tree(app)->model()->rowCount(findRow(app, u"folder0"_s)), fileCount / 2);
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_F);
+    for (const QChar character : u"file99999.cpp"_s) {
+        QTest::keyClicks(app.find<QLineEdit>(u"fileSearch"_s), QString(character));
+        QApplication::processEvents();
+    }
+    QTRY_COMPARE(matches(app), QStringList(u"folder999/file99999.cpp"_s));
+    QTRY_COMPARE(text(app), u"text"_s);
+
+    // It is far less, but the machine may be busy.
+    QVERIFY2(longestWait < 1000, qPrintable(u"The window didn't respond for %1 ms"_s.arg(longestWait)));
+}
+
+namespace
+{
+QModelIndex changedFile(const AppDriver &app, const QString &description)
+{
+    const auto *list = app.find<QTreeWidget>(u"fileList"_s);
+    for (int group = 0; list && group < list->topLevelItemCount(); ++group) {
+        const QModelIndex heading = list->model()->index(group, 0);
+        for (int row = 0; row < list->model()->rowCount(heading); ++row) {
+            const QModelIndex file = list->model()->index(row, 0, heading);
+            if (file.data(Qt::AccessibleTextRole).toString() == description) {
+                return file;
+            }
+        }
+    }
+    return {};
+}
+
+/// Clicks a file in the Diff tab, given as a screen reader does. The right button opens a menu.
+void clickChangedFile(const AppDriver &app, const QString &description, Qt::MouseButton button = Qt::LeftButton)
+{
+    app.press(Qt::CTRL | Qt::Key_3);
+    QTRY_VERIFY(changedFile(app, description).isValid());
+    auto *list = app.find<QTreeWidget>(u"fileList"_s);
+    const QPoint position = list->visualRect(changedFile(app, description)).center();
+    QTest::mouseClick(list->viewport(), button, {}, position);
+    if (button == Qt::RightButton) {
+        QContextMenuEvent event(QContextMenuEvent::Mouse, position, list->viewport()->mapToGlobal(position));
+        QApplication::sendEvent(list->viewport(), &event);
+    }
+}
+}
+
+void TestFileTree::changedFileIsShownInTheTree()
+{
+    TestRepository repository;
+    repository.write(u"src/deep/inner.cpp"_s, "one\n");
+    repository.write(u"src/other.cpp"_s, "two\n");
+    repository.commit(u"First"_s);
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.selectedSubjects().isEmpty());
+
+    clickChangedFile(app, u"src/deep/inner.cpp, added"_s);
+    app.press(Qt::Key_T);
+    QTRY_COMPARE(selectedRow(app), u"inner.cpp"_s);
+    QTRY_COMPARE(text(app), u"one"_s);
+    QVERIFY(tree(app)->hasFocus());
+
+    // A search would hide it, so that ends.
+    app.press(Qt::CTRL | Qt::SHIFT | Qt::Key_F);
+    QTest::keyClicks(app.find<QLineEdit>(u"fileSearch"_s), u"first"_s);
+    clickChangedFile(app, u"src/other.cpp, added"_s, Qt::RightButton);
+    app.choose(u"changedFileMenu"_s, u"Show in File Tree"_s);
+    QTRY_COMPARE(selectedRow(app), u"other.cpp"_s);
+    QCOMPARE(app.find<QLineEdit>(u"fileSearch"_s)->text(), QString());
+    QTRY_COMPARE(text(app), u"two"_s);
+}
+
+void TestFileTree::missingFileIsExplained_data()
+{
+    QTest::addColumn<QString>("replacement");
+    QTest::newRow("deleted") << QString();
+    QTest::newRow("replaced by a folder") << u"thing/inside"_s;
+}
+
+void TestFileTree::missingFileIsExplained()
+{
+    QFETCH(const QString, replacement);
+    TestRepository repository;
+    repository.write(u"thing"_s, "a file\n");
+    repository.commit(u"First"_s);
+    QFile::remove(repository.path(u"thing"_s));
+    if (!replacement.isEmpty()) {
+        repository.write(replacement, "something quite different\n");
+    }
+    repository.commit(u"Second"_s);
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.selectedSubjects().isEmpty());
+
+    clickChangedFile(app, u"thing, deleted"_s);
+    app.press(Qt::Key_T);
+
+    QTRY_COMPARE(notice(app), u"The selected commit doesn’t have “thing”."_s);
+    QVERIFY(rows(app).contains(u"First.txt"_s));
+    QCOMPARE(selectedRow(app), QString());
+
+    // Its last version is one commit down.
+    app.clickCommit(u"First"_s);
+    QTRY_COMPARE(text(app), u"a file"_s);
+    QCOMPARE(selectedRow(app), u"thing"_s);
+}
+
+void TestFileTree::showInTreeNeedsAChangedFile()
+{
+    const TestRepository repository = Fixtures::linear(1);
+    repository.write(u"Commit 1.txt"_s, "changed\n");
+    AppDriver app({repository.path()});
+    QTRY_VERIFY(!app.selectedSubjects().isEmpty());
+    clickChangedFile(app, u"Commit 1.txt, added"_s, Qt::RightButton);
+    QCOMPARE(app.enabledEntries(u"changedFileMenu"_s), QStringList(u"Show in File Tree"_s));
+    app.press(Qt::Key_Escape);
+
+    // T is a letter while the list is being filtered.
+    auto *filter = app.find<QLineEdit>(u"fileFilter"_s);
+    filter->setFocus();
+    app.press(Qt::Key_T);
+    QCOMPARE(filter->text().toLower(), u"t"_s);
+    QVERIFY(app.shows(u"fileList"_s));
+
+    // Uncommitted work has no tree.
+    app.clickCommit(u"Working directory"_s);
+    clickChangedFile(app, u"Commit 1.txt, modified"_s, Qt::RightButton);
+    QCOMPARE(app.disabledEntries(u"changedFileMenu"_s), QStringList(u"Show in File Tree"_s));
+}
+
+void TestFileTree::treeHasAContextMenu()
+{
+    const TestRepository repository = Fixtures::linear(1);
+    AppDriver app({repository.path()});
+    openTree(app);
+    const auto openMenu = [](QTreeView *view) {
+        const QPoint position = view->visualRect(view->model()->index(0, 0)).center();
+        QTest::mouseClick(view->viewport(), Qt::RightButton, {}, position);
+        QContextMenuEvent event(QContextMenuEvent::Mouse, position, view->viewport()->mapToGlobal(position));
+        QApplication::sendEvent(view->viewport(), &event);
+    };
+
+    openMenu(tree(app));
+    QCOMPARE(selectedRow(app), u"Commit 1.txt"_s);
+    app.choose(u"treeFileMenu"_s, u"Find File…"_s);
+    auto *search = app.find<QLineEdit>(u"fileSearch"_s);
+    QTRY_VERIFY(search->hasFocus());
+
+    QTest::keyClicks(search, u"commit"_s);
+    openMenu(app.find<QTreeView>(u"fileMatches"_s));
+    QCOMPARE(app.enabledEntries(u"treeFileMenu"_s), QStringList(u"Find File…"_s));
 }
 
 APP_TEST_MAIN(TestFileTree)
