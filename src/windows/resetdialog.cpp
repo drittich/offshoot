@@ -7,31 +7,13 @@
 
 #include <QDialogButtonBox>
 #include <QLabel>
-#include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSet>
 #include <QVBoxLayout>
 
-#include <algorithm>
-
 namespace
 {
-/// Adds a list with a line above it that says what it holds.
-void addList(QVBoxLayout *layout, const QString &name, const QString &heading, const QStringList &items)
-{
-    auto *list = new QListWidget;
-    list->setObjectName(name);
-    list->setAccessibleName(heading);
-    list->setUniformItemSizes(true);
-    list->addItems(items);
-    // Room for a few lines. Longer lists scroll.
-    const qsizetype lines = std::clamp<qsizetype>(items.size(), 2, 6);
-    list->setMinimumHeight(int(lines + 1) * list->fontMetrics().lineSpacing());
-    layout->addWidget(createText(heading));
-    layout->addWidget(list, 1);
-}
-
 QString introduction(const ResetEffects &effects)
 {
     const QString target = i18nc("short commit hash, subject", "%1 %2", effects.target.shortId, effects.target.subject);
@@ -102,7 +84,7 @@ ResetDialog::ResetDialog(const ResetEffects &effects, QWidget *parent)
         if (!effects.lost.isEmpty()) {
             heading += QLatin1Char(' ') + lostCommitsText(effects);
         }
-        addList(layout, QStringLiteral("leavingCommits"), heading, leavingCommits(effects));
+        addItemList(layout, QStringLiteral("leavingCommits"), heading, leavingCommits(effects));
     }
 
     m_soft = addOption(layout,
@@ -121,12 +103,12 @@ ResetDialog::ResetDialog(const ResetEffects &effects, QWidget *parent)
     if (effects.discarded.isEmpty()) {
         layout->addWidget(createText(i18n("There are no uncommitted changes that a hard reset would lose.")));
     } else {
-        addList(layout,
-                QStringLiteral("lostFiles"),
-                i18np("A hard reset loses the uncommitted contents of %1 file:",
-                      "A hard reset loses the uncommitted contents of %1 files:",
-                      effects.discarded.size()),
-                discardedFileNames(effects));
+        addItemList(layout,
+                    QStringLiteral("lostFiles"),
+                    i18np("A hard reset loses the uncommitted contents of %1 file:",
+                          "A hard reset loses the uncommitted contents of %1 files:",
+                          effects.discarded.size()),
+                    discardedFileNames(effects));
     }
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);

@@ -1,9 +1,12 @@
 #include "windows/dialogoptions.h"
 
 #include <QLabel>
+#include <QListWidget>
 #include <QRadioButton>
 #include <QStyle>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 QLabel *createText(const QString &text)
 {
@@ -23,4 +26,18 @@ QRadioButton *addOption(QVBoxLayout *layout, const QString &name, const QString 
     layout->addWidget(option);
     layout->addWidget(label);
     return option;
+}
+
+void addItemList(QVBoxLayout *layout, const QString &name, const QString &heading, const QStringList &items)
+{
+    auto *list = new QListWidget;
+    list->setObjectName(name);
+    list->setAccessibleName(heading);
+    list->setUniformItemSizes(true);
+    list->addItems(items);
+    // Room for a few lines. Longer lists scroll.
+    const qsizetype lines = std::clamp<qsizetype>(items.size(), 2, 6);
+    list->setMinimumHeight(int(lines + 1) * list->fontMetrics().lineSpacing());
+    layout->addWidget(createText(heading));
+    layout->addWidget(list, 1);
 }

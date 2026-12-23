@@ -13,6 +13,7 @@
 #include "repository/merge.h"
 #include "repository/operation.h"
 #include "repository/partialpatch.h"
+#include "repository/rebase.h"
 #include "repository/ref.h"
 #include "repository/remote.h"
 #include "repository/reset.h"
@@ -204,6 +205,12 @@ public:
 
     /// Merges @p source, a ref's full name or a commit's id, into the current branch. Conflicts are an outcome, not a failure.
     void merge(const QByteArray &source, MergeMode mode, Callback<MergeOutcome> done) const;
+
+    /// Works out what rebasing the current branch onto a commit would do. Leaves RebasePlan::uncommitted empty.
+    Request loadRebasePlan(const Head &head, const QString &onto, Callback<RebasePlan> done) const;
+    /// Rebases the current branch as the plan says. Fails without changing anything if HEAD isn't as in @p head, if there are
+    /// uncommitted changes, or if another operation is unfinished. Conflicts are an outcome, not a failure.
+    void rebase(const Head &head, const QString &onto, Callback<RebaseOutcome> done) const;
 
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
