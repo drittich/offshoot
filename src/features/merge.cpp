@@ -1,3 +1,4 @@
+#include "features/merge.h"
 #include "features/features.h"
 
 #include "app/commandregistry.h"
@@ -7,7 +8,6 @@
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/mainwindow.h"
-#include "windows/mergedialog.h"
 
 #include <KLocalizedString>
 
@@ -59,18 +59,7 @@ void openMergeDialog(MainWindow *window, const QList<MergeSource> &suggested)
     const QString branch = window->head().branch;
     auto *dialog = new MergeDialog(branch, sources, !suggested.isEmpty(), window);
     QObject::connect(dialog, &QDialog::accepted, window, [=] {
-        const MergeSource source = dialog->source();
-        const MergeMode mode = dialog->mode();
-        window->actions()->runWithResult<MergeOutcome>(
-            i18n("“%1” could not be merged into “%2”.", source.name, branch),
-            [=](const Repository &repository, const auto &done) {
-                repository.merge(source.revision, mode, done);
-            },
-            [=](MergeOutcome outcome) {
-                if (const QString message = describe(outcome, source.name, branch); !message.isEmpty()) {
-                    window->showSuccess(message);
-                }
-            });
+        merge(window, dialog->source(), dialog->mode(), branch);
     });
     openActionDialog(window, dialog);
 }
@@ -109,6 +98,20 @@ bool canMerge(const MainWindow *window)
     return window->repository() && window->repository()->hasWorkTree() && !window->head().isDetached() && !window->head().commit.isEmpty()
         && window->operationNotice()->operation().kind == Operation::Kind::None;
 }
+}
+
+void merge(MainWindow *window, const MergeSource &source, MergeMode mode, const QString &branch)
+{
+    window->actions()->runWithResult<MergeOutcome>(
+        i18n("“%1” could not be merged into “%2”.", source.name, branch),
+        [=](const Repository &repository, const auto &done) {
+            repository.merge(source.revision, mode, done);
+        },
+        [=](MergeOutcome outcome) {
+            if (const QString message = describe(outcome, source.name, branch); !message.isEmpty()) {
+                window->showSuccess(message);
+            }
+        });
 }
 
 void addMergeCommands(MainWindow *window)

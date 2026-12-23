@@ -19,6 +19,7 @@ void addFeatures(MainWindow *window)
     addRebase(window);
     addUnfinishedOperation(window);
     addRemoteCommands(window);
+    addPull(window);
     addWorkingTree(window);
     addCommit(window);
     addCorrections(window);

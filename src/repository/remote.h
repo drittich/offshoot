@@ -17,11 +17,26 @@ struct Remote {
     bool prunes = false;
 };
 
+/// A remote's branch to pull from.
+struct PullSource {
+    QString remote;
+    /// The name on the remote, without "refs/heads/".
+    QString branch;
+    /// It is the current branch's upstream. Pulling then fetches everything from the remote, as "git pull" does, and otherwise only this branch.
+    bool isUpstream = false;
+};
+
 struct Remotes {
     /// Sorted by name.
     QList<Remote> all;
     /// The remote each local branch is configured to use, by the branch's name without "refs/heads/".
     QHash<QString, QString> ofBranch;
+    /// The ref on that remote that each local branch is configured to follow, such as "refs/heads/main".
+    QHash<QString, QString> followedRef;
+    /// The local branches that have a setting of their own for whether "git pull" rebases.
+    QHash<QString, bool> rebasesBranch;
+    /// Whether "git pull" rebases the other branches.
+    bool rebases = false;
     /// Whether a fetch from all remotes prunes unless told otherwise.
     bool prunes = false;
 
@@ -29,6 +44,10 @@ struct Remotes {
     const Remote *find(const QString &name) const;
     /// The remote to use for @p branch if the user doesn't choose: the configured one, else the only one, else "origin". Null if none of these exist.
     const Remote *defaultFor(const QString &branch) const;
+    /// The branch that a local branch follows. Nothing if it has no upstream, or none on a configured remote.
+    std::optional<PullSource> upstreamOf(const QString &branch) const;
+    /// Whether the user's Git configuration asks for a rebase instead of a merge when pulling into @p branch.
+    bool rebasesOnPull(const QString &branch) const;
 };
 
 /// What a user can choose about a remote.

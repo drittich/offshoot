@@ -14,6 +14,7 @@
 #include "repository/merge.h"
 #include "repository/operation.h"
 #include "repository/partialpatch.h"
+#include "repository/pull.h"
 #include "repository/rebase.h"
 #include "repository/ref.h"
 #include "repository/remote.h"
@@ -182,6 +183,11 @@ public:
     Request loadRemotes(Callback<Remotes> done) const;
     /// Gets new commits, branches and tags. This never touches local branches or files.
     void fetch(const FetchOptions &options, const std::shared_ptr<Transfer> &transfer, Callback<void> done) const;
+    /**
+     * The first half of a pull: fetches a branch and finds out how the current one relates to it. Merge or rebase
+     * separately, because that must not be cancelled. Fails if @p head isn't the current branch any more afterwards.
+     */
+    void fetchForPull(const PullSource &source, const Head &head, const std::shared_ptr<Transfer> &transfer, Callback<FetchedBranch> done) const;
     void addRemote(const RemoteSettings &settings, Callback<void> done) const;
     /// Changes what differs between @p remote and @p settings, and leaves the rest as it is.
     void changeRemote(const Remote &remote, const RemoteSettings &settings, Callback<void> done) const;

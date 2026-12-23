@@ -67,28 +67,27 @@ public:
         if (!canStart(failure)) {
             return;
         }
-        const auto value = std::make_shared<std::optional<T>>();
-        connect(
-            this,
-            &ActionRunner::finished,
-            this,
-            [this, value, then, repository = openRepository()] {
-                if (*value && repository == openRepository()) {
-                    then(**value);
-                }
-            },
-            Qt::SingleShotConnection);
-        const Change run = [value, change](const Repository &repository, const Repository::Callback<void> &done) {
-            change(repository, [value, done](const std::expected<T, GitError> &result) {
-                if (result) {
-                    *value = *result;
-                    done({});
-                } else {
-                    done(std::unexpected(result.error()));
-                }
-            });
+        const auto keep = keepResult(then);
+        const Change run = [keep, change](const Repository &repository, const Repository::Callback<void> &done) {
+            change(repository, keep(done));
         };
         this->run(failure, run, origin);
+    }
+
+    /// The same for a change that uses the network. @p then isn't called if it was cancelled either.
+    template<typename T>
+    void runNetworkWithResult(const QString &title,
+                              const QString &failure,
+                              const std::function<void(const Repository &, const std::shared_ptr<Transfer> &, Repository::Callback<T>)> &change,
+                              const std::function<void(const T &)> &then)
+    {
+        if (!canStart(failure)) {
+            return;
+        }
+        const auto keep = keepResult(then);
+        runNetwork(title, failure, [keep, change](const Repository &repository, const std::shared_ptr<Transfer> &transfer, const auto &done) {
+            change(repository, transfer, keep(done));
+        });
     }
 
     /// Reads what is needed to ask the user about a change, then calls @p then. Opening another
@@ -115,6 +114,34 @@ Q_SIGNALS:
     void finished(bool succeeded, bool cancelled);
 
 private:
+    /// Calls @p then with the result of the change that starts next, once it has finished. The function returned makes the
+    /// callback that takes the result.
+    template<typename T>
+    std::function<Repository::Callback<T>(const Repository::Callback<void> &)> keepResult(const std::function<void(const T &)> &then)
+    {
+        const auto value = std::make_shared<std::optional<T>>();
+        connect(
+            this,
+            &ActionRunner::finished,
+            this,
+            [this, value, then, repository = openRepository()] {
+                if (*value && repository == openRepository()) {
+                    then(**value);
+                }
+            },
+            Qt::SingleShotConnection);
+        return [value](const Repository::Callback<void> &done) {
+            return [value, done](const std::expected<T, GitError> &result) {
+                if (result) {
+                    *value = *result;
+                    done({});
+                } else {
+                    done(std::unexpected(result.error()));
+                }
+            };
+        };
+    }
+
     std::shared_ptr<Repository> openRepository() const;
     bool canStart(const QString &failure);
     void setPreparing(bool preparing);

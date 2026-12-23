@@ -17,6 +17,13 @@ bool isTrue(const QByteArray &value)
     return value.isNull() || lower == "true" || lower == "yes" || lower == "on" || value.toInt() != 0;
 }
 
+/// Reads "pull.rebase" and the same setting of a branch, which can also name a kind of rebase.
+bool asksForRebase(const QByteArray &value)
+{
+    const QByteArray lower = value.toLower();
+    return value.isNull() || !(lower.isEmpty() || lower == "false" || lower == "no" || lower == "off" || lower == "0");
+}
+
 /// Reads the output of "git config -z --get-regexp".
 Remotes parseRemotes(const QByteArray &output)
 {
@@ -32,6 +39,10 @@ Remotes parseRemotes(const QByteArray &output)
             remotes.prunes = isTrue(value);
             continue;
         }
+        if (key == "pull.rebase") {
+            remotes.rebases = asksForRebase(value);
+            continue;
+        }
         // The name in the middle may itself contain dots.
         const qsizetype nameStart = key.indexOf('.') + 1;
         const qsizetype nameEnd = key.lastIndexOf('.');
@@ -42,7 +53,13 @@ Remotes parseRemotes(const QByteArray &output)
         const QByteArray setting = key.sliced(nameEnd + 1);
         const QString name = QString::fromUtf8(key.sliced(nameStart, nameEnd - nameStart));
         if (section == "branch.") {
-            remotes.ofBranch.insert(name, QString::fromUtf8(value));
+            if (setting == "remote") {
+                remotes.ofBranch.insert(name, QString::fromUtf8(value));
+            } else if (setting == "merge") {
+                remotes.followedRef.insert(name, QString::fromUtf8(value));
+            } else {
+                remotes.rebasesBranch.insert(name, asksForRebase(value));
+            }
         } else if (setting == "url") {
             byName[name].urls << QString::fromUtf8(value);
         } else if (setting == "pushurl") {
@@ -81,6 +98,22 @@ const Remote *Remotes::defaultFor(const QString &branch) const
     return all.size() == 1 ? &all.first() : find(QStringLiteral("origin"));
 }
 
+std::optional<PullSource> Remotes::upstreamOf(const QString &branch) const
+{
+    const Remote *remote = find(ofBranch.value(branch));
+    const QString ref = followedRef.value(branch);
+    const QString prefix = QStringLiteral("refs/heads/");
+    if (!remote || !ref.startsWith(prefix)) {
+        return {};
+    }
+    return PullSource{.remote = remote->name, .branch = ref.sliced(prefix.size()), .isUpstream = true};
+}
+
+bool Remotes::rebasesOnPull(const QString &branch) const
+{
+    return rebasesBranch.value(branch, rebases);
+}
+
 QString shownAddress(const QString &address)
 {
     return withoutCredentials(address);
@@ -111,7 +144,7 @@ QString remoteNameProblem(const QString &name, const QList<Remote> &existing)
 Request Repository::loadRemotes(Callback<Remotes> done) const
 {
     const auto request = GitRunner::newRequest();
-    const GitArguments arguments{"config", "-z", "--get-regexp", "^(remote\\..*\\.(url|pushurl|prune)|branch\\..*\\.remote|fetch\\.prune)$"};
+    const GitArguments arguments{"config", "-z", "--get-regexp", "^(remote\\..*\\.(url|pushurl|prune)|branch\\..*\\.(remote|merge|rebase)|fetch\\.prune|pull\\.rebase)$"};
     m_git.run(request, arguments, [done](const GitResult &result) {
         // Exit code 1 means that nothing matches.
         if (result.ok() || result.exitCode == 1) {
