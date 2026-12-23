@@ -20,7 +20,7 @@
 3. In it, call `window->commands()->add({...})`. `repositorycommands.cpp` is the example.
 
 - `id` is `<area>.<verb>`. It is the key for stored shortcuts, so don't change it later.
-- `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`.
+- `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
 - Shortcuts apply to the whole window. Panel-scoped shortcuts aren't supported yet. Giving a panel's action a key that the window also uses is not enough: Qt treats the key as ambiguous and runs neither.
 

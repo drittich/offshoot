@@ -108,6 +108,7 @@ void MainWindow::offerRemoval(const QString &root, const QString &message, const
     connect(remove, &QAction::triggered, this, [this, root] {
         RecentRepositories::remove(root);
         m_startPage->setRepositories(RecentRepositories::list());
+        m_commands->updateAvailability();
         m_message->hide();
     });
     showError(message, error, remove);

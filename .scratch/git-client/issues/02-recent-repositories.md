@@ -20,4 +20,5 @@ With no repository open I see a start view listing recent repositories. I can sw
 
 - The offer to remove a missing repository is a button in the message banner, not a dialog. It also appears when the folder exists but is no longer a repository, or when Git would find a different repository around it.
 - A last repository that is missing at startup is reported the same way. It stays in the list and is tried again next time unless removed, because it may be on a drive that isn't mounted.
-- The list has no size limit. Switching goes through the start view (Ctrl+W, then choose) or the folder picker; there is no recent repositories submenu.
+- The start view's list has no size limit.
+- Repository > Recent Repositories, added at the user's request, switches directly. It leaves out the open repository, shows at most the 10 most recent others with their paths, and is disabled when there are none.
