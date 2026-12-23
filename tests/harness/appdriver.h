@@ -1,12 +1,11 @@
 #pragma once
 
 #include <QKeySequence>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
 #include <QTest>
 #include <QWidget>
-
-#include <memory>
 
 class MainWindow;
 class QAction;
@@ -63,5 +62,5 @@ private:
     void pressCommit(const QString &subject, Qt::MouseButton button, Qt::KeyboardModifiers modifiers) const;
     QWidget *findWidget(const QString &objectName) const;
 
-    std::unique_ptr<MainWindow> m_window;
+    QPointer<MainWindow> m_window;
 };

@@ -37,8 +37,6 @@ MainWindow::MainWindow(QWidget *parent)
     , m_mainSplitter(new QSplitter(Qt::Horizontal))
     , m_detailSplitter(new QSplitter(Qt::Vertical))
 {
-    // launchMainWindow's caller owns the window, so closing must not delete it as well.
-    setAttribute(Qt::WA_DeleteOnClose, false);
     setObjectName(QStringLiteral("mainWindow"));
 
     m_message->setObjectName(QStringLiteral("messageBanner"));
