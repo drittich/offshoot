@@ -1,6 +1,6 @@
 # 17: Check out branches and commits
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08, 16
 Spec: ../spec.md (user stories 50, 82, 83, 84, 85, 86)
 
