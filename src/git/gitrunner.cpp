@@ -129,6 +129,7 @@ QProcessEnvironment gitEnvironment()
                              "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                              "GIT_NAMESPACE",
                              "GIT_PREFIX",
+                             "GIT_DIFF_OPTS", // Would override the context that a diff asks for.
                              "LANGUAGE"}) {
         environment.remove(QLatin1String(name));
     }

@@ -76,6 +76,16 @@ void DiffPanel::clear()
     m_files->clear();
 }
 
+std::optional<DiffPanel::ShownDiff> DiffPanel::shownDiff() const
+{
+    return m_viewer->showsText() ? m_shownDiff : std::nullopt;
+}
+
+void DiffPanel::markOutdated()
+{
+    m_shownDiff.reset();
+}
+
 FileList *DiffPanel::fileList() const
 {
     return m_files;
@@ -136,6 +146,7 @@ void DiffPanel::showSelectedFile()
     if (!shown || shown != m_shown) {
         m_shown = shown;
         m_sizeLimit = automaticSizeLimit;
+        m_shownDiff.reset();
         m_viewer->clear();
     }
     readDiff();
@@ -148,16 +159,20 @@ void DiffPanel::readDiff()
         return;
     }
     const Comparison &comparison = m_groups[selected->group].comparison;
-    const auto show = [this, comparison, file = selected->file](const std::expected<FileDiff, GitError> &result) {
+    const DiffOptions options = m_viewer->diffOptions();
+    const auto show = [this, comparison, file = selected->file, options](const std::expected<FileDiff, GitError> &result) {
         if (!result) {
             readFailed(result.error());
-        } else if (result->isBinary && ImageView::canShow(file.path)) {
+            return;
+        }
+        m_shownDiff = {.comparison = comparison, .file = file, .options = options};
+        if (result->isBinary && ImageView::canShow(file.path)) {
             readImages(comparison, file, *result);
         } else {
             m_viewer->showDiff(file, *result);
         }
     };
-    m_loadingDiff = m_repository->loadFileDiff(comparison, selected->file, m_viewer->diffOptions(), m_sizeLimit, show);
+    m_loadingDiff = m_repository->loadFileDiff(comparison, selected->file, options, m_sizeLimit, show);
 }
 
 void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file, const FileDiff &diff)
@@ -199,6 +214,7 @@ void DiffPanel::readImages(const Comparison &comparison, const ChangedFile &file
 
 void DiffPanel::readFailed(const GitError &error)
 {
+    m_shownDiff.reset();
     m_viewer->clear();
     m_needsLoading = true;
     Q_EMIT loadFailed(error);
