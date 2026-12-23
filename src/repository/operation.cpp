@@ -7,6 +7,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <tuple>
 
 namespace
 {
@@ -88,6 +89,11 @@ void identify(Operation &operation, const QDir &gitDirectory, const QByteArray &
         if (const QByteArray branch = firstLine(state.filePath(QStringLiteral("head-name"))); branch.startsWith("refs/heads/")) {
             operation.rebasedBranch = shortName(branch);
         }
+        const bool isMergeBackend = exists("rebase-merge");
+        operation.step = firstLine(state.filePath(isMergeBackend ? QStringLiteral("msgnum") : QStringLiteral("next"))).toInt();
+        operation.stepCount = firstLine(state.filePath(isMergeBackend ? QStringLiteral("end") : QStringLiteral("last"))).toInt();
+        // Not if the commit is already in the branch, for the user to edit, or if Git will try it again.
+        operation.canBeSkipped = !isMergeBackend || (exists("rebase-merge/stopped-sha") && !exists("rebase-merge/amend"));
     } else if (const QString picked = commitOf("CHERRY_PICK_HEAD"); !picked.isEmpty()) {
         operation.kind = Kind::CherryPick;
         operation.commit = picked;
@@ -223,6 +229,24 @@ void Repository::unlessOperationUnfinished(Callback<void> done, const std::funct
     });
 }
 
+void Repository::unlessOperationChanged(const Operation &operation, Callback<void> done, const std::function<void()> &then) const
+{
+    m_git.runChange(readRefs, [operation, done, then, gitDirectory = QDir(m_gitDirectory)](const GitResult &result) {
+        Operation now;
+        identify(now, gitDirectory, result.output);
+        const auto position = [](const Operation &operation) {
+            return std::tie(operation.kind, operation.commit, operation.onto, operation.rebasedBranch, operation.step);
+        };
+        if (!result.ok()) {
+            done(std::unexpected(result.error));
+        } else if (position(now) != position(operation)) {
+            done(std::unexpected(GitError{.command = {}, .output = i18n("What is unfinished has changed since the confirmation was shown, so nothing was done.")}));
+        } else {
+            then();
+        }
+    });
+}
+
 Request Repository::loadResolvedFiles(Callback<QList<QByteArray>> done) const
 {
     const auto request = GitRunner::newRequest();
@@ -242,7 +266,7 @@ Request Repository::loadResolvedFiles(Callback<QList<QByteArray>> done) const
 
 void Repository::continueOperation(const Operation &operation, Callback<void> done) const
 {
-    Q_ASSERT(operation.canBeFinished());
+    Q_ASSERT(operation.kind == Operation::Kind::Merge);
     // Git would open its editor for the message. GitRunner makes that accept the one it prepared.
     change({"merge", "--continue"}, done);
 }
@@ -250,6 +274,12 @@ void Repository::continueOperation(const Operation &operation, Callback<void> do
 void Repository::abortOperation(const Operation &operation, Callback<void> done) const
 {
     Q_ASSERT(operation.canBeFinished());
+    if (operation.kind == Operation::Kind::Rebase) {
+        unlessOperationChanged(operation, done, [done, repository = *this] {
+            repository.change({"rebase", "--abort"}, done);
+        });
+        return;
+    }
     m_git.runChange({"rev-parse", "--verify", "MERGE_HEAD"}, [operation, done, repository = *this](const GitResult &result) {
         if (!result.ok()) {
             done(std::unexpected(result.error));

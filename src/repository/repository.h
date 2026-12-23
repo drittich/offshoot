@@ -187,8 +187,9 @@ public:
     /// Lists the files whose conflicts were resolved since the unfinished operation began.
     Request loadResolvedFiles(Callback<QList<QByteArray>> done) const;
     /// Finishes an operation that canBeFinished(), with the message Git prepared. Fails while there are conflicts.
+    /// For a rebase, use continueRebase().
     void continueOperation(const Operation &operation, Callback<void> done) const;
-    /// Returns to the state before an operation that canBeFinished(). Fails if another commit is being merged by now.
+    /// Returns to the state before an operation that canBeFinished(). Fails if it has gone on or been replaced by now.
     void abortOperation(const Operation &operation, Callback<void> done) const;
 
     /**
@@ -211,6 +212,12 @@ public:
     /// Rebases the current branch as the plan says. Fails without changing anything if HEAD isn't as in @p head, if there are
     /// uncommitted changes, or if another operation is unfinished. Conflicts are an outcome, not a failure.
     void rebase(const Head &head, const QString &onto, Callback<RebaseOutcome> done) const;
+
+    /// Goes on with a rebase, whoever started it. Fails while there are conflicts.
+    void continueRebase(Callback<RebaseOutcome> done) const;
+    /// Goes on with a rebase without the commit it stopped at, if Operation::canBeSkipped. That discards all uncommitted changes
+    /// to tracked files. Fails without changing anything if the rebase isn't as in @p operation.
+    void skipRebasedCommit(const Operation &operation, Callback<RebaseOutcome> done) const;
 
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
@@ -274,6 +281,8 @@ private:
     void discardUnchecked(const QList<ChangedFile> &files, Callback<void> done) const;
     /// Calls @p then, or @p done with an explanation while a merge, rebase, cherry-pick or revert is unfinished.
     void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
+    /// Calls @p then, or @p done with an explanation if the unfinished operation isn't at the same point as in @p operation.
+    void unlessOperationChanged(const Operation &operation, Callback<void> done, const std::function<void()> &then) const;
     /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
     void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
     /// Commits with a message given on standard input.

@@ -33,6 +33,11 @@ struct Operation {
     QString ontoName = {};
     /// For a rebase, the branch being rebased. Empty if HEAD was detached.
     QString rebasedBranch = {};
+    /// For a rebase, which step it stopped at, counted from 1, and how many there are. 0 if that isn't known.
+    int step = 0;
+    int stepCount = 0;
+    /// Whether the app can leave out the commit it stopped at. See Repository::skipRebasedCommit().
+    bool canBeSkipped = false;
     /// The message of the stash that the conflicts come from, if they do.
     QString stash = {};
     /// The files that are still in conflict.
@@ -43,6 +48,6 @@ struct Operation {
     /// Whether the app can continue and abort this kind. See Repository::continueOperation().
     bool canBeFinished() const
     {
-        return kind == Kind::Merge;
+        return kind == Kind::Merge || kind == Kind::Rebase;
     }
 };

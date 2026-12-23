@@ -7,6 +7,26 @@ namespace
 /// The commit's abbreviation when no branch or tag has it. This is Git's usual length.
 constexpr int shortIdLength = 7;
 
+QString describeRebase(const Operation &operation)
+{
+    const QString onto = operation.ontoName.isEmpty() ? operation.onto.first(qMin(shortIdLength, operation.onto.size()))
+                                                      : i18nc("name of a branch or tag", "“%1”", operation.ontoName);
+    QString text = onto.isEmpty()                 ? i18n("A rebase is unfinished.")
+        : operation.rebasedBranch.isEmpty() ? i18n("The rebase onto %1 is unfinished.", onto)
+                                            : i18n("The rebase of “%1” onto %2 is unfinished.", operation.rebasedBranch, onto);
+    if (operation.stepCount > 0) {
+        text += QLatin1Char(' ')
+            + (operation.commit.isEmpty() ? i18n("It stopped at step %1 of %2.", operation.step, operation.stepCount)
+                                          : i18nc("numbers, short commit hash, subject",
+                                                  "It stopped at step %1 of %2: %3 “%4”.",
+                                                  operation.step,
+                                                  operation.stepCount,
+                                                  operation.shortCommit,
+                                                  operation.subject));
+    }
+    return text;
+}
+
 /// What is unfinished.
 QString describe(const Operation &operation, const Head &head)
 {
@@ -18,7 +38,7 @@ QString describe(const Operation &operation, const Head &head)
         return head.isDetached() ? i18n("The merge of “%1” is unfinished.", source) : i18n("The merge of “%1” into “%2” is unfinished.", source, head.branch);
     }
     case Operation::Kind::Rebase:
-        return i18n("A rebase is unfinished.");
+        return describeRebase(operation);
     case Operation::Kind::CherryPick:
         return i18n("A cherry-pick is unfinished.");
     case Operation::Kind::Revert:
@@ -39,7 +59,9 @@ QString advise(const Operation &operation)
         parts << i18np("%1 file is in conflict.", "%1 files are in conflict.", operation.conflicts.size());
     }
     if (operation.canBeFinished()) {
-        parts << (operation.conflicts.isEmpty() ? i18n("Continue to commit the result, or abort to go back to the state before.")
+        parts << (operation.conflicts.isEmpty() ? (operation.kind == Operation::Kind::Rebase
+                                                       ? i18n("Continue with the rebase, or abort to go back to the state before.")
+                                                       : i18n("Continue to commit the result, or abort to go back to the state before."))
                                                 : i18n("Once you have resolved the conflicts, you can continue. Or abort to go back to the state before."));
     } else if (operation.kind != Operation::Kind::Conflicts) {
         parts << i18n("Continue or abort it on the command line.");

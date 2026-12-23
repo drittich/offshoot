@@ -111,7 +111,7 @@ window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit>
 
 The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
 
-For a dialog of options that each need explaining, use `createText` and `addOption` from `windows/dialogoptions.h`.
+For a dialog of options that each need explaining, use `createText`, `addOption` and `addItemList` from `windows/dialogoptions.h`.
 
 If the user confirms the loss of certain files, pass that list to the change. Read the files at risk again there, and stop if `unconfirmedFilesError` finds one that wasn't listed. `Repository::reset` is an example.
 
@@ -207,9 +207,17 @@ Then:
 ## Unfinished operations
 
 - `window->operationNotice()->operation()` says whether a merge, rebase, cherry-pick, revert or `git am` is unfinished, or files are in conflict. It is read from the repository's actual state on every refresh, so it doesn't matter who started it.
-- To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Adapt the texts in `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`, which so far speak of a merge.
-- To add a button to the notice, such as Skip, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
+- To make the app finish another kind, include it in `Operation::canBeFinished`, and handle it in `Repository::continueOperation` and `abortOperation`. The notice then shows its Continue and Abort buttons. Add its texts to `features/unfinishedoperation.cpp` and `views/operationnotice.cpp`.
+- The notice shows Skip if `Operation::canBeSkipped`, which `identify` sets. So far, only a rebase can skip.
+- To add a button to the notice, add its action where `unfinishedoperation.cpp` handles `operationChanged`.
+- If going on or aborting discards work that the user confirmed, wrap it in `unlessOperationChanged`. It fails if the operation is at another point by then.
 - A command that Git refuses meanwhile should check for `Operation::Kind::None` in its `isAvailable`, as Merge does. Inside a change, use `unlessOperationUnfinished`. Both recognise operations with `identify` in `operation.cpp`.
+
+### Rebase
+
+- `Repository::rebase`, `continueRebase` and `skipRebasedCommit` report a `RebaseOutcome`. It is finished, or Git stopped again and the notice explains why.
+- Git silently drops a commit when nothing is left of its changes. `leftOut` finds those and the skipped ones by comparing the commits before and after. `features/rebase.cpp` lists them for the user.
+- `Repository::rebase` overrides the user's settings for automatic stashing, keeping merges and moving other branches, so that the preview holds.
 
 ### Conflicts
 
