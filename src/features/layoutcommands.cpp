@@ -9,7 +9,22 @@
 #include <KLocalizedString>
 
 #include <QAction>
+#include <QApplication>
 #include <QTabWidget>
+
+namespace
+{
+/// Moves to a neighbouring tab, going round at the ends. The focus stays where it is unless it was in the old tab.
+void moveThroughTabs(MainWindow *window, int step)
+{
+    QTabWidget *tabs = window->detailTabs();
+    const bool hadFocus = tabs->isAncestorOf(QApplication::focusWidget());
+    tabs->setCurrentIndex((tabs->currentIndex() + step + tabs->count()) % tabs->count());
+    if (hadFocus) {
+        window->showDetailTab(tabs->currentWidget());
+    }
+}
+}
 
 void addLayoutCommands(MainWindow *window)
 {
@@ -65,6 +80,26 @@ void addLayoutCommands(MainWindow *window)
         .menu = MenuId::Navigate,
         .section = 0,
         .run = [window] { window->showDetailTab(window->commitView()); },
+        .isAvailable = hasRepository,
+    });
+    commands->add({
+        .id = QStringLiteral("navigate.nextTab"),
+        .text = i18nc("@action", "&Next Tab"),
+        .icon = {},
+        .shortcuts = {Qt::CTRL | Qt::Key_Tab},
+        .menu = MenuId::Navigate,
+        .section = 10,
+        .run = [window] { moveThroughTabs(window, 1); },
+        .isAvailable = hasRepository,
+    });
+    commands->add({
+        .id = QStringLiteral("navigate.previousTab"),
+        .text = i18nc("@action", "&Previous Tab"),
+        .icon = {},
+        .shortcuts = {Qt::CTRL | Qt::SHIFT | Qt::Key_Tab},
+        .menu = MenuId::Navigate,
+        .section = 10,
+        .run = [window] { moveThroughTabs(window, -1); },
         .isAvailable = hasRepository,
     });
 }

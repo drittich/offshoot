@@ -8,6 +8,7 @@
 
 #include <memory>
 
+class FileViewer;
 class QSplitter;
 
 /// The files that differ in one or more comparisons, beside the diff of the selected one.
@@ -29,6 +30,7 @@ public:
     void clear();
 
     FileList *fileList() const;
+    FileViewer *viewer() const;
     /// The border between the list and the diff, whose position the owner may want to remember.
     QSplitter *splitter() const;
 
@@ -41,15 +43,19 @@ protected:
 private:
     void load();
     void loadNextGroup();
+    /// Reads the selected file's diff. Without @p sizeLimit, however large it is.
+    void loadSelectedFile(qsizetype sizeLimit);
 
     FileList *m_files;
+    FileViewer *m_viewer;
     QSplitter *m_splitter;
 
     std::shared_ptr<Repository> m_repository;
     QList<Group> m_groups;
     /// The groups read so far. They are shown once all are there.
     QList<FileList::Group> m_loaded;
-    /// The groups still have to be read, because the panel is hidden or reading them failed.
+    /// The groups still have to be read, because the panel is hidden or reading something failed.
     bool m_needsLoading = false;
     Request m_loadingFiles;
+    Request m_loadingDiff;
 };

@@ -4,6 +4,8 @@
 #include <QList>
 #include <QString>
 
+#include <algorithm>
+
 /// Two states of the repository, of which the second is described in terms of the first.
 struct Comparison {
     /// Full commit ids. An empty one stands for a state without any files, such as before the first commit.
@@ -86,6 +88,6 @@ struct FileDiff {
     /// Whether there are changed lines to show, rather than only a change of name, mode or kind.
     bool hasHunks() const
     {
-        return !lines.isEmpty() && lines.last().kind != DiffLine::Kind::Header;
+        return std::ranges::contains(lines, DiffLine::Kind::Hunk, &DiffLine::kind);
     }
 };

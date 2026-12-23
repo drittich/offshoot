@@ -67,6 +67,11 @@ public:
 
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
+    /**
+     * Reads the patch of one file from loadChanges(). A patch of more than @p sizeLimit bytes, or with a line that
+     * would be slow to display, is only counted: see FileDiff::isTooLarge. A limit of 0 means none.
+     */
+    Request loadFileDiff(const Comparison &comparison, const ChangedFile &file, qsizetype sizeLimit, Callback<FileDiff> done) const;
 
 private:
     explicit Repository(const QString &root);

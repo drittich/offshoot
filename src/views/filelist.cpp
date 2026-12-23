@@ -6,6 +6,7 @@
 
 #include <QIcon>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -47,20 +48,45 @@ QString nameOf(const ChangedFile &file)
     return i18nc("@item old path → new path of a renamed file", "%1 → %2", pathText(file.oldPath), pathText(file.path));
 }
 
-/// A row that isn't a file. It can't be selected, and the arrow keys pass over it.
+/// A row that isn't a file. It can't be disabled, because that would also disable the files below it.
 QTreeWidgetItem *noteItem(const QString &text)
 {
     auto *item = new QTreeWidgetItem({text});
     item->setToolTip(0, text);
-    item->setFlags(Qt::NoItemFlags);
+    item->setFlags(Qt::ItemIsEnabled);
     return item;
 }
+
+/// Leaves the selection alone when a heading is clicked, and passes over headings with the keyboard.
+class Tree : public QTreeWidget
+{
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        const QModelIndex index = indexAt(event->position().toPoint());
+        if (!index.isValid() || index.flags().testFlag(Qt::ItemIsSelectable)) {
+            QTreeWidget::mousePressEvent(event);
+        }
+    }
+
+    QModelIndex moveCursor(CursorAction action, Qt::KeyboardModifiers modifiers) override
+    {
+        const QModelIndex wanted = QTreeWidget::moveCursor(action, modifiers);
+        const bool up = action == MoveUp || action == MovePrevious;
+        for (QModelIndex index = wanted; index.isValid(); index = up ? indexAbove(index) : indexBelow(index)) {
+            if (index.flags().testFlag(Qt::ItemIsSelectable)) {
+                return index;
+            }
+        }
+        return currentIndex();
+    }
+};
 }
 
 FileList::FileList(QWidget *parent)
     : QWidget(parent)
     , m_filter(new QLineEdit)
-    , m_tree(new QTreeWidget)
+    , m_tree(new Tree)
 {
     m_filter->setObjectName(QStringLiteral("fileFilter"));
     m_filter->setPlaceholderText(i18n("Filter files…"));
