@@ -1,6 +1,6 @@
 # 20: Rebase the current branch
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 19
 Spec: ../spec.md (user stories 92, 95, 97)
 
