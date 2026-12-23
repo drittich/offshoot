@@ -1,6 +1,6 @@
 # 32: Rename the GitHub repository to offshoot
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 
 ## What to do
@@ -16,10 +16,10 @@ GitHub redirects the old address for as long as no new repository takes the name
 
 ## Acceptance criteria
 
-- [ ] The repository is at https://github.com/drittich/offshoot
-- [ ] `origin` here has the new address for fetch and push, and `git fetch origin` works
-- [ ] `main` still tracks `origin/main`
-- [ ] Nothing tracked in the repository refers to the old GitHub address
+- [x] The repository is at https://github.com/drittich/offshoot
+- [x] `origin` here has the new address for fetch and push, and `git fetch origin` works
+- [x] `main` still tracks `origin/main`
+- [x] Nothing tracked in the repository refers to the old GitHub address
 
 ## Out of scope
 
