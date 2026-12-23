@@ -12,6 +12,8 @@
 class ActionRunner;
 class CommandRegistry;
 class CommitView;
+class DiffPanel;
+class FileTree;
 class KMessageWidget;
 class OperationNotice;
 class QAction;
@@ -58,6 +60,10 @@ public:
     ViewerCommands *viewerCommands() const;
     RevisionGrid *revisionGrid() const;
     CommitView *commitView() const;
+    /// The Diff tab.
+    DiffPanel *diffPanel() const;
+    /// The File tree tab.
+    FileTree *fileTree() const;
 
     /// The notice about an unfinished merge, rebase or similar, which knows what it is.
     OperationNotice *operationNotice() const;
@@ -113,6 +119,8 @@ private:
     RevisionGrid *m_grid;
     RefsTree *m_refsTree;
     CommitView *m_commitView;
+    DiffPanel *m_diffPanel;
+    FileTree *m_fileTree;
     QTabWidget *m_detailTabs;
     /// The left panel beside everything else.
     QSplitter *m_mainSplitter;
