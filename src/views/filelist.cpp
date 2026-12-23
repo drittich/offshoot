@@ -36,6 +36,10 @@ StatusLook lookOf(ChangedFile::Status status)
         return {QIcon::fromTheme(QStringLiteral("edit-rename")), i18nc("@info file status", "renamed")};
     case ChangedFile::Status::TypeChanged:
         return {QIcon::fromTheme(QStringLiteral("vcs-locally-modified")), i18nc("@info file status", "type changed")};
+    case ChangedFile::Status::Conflicted:
+        return {QIcon::fromTheme(QStringLiteral("vcs-conflicting")), i18nc("@info file status", "conflicted")};
+    case ChangedFile::Status::Untracked:
+        return {QIcon::fromTheme(QStringLiteral("unknown")), i18nc("@info file status", "untracked")};
     }
     Q_UNREACHABLE_RETURN({});
 }
@@ -121,7 +125,7 @@ void FileList::setGroups(const QList<Group> &groups)
     m_tree->clear();
     m_noMatch = nullptr;
 
-    std::array<StatusLook, 5> looks;
+    std::array<StatusLook, size_t(ChangedFile::Status::Untracked) + 1> looks;
     for (size_t i = 0; i < looks.size(); ++i) {
         looks[i] = lookOf(ChangedFile::Status(i));
     }

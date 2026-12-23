@@ -1,5 +1,6 @@
 #include "views/revisionmodel.h"
 
+#include "views/changecounts.h"
 #include "views/reflabels.h"
 
 #include <KLocalizedString>
@@ -29,6 +30,9 @@ QString relativeDate(const QDateTime &date)
     constexpr qint64 minute = 60;
     constexpr qint64 hour = 60 * minute;
     constexpr qint64 day = 24 * hour;
+    if (!date.isValid()) {
+        return {}; // Uncommitted work has none.
+    }
     const qint64 seconds = date.secsTo(QDateTime::currentDateTime());
     if (seconds < 0) {
         return absoluteDate(date); // The author's clock was wrong, or this one is.
@@ -78,14 +82,52 @@ void RevisionModel::clear()
     m_insertTimer.stop();
     beginResetModel();
     m_commits.clear();
+    m_uncommittedRows = 0;
     m_graph.clear();
     endResetModel();
+}
+
+void RevisionModel::addUncommittedRows(const QString &head)
+{
+    // The graph needs something to tell these apart, but nothing else sees it.
+    const QString workingDirectory = QStringLiteral("working directory");
+    const QString index = QStringLiteral("index");
+    const auto placeholder = [](const QString &name) {
+        return Commit{.id = {}, .shortId = {}, .subject = name, .author = {}, .authorDate = {}, .parents = {}};
+    };
+    beginInsertRows({}, 0, 1);
+    m_commits = {placeholder(i18nc("@item uncommitted changes", "Working directory")), placeholder(i18nc("@item uncommitted changes", "Commit index"))};
+    m_uncommittedRows = 2;
+    m_graph.append(workingDirectory, {index});
+    m_graph.append(index, head.isEmpty() ? QStringList() : QStringList{head});
+    endInsertRows();
+}
+
+int RevisionModel::uncommittedRowCount() const
+{
+    return m_uncommittedRows;
+}
+
+void RevisionModel::setStatus(const std::optional<WorkingTreeStatus> &status)
+{
+    m_status = status;
+    if (m_uncommittedRows > 0) {
+        Q_EMIT dataChanged(index(0, MessageColumn), index(m_uncommittedRows - 1, MessageColumn));
+    }
+}
+
+Revision RevisionModel::revisionAt(int row) const
+{
+    if (row < m_uncommittedRows) {
+        return row == 0 ? Revision::Kind::WorkingDirectory : Revision::Kind::Index;
+    }
+    return m_commits.at(row).id;
 }
 
 void RevisionModel::append(const QList<Commit> &commits)
 {
     m_waiting += commits;
-    if (m_commits.isEmpty()) {
+    if (m_commits.size() == m_uncommittedRows) {
         insertWaiting(); // The first rows are wanted at once.
     } else if (!m_insertTimer.isActive()) {
         m_insertTimer.start();
@@ -207,6 +249,9 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
     if (role == GraphRole) {
         return QVariant::fromValue(m_graph.row(index.row()));
     }
+    if (role == RevisionRole) {
+        return QVariant::fromValue(revisionAt(index.row()));
+    }
     if (role == Qt::AccessibleDescriptionRole) {
         return describeGraph(index.row());
     }
@@ -258,6 +303,10 @@ QVariant RevisionModel::data(const QModelIndex &index, int role) const
     }
     switch (index.column()) {
     case MessageColumn:
+        if (index.row() < m_uncommittedRows && m_status) {
+            const QString counts = changeCounts(index.row() == 0 ? m_status->unstaged : m_status->staged);
+            return i18nc("@item Working directory: 2 modified, 1 added", "%1: %2", commit.subject, counts);
+        }
         return commit.subject;
     case BodyColumn:
         return commit.hasBody ? QStringLiteral("…") : QString();
@@ -294,6 +343,12 @@ QVariant RevisionModel::headerData(int section, Qt::Orientation orientation, int
     return {};
 }
 
+QString RevisionModel::nameInGraph(int row) const
+{
+    const Commit &commit = m_commits.at(row);
+    return row < m_uncommittedRows ? commit.subject : commit.shortId;
+}
+
 QString RevisionModel::describeGraph(int row) const
 {
     const GraphRow graph = m_graph.row(row);
@@ -302,15 +357,15 @@ QString RevisionModel::describeGraph(int row) const
         sentences << i18n("No parents.");
     }
     for (const GraphParent &parent : graph.parents) {
-        const QString id = parent.id.first(m_commits.at(row).shortId.size());
+        const QString id = parent.id.left(row < m_uncommittedRows ? 7 : m_commits.at(row).shortId.size());
         if (parent.state == GraphParent::Omitted) {
             sentences << i18n("Parent %1 is not shown.", id);
         } else if (parent.state == GraphParent::Pending) {
             sentences << i18n("Parent %1 is not loaded yet.", id);
         } else if (parent.through != parent.lane) {
-            sentences << i18n("Parent %1 in lane %2, through lane %3.", m_commits.at(parent.row).shortId, parent.lane + 1, parent.through + 1);
+            sentences << i18n("Parent %1 in lane %2, through lane %3.", nameInGraph(parent.row), parent.lane + 1, parent.through + 1);
         } else {
-            sentences << i18n("Parent %1 in lane %2.", m_commits.at(parent.row).shortId, parent.lane + 1);
+            sentences << i18n("Parent %1 in lane %2.", nameInGraph(parent.row), parent.lane + 1);
         }
     }
     QStringList passing;

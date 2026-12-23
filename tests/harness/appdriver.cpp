@@ -2,6 +2,7 @@
 
 #include "app/application.h"
 #include "harness/environment.h"
+#include "views/revisionmodel.h"
 #include "windows/mainwindow.h"
 
 #include <KLocalizedString>
@@ -110,6 +111,15 @@ QString AppDriver::message() const
     return banner ? banner->text() : QString();
 }
 
+int AppDriver::firstCommitRow(const QAbstractItemView *grid)
+{
+    int row = 0;
+    while (row < grid->model()->rowCount() && grid->model()->index(row, 0).data(RevisionModel::RevisionRole).value<Revision>().isUncommitted()) {
+        ++row;
+    }
+    return row;
+}
+
 QStringList AppDriver::gridColumn(const QString &heading) const
 {
     const auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
@@ -120,7 +130,7 @@ QStringList AppDriver::gridColumn(const QString &heading) const
     for (int column = 0; column < model->columnCount(); ++column) {
         if (model->headerData(column, Qt::Horizontal).toString() == heading) {
             QStringList texts;
-            for (int row = 0; row < model->rowCount(); ++row) {
+            for (int row = firstCommitRow(grid); row < model->rowCount(); ++row) {
                 texts << model->index(row, column).data().toString();
             }
             return texts;
@@ -134,20 +144,54 @@ QStringList AppDriver::subjects() const
     return gridColumn(QStringLiteral("Message"));
 }
 
-QStringList AppDriver::selectedSubjects() const
+QStringList AppDriver::messages(bool ofCommits, bool selectedOnly) const
 {
     const auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
     if (!grid) {
         return {};
     }
-    const QStringList all = subjects();
-    QStringList selected;
-    for (int row = 0; row < all.size(); ++row) {
-        if (grid->selectionModel()->isRowSelected(row)) {
-            selected << all[row];
+    const int firstCommit = firstCommitRow(grid);
+    const int end = ofCommits ? grid->model()->rowCount() : firstCommit;
+    QStringList texts;
+    for (int row = ofCommits ? firstCommit : 0; row < end; ++row) {
+        if (!selectedOnly || grid->selectionModel()->isRowSelected(row)) {
+            texts << grid->model()->index(row, RevisionModel::MessageColumn).data().toString();
         }
     }
-    return selected;
+    return texts;
+}
+
+QStringList AppDriver::selectedSubjects() const
+{
+    return messages(true, true);
+}
+
+QStringList AppDriver::workingRows() const
+{
+    return messages(false, false);
+}
+
+QStringList AppDriver::selectedWorkingRows() const
+{
+    return messages(false, true);
+}
+
+QModelIndex AppDriver::commitIndex(const QString &subject) const
+{
+    const auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
+    if (!grid) {
+        return {};
+    }
+    const int firstCommit = firstCommitRow(grid);
+    for (int row = 0; row < grid->model()->rowCount(); ++row) {
+        const QModelIndex index = grid->model()->index(row, RevisionModel::MessageColumn);
+        const QString text = index.data().toString();
+        // The changes are counted after the name.
+        if (text == subject || (row < firstCommit && text.startsWith(subject + QLatin1Char(':')))) {
+            return index;
+        }
+    }
+    return {};
 }
 
 void AppDriver::clickCommit(const QString &subject, Qt::KeyboardModifiers modifiers) const
@@ -164,9 +208,8 @@ void AppDriver::pressCommit(const QString &subject, Qt::MouseButton button, Qt::
 {
     auto *grid = find<QAbstractItemView>(QStringLiteral("revisionGrid"));
     QVERIFY(grid);
-    const qsizetype row = subjects().indexOf(subject);
-    QVERIFY2(row >= 0, qPrintable(QStringLiteral("No commit has the subject ") + subject));
-    const QModelIndex index = grid->model()->index(int(row), 0);
+    const QModelIndex index = commitIndex(subject);
+    QVERIFY2(index.isValid(), qPrintable(QStringLiteral("No commit has the subject ") + subject));
     grid->scrollTo(index);
     const QPoint position = grid->visualRect(index).center();
     QTest::mouseClick(grid->viewport(), button, modifiers, position);

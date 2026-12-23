@@ -55,7 +55,8 @@ void BenchmarkHistory::firstRowsAndScrolling()
         const auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
         const auto loaded = [&grid, &app] {
             grid = grid ? grid : app.find<QTreeView>(u"revisionGrid"_s);
-            return grid ? grid->model()->rowCount() : 0;
+            // The first two rows are for uncommitted work.
+            return grid ? std::max(0, grid->model()->rowCount() - 2) : 0;
         };
         while (loaded() == 0 && timer.elapsed() < 60'000) {
             QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);

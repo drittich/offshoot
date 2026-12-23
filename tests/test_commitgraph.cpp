@@ -32,7 +32,7 @@ QString describeRow(const QTreeView *grid, int row)
 QString describe(const AppDriver &app, const QString &subject)
 {
     auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
-    const int row = app.subjects().indexOf(subject);
+    const int row = app.commitIndex(subject).row();
     if (!grid || row < 0) {
         return u"There is no row for "_s + subject;
     }
@@ -217,6 +217,8 @@ void TestCommitGraph::everyLineLeadsToTheParent()
     QTRY_COMPARE(app.subjects().size(), count);
     const auto *grid = app.find<QTreeView>(u"revisionGrid"_s);
 
+    const int firstRow = app.workingRows().size();
+
     struct Row {
         int lane;
         QMap<int, int> passing;
@@ -230,7 +232,7 @@ void TestCommitGraph::everyLineLeadsToTheParent()
     static const QRegularExpression passingPattern(u"lane (\\d+)(?: into lane (\\d+))?"_s);
     for (int index = 0; index < count; ++index) {
         rowOf.insert(shas[index], index);
-        const QString text = describeRow(grid, index);
+        const QString text = describeRow(grid, firstRow + index);
         Row row{.lane = lanePattern.match(text).captured(1).toInt(), .passing = {}, .parents = {}};
         for (const auto &match : parentPattern.globalMatch(text)) {
             row.parents.insert(match.captured(1), (match.hasCaptured(3) ? match.captured(3) : match.captured(2)).toInt());
@@ -275,9 +277,10 @@ void TestCommitGraph::rowsAreUsableWhileHistoryLoads()
     const QPersistentModelIndex current = grid->currentIndex();
     const QString subject = current.data().toString();
     const int loaded = app.subjects().size();
+    const int lastRow = app.workingRows().size() + loaded - 1;
     QVERIFY2(loaded < count, "The history finished loading before the grid could be used");
-    QCOMPARE(current.row(), loaded - 1);
-    QVERIFY2(describeRow(grid, loaded - 1).contains(u"is not loaded yet."_s), qPrintable(describeRow(grid, loaded - 1)));
+    QCOMPARE(current.row(), lastRow);
+    QVERIFY2(describeRow(grid, lastRow).contains(u"is not loaded yet."_s), qPrintable(describeRow(grid, lastRow)));
 
     QTRY_COMPARE(app.subjects().size(), count);
     QCOMPARE(app.subjects(), repository.git({u"log"_s, u"--topo-order"_s, u"--all"_s, u"--format=%s"_s}).split(u'\n'));
@@ -285,7 +288,7 @@ void TestCommitGraph::rowsAreUsableWhileHistoryLoads()
     QCOMPARE(grid->currentIndex(), QModelIndex(current));
     QCOMPARE(grid->currentIndex().data().toString(), subject);
     QVERIFY(grid->viewport()->rect().intersects(grid->visualRect(current)));
-    QVERIFY(!describeRow(grid, loaded - 1).contains(u"not loaded"_s));
+    QVERIFY(!describeRow(grid, lastRow).contains(u"not loaded"_s));
 }
 
 void TestCommitGraph::onlyVisibleRowsArePainted()

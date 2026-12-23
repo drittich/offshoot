@@ -39,14 +39,14 @@ QString topSubject(const AppDriver &app)
 int heightOf(const AppDriver &app, const QString &subject)
 {
     const auto *grid = app.find<QAbstractItemView>(u"revisionGrid"_s);
-    const int row = app.subjects().indexOf(subject);
-    const QRect rect = grid && row >= 0 ? grid->visualRect(grid->model()->index(row, 0)) : QRect();
+    const QRect rect = grid ? grid->visualRect(app.commitIndex(subject)) : QRect();
     return rect.isValid() && grid->viewport()->rect().intersects(rect) ? rect.top() : -1;
 }
 
-void scrollTo(const AppDriver &app, int row)
+/// Scrolls so that this commit is at the top.
+void scrollTo(const AppDriver &app, const QString &subject)
 {
-    app.find<QAbstractItemView>(u"revisionGrid"_s)->verticalScrollBar()->setValue(row);
+    app.find<QAbstractItemView>(u"revisionGrid"_s)->verticalScrollBar()->setValue(app.commitIndex(subject).row());
 }
 }
 
@@ -63,6 +63,8 @@ private Q_SLOTS:
     void refreshKeepsTheScrollPositionAwayFromTheSelection();
     void refreshAtTheTopShowsNewCommits();
     void refreshKeepsSeveralSelectedCommits();
+    void refreshKeepsUncommittedWorkSelected();
+    void uncommittedWorkHasNoDate();
     void refreshSelectsHeadWhenTheSelectedCommitIsGone();
     void refreshKeepsItsPlaceWhenTheTopCommitIsGone();
     void refreshFindsAPlaceDeepInALargeHistory();
@@ -146,7 +148,7 @@ void TestGridView::refreshKeepsTheScrollPosition()
     AppDriver app({repository.path()});
     QTRY_COMPARE(app.subjects().size(), 80);
     app.clickCommit(u"Commit 40"_s);
-    scrollTo(app, 36);
+    scrollTo(app, u"Commit 44"_s);
     const QString top = topSubject(app);
     const int height = heightOf(app, u"Commit 40"_s);
     QVERIFY(height > 0);
@@ -165,7 +167,7 @@ void TestGridView::refreshKeepsTheScrollPositionAwayFromTheSelection()
     TestRepository repository = Fixtures::linear(80);
     AppDriver app({repository.path()});
     QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 80"_s}));
-    scrollTo(app, 40);
+    scrollTo(app, u"Commit 40"_s);
     const QString top = topSubject(app);
 
     repository.commit(u"New"_s);
@@ -186,7 +188,8 @@ void TestGridView::refreshAtTheTopShowsNewCommits()
     app.press(Qt::Key_F5);
 
     QTRY_COMPARE(app.subjects().size(), 81);
-    QCOMPARE(topSubject(app), u"New"_s);
+    QCOMPARE(heightOf(app, u"Working directory"_s), 0);
+    QVERIFY(heightOf(app, u"New"_s) > 0);
     QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 80"_s}));
 }
 
@@ -206,6 +209,34 @@ void TestGridView::refreshKeepsSeveralSelectedCommits()
     QCOMPARE(highlighted(app).size(), 6);
 }
 
+void TestGridView::refreshKeepsUncommittedWorkSelected()
+{
+    TestRepository repository = Fixtures::linear(80);
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 80);
+    app.clickCommit(u"Commit index"_s);
+    app.clickCommit(u"Commit 79"_s, Qt::ControlModifier);
+
+    repository.commit(u"New"_s);
+    app.press(Qt::Key_F5);
+
+    QTRY_COMPARE(app.subjects().size(), 81);
+    QCOMPARE(app.selectedWorkingRows().size(), 1);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 79"_s}));
+}
+
+void TestGridView::uncommittedWorkHasNoDate()
+{
+    const TestRepository repository = Fixtures::linear();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.subjects().size(), 3);
+
+    const QModelIndex index = app.commitIndex(u"Working directory"_s);
+    for (int column = 1; column < index.model()->columnCount(); ++column) {
+        QCOMPARE(index.siblingAtColumn(column).data().toString(), QString());
+    }
+}
+
 void TestGridView::refreshSelectsHeadWhenTheSelectedCommitIsGone()
 {
     const TestRepository repository = Fixtures::linear(80);
@@ -216,7 +247,7 @@ void TestGridView::refreshSelectsHeadWhenTheSelectedCommitIsGone()
     app.press(Qt::Key_F5);
 
     QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Amended"_s}));
-    QCOMPARE(topSubject(app), u"Amended"_s);
+    QCOMPARE(heightOf(app, u"Working directory"_s), 0);
     QCOMPARE(app.message(), QString());
 }
 
@@ -235,7 +266,7 @@ void TestGridView::refreshKeepsItsPlaceWhenTheTopCommitIsGone()
     AppDriver app({repository.path()});
     QTRY_COMPARE(app.subjects().size(), 90);
     QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Main 20"_s}));
-    scrollTo(app, 47);
+    scrollTo(app, u"Side 3"_s);
     QCOMPARE(topSubject(app), u"Side 3"_s);
     const int height = heightOf(app, u"Commit 40"_s);
     QVERIFY(height > 0);
@@ -253,7 +284,7 @@ void TestGridView::refreshFindsAPlaceDeepInALargeHistory()
     const TestRepository repository = Fixtures::large(20'000);
     AppDriver app({repository.path()});
     QTRY_COMPARE_WITH_TIMEOUT(app.subjects().size(), 20'000, 30'000);
-    scrollTo(app, 15'000);
+    scrollTo(app, app.subjects().at(15'000));
     const QString top = topSubject(app);
 
     // The new branch makes the refresh visible once it has finished.

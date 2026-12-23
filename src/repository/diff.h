@@ -1,5 +1,7 @@
 #pragma once
 
+#include "repository/revision.h"
+
 #include <QByteArray>
 #include <QList>
 #include <QString>
@@ -8,11 +10,19 @@
 
 /// Two states of the repository, of which the second is described in terms of the first.
 struct Comparison {
-    /// Full commit ids. An empty one stands for a state without any files, such as before the first commit.
-    QString from;
-    QString to;
+    /// The index can be here only if "to" is the working directory, which itself can't be here. No files at all can be
+    /// compared with a commit, or with the index if there are no commits yet.
+    Revision from;
+    /// With the working directory here, untracked files are listed only if "from" is the index.
+    Revision to;
 
     bool operator==(const Comparison &) const = default;
+
+    /// Whether the result can be different the next time, because it involves uncommitted work.
+    bool canChange() const
+    {
+        return from.isUncommitted() || to.isUncommitted();
+    }
 };
 
 /// A file that differs between the two sides of a comparison. Paths are the bytes Git gave.
@@ -24,6 +34,10 @@ struct ChangedFile {
         Renamed,
         /// Became another kind of file, such as a symbolic link.
         TypeChanged,
+        /// Has merge conflicts that aren't resolved yet. The "from" side is then the current branch's version.
+        Conflicted,
+        /// Isn't in the index, nor ignored. Its modes and ids aren't known.
+        Untracked,
     };
 
     Status status = Status::Modified;
@@ -42,6 +56,9 @@ struct ChangedFile {
 
     static constexpr int submoduleMode = 0160000;
 };
+
+/// Translates the letter that Git uses for a status.
+ChangedFile::Status changedFileStatus(char letter);
 
 /// One line of a patch. It holds the line's place in the patch rather than its text.
 struct DiffLine {

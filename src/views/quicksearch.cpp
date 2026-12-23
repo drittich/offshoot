@@ -112,10 +112,13 @@ bool QuickSearch::handleKey(const QKeyEvent &event)
 
 void QuickSearch::find(int start, int direction)
 {
-    const int count = m_model->rowCount();
+    // Uncommitted work has no subject or author to find.
+    const int first = m_model->uncommittedRowCount();
+    const int count = m_model->rowCount() - first;
+    const int offset = start >= first ? start - first : direction > 0 ? 0 : count - 1;
     int found = -1;
     for (int step = 0; step < count; ++step) {
-        const int row = ((start + step * direction) % count + count) % count;
+        const int row = first + ((offset + step * direction) % count + count) % count;
         const Commit &commit = m_model->commitAt(row);
         if (commit.subject.contains(m_text, Qt::CaseInsensitive) || commit.author.contains(m_text, Qt::CaseInsensitive)) {
             found = row;

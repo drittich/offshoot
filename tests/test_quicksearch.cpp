@@ -45,6 +45,7 @@ private Q_SLOTS:
     void saysWhenNothingMatches();
     void escapeAndBackspaceEditTheSearch();
     void aPauseStartsANewSearch();
+    void uncommittedWorkIsNotSearched();
     void nextNeedsASearch();
 };
 
@@ -136,6 +137,23 @@ void TestQuickSearch::aPauseStartsANewSearch()
     QTRY_VERIFY(!app.shows(u"quickSearch"_s));
     type(u"report"_s);
     QCOMPARE(app.selectedSubjects(), QStringList({u"Add report"_s}));
+}
+
+void TestQuickSearch::uncommittedWorkIsNotSearched()
+{
+    TestRepository repository;
+    repository.commit(u"Work on parser"_s);
+    repository.commit(u"Other"_s);
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Other"_s}));
+    app.clickCommit(u"Working directory"_s);
+
+    type(u"work"_s);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Work on parser"_s}));
+
+    app.clickCommit(u"Working directory"_s);
+    app.press(Qt::ALT | Qt::Key_Up);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Work on parser"_s}));
 }
 
 void TestQuickSearch::nextNeedsASearch()

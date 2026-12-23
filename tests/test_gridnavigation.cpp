@@ -53,12 +53,15 @@ class TestGridNavigation : public QObject
 
 private Q_SLOTS:
     void parentAndChild();
+    void parentAndChildReachUncommittedWork();
     void firstAndLastParent();
     void parentLeftOutByAFilterIsExplained();
     void backAndForward();
     void selectingAfterGoingBackDropsTheWayForward();
     void backSkipsCommitsThatAreGone();
     void backWorksFromTheCommitTab();
+    void backReturnsToUncommittedWork();
+    void backReturnsFromAHiddenCommit();
     void currentCommit();
     void navigationNeedsARepository();
     void goToCommit_data();
@@ -75,7 +78,6 @@ void TestGridNavigation::parentAndChild()
     const TestRepository repository = Fixtures::linear();
     AppDriver app({repository.path()});
     QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
-    QVERIFY(!isEnabled(app, u"Go to Child"_s));
 
     app.press(Qt::CTRL | Qt::Key_P);
     QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 2"_s}));
@@ -87,6 +89,25 @@ void TestGridNavigation::parentAndChild()
 
     app.press(Qt::CTRL | Qt::Key_N);
     QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 2"_s}));
+}
+
+void TestGridNavigation::parentAndChildReachUncommittedWork()
+{
+    const TestRepository repository = Fixtures::linear();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.workingRows(), QStringList({u"Working directory: no changes"_s, u"Commit index: no changes"_s}));
+    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
+
+    app.press(Qt::CTRL | Qt::Key_N);
+    QCOMPARE(app.selectedWorkingRows(), QStringList({u"Commit index: no changes"_s}));
+    app.press(Qt::CTRL | Qt::Key_N);
+    QCOMPARE(app.selectedWorkingRows(), QStringList({u"Working directory: no changes"_s}));
+    QVERIFY(!isEnabled(app, u"Go to Child"_s));
+
+    app.press(Qt::CTRL | Qt::Key_P);
+    QCOMPARE(app.selectedWorkingRows(), QStringList({u"Commit index: no changes"_s}));
+    app.press(Qt::CTRL | Qt::Key_P);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
 }
 
 void TestGridNavigation::firstAndLastParent()
@@ -188,6 +209,38 @@ void TestGridNavigation::backWorksFromTheCommitTab()
     QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
     app.clickCommit(u"Commit 1"_s);
     app.press(Qt::CTRL | Qt::Key_2);
+
+    app.press(Qt::ALT | Qt::Key_Left);
+
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
+}
+
+void TestGridNavigation::backReturnsToUncommittedWork()
+{
+    const TestRepository repository = Fixtures::linear();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
+    app.clickCommit(u"Working directory"_s);
+    app.clickCommit(u"Commit 1"_s);
+
+    app.press(Qt::ALT | Qt::Key_Left);
+    QCOMPARE(app.selectedWorkingRows().size(), 1);
+    QCOMPARE(app.selectedSubjects(), QStringList());
+    app.press(Qt::ALT | Qt::Key_Left);
+    QCOMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
+}
+
+void TestGridNavigation::backReturnsFromAHiddenCommit()
+{
+    const TestRepository repository = Fixtures::linear();
+    AppDriver app({repository.path()});
+    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
+    app.press(Qt::CTRL | Qt::Key_E);
+    QTest::keyClicks(QApplication::focusWidget(), u"commit 3"_s);
+    app.press(Qt::Key_Return);
+    QTRY_COMPARE(app.selectedSubjects(), QStringList({u"Commit 3"_s}));
+    app.press(Qt::CTRL | Qt::Key_P);
+    QCOMPARE(app.selectedSubjects(), QStringList());
 
     app.press(Qt::ALT | Qt::Key_Left);
 

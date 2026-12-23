@@ -49,6 +49,7 @@ RevisionGrid::RevisionGrid(QWidget *parent)
 
     m_emptyMessage->setAlignment(Qt::AlignCenter);
     m_emptyMessage->setWordWrap(true);
+    m_emptyMessage->setAttribute(Qt::WA_TransparentForMouseEvents); // The rows for uncommitted work are beside it.
 
     m_emptyMessage->hide();
     (new QVBoxLayout(m_view->viewport()))->addWidget(m_emptyMessage);
@@ -76,18 +77,31 @@ RevisionGrid::Place RevisionGrid::currentPlace() const
         const QModelIndexList rows = m_view->selectionModel()->selectedRows();
         for (const QModelIndex &index : rows) {
             if (index.row() != m_selected.row()) {
-                place.selected << m_model->commitAt(index.row()).id;
+                place.selected << m_model->revisionAt(index.row());
             }
         }
-        place.selected << m_model->commitAt(m_selected.row()).id;
+        place.selected << m_model->revisionAt(m_selected.row());
         place.selectionIsVisible = isInView(m_selected);
     }
     if (m_view->verticalScrollBar()->value() > 0) {
         for (QModelIndex index = m_view->indexAt(QPoint(0, 0)); isInView(index); index = m_view->indexBelow(index)) {
-            place.visible << m_model->commitAt(index.row()).id;
+            place.visible << m_model->revisionAt(index.row());
         }
     }
     return place;
+}
+
+int RevisionGrid::rowOf(const Revision &revision) const
+{
+    if (!revision.isUncommitted()) {
+        return m_model->rowOf(revision.commit);
+    }
+    for (int row = 0; row < m_model->uncommittedRowCount(); ++row) {
+        if (m_model->revisionAt(row) == revision) {
+            return row;
+        }
+    }
+    return -1;
 }
 
 bool RevisionGrid::isInView(const QModelIndex &index) const
@@ -98,28 +112,32 @@ bool RevisionGrid::isInView(const QModelIndex &index) const
 bool RevisionGrid::placeHasArrived() const
 {
     const Place place = currentPlace();
-    const auto hasArrived = [this](const QString &id) {
-        return m_foundRows.contains(id);
+    const auto newRow = [this](const Revision &revision) -> qsizetype {
+        if (revision.isUncommitted()) {
+            return rowOf(revision); // These rows are always there.
+        }
+        const auto found = m_foundRows.constFind(revision.commit);
+        return found == m_foundRows.constEnd() ? -1 : m_model->uncommittedRowCount() + *found;
     };
-    if (!std::ranges::all_of(place.selected, hasArrived)) {
-        return false;
+    const bool hasSelected = std::ranges::all_of(place.selected, [&newRow](const Revision &revision) {
+        return newRow(revision) >= 0;
+    });
+    if (!hasSelected || place.visible.isEmpty()) {
+        return hasSelected;
     }
-    if (place.visible.isEmpty()) {
-        return true;
-    }
-    // With a page below it, the first commit in view can be scrolled to where it was.
-    const auto top = m_foundRows.constFind(place.visible.first());
-    return top != m_foundRows.constEnd() && *top + place.visible.size() <= m_found.size();
+    // With a page below it, the first row in view can be scrolled to where it was.
+    const qsizetype top = newRow(place.visible.first());
+    return top >= 0 && top + place.visible.size() <= m_model->uncommittedRowCount() + m_found.size();
 }
 
-void RevisionGrid::restoreSelection(const QStringList &ids)
+void RevisionGrid::restoreSelection(const QList<Revision> &revisions)
 {
     QItemSelectionModel *selection = m_view->selectionModel();
     {
         // Otherwise each step would be reported as another commit being selected.
         const QScopedValueRollback restoring(m_isRestoring, true);
-        for (const QString &id : ids) {
-            if (const int row = m_model->rowOf(id); row >= 0) {
+        for (const Revision &revision : revisions) {
+            if (const int row = rowOf(revision); row >= 0) {
                 selection->setCurrentIndex(m_model->index(row, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
             }
         }
@@ -130,7 +148,7 @@ void RevisionGrid::restoreSelection(const QStringList &ids)
 void RevisionGrid::restoreScrolling(const Place &place)
 {
     for (qsizetype distance = 0; distance < place.visible.size(); ++distance) {
-        if (const int row = m_model->rowOf(place.visible[distance]); row >= 0) {
+        if (const int row = rowOf(place.visible[distance]); row >= 0) {
             m_view->scrollTo(m_model->index(std::max(0, row - int(distance)), 0), QAbstractItemView::PositionAtTop);
             return;
         }
@@ -158,6 +176,7 @@ void RevisionGrid::clear()
     m_refs = {};
     m_model->clear();
     m_model->setRefs({});
+    m_model->setStatus({});
     Q_EMIT selectedCommitChanged();
     showMessage({}, {});
     setMissingCommit({});
@@ -181,14 +200,19 @@ void RevisionGrid::setFilter(const HistoryFilter &filter)
         if (!m_missing.isEmpty()) {
             m_wanted = m_missing;
             m_wantedByUser = true;
-        } else if (m_wanted.isEmpty() && m_selected.isValid()) {
-            m_wanted = selectedCommit()->id;
+        } else if (const std::optional<Commit> selected = selectedCommit(); selected && m_wanted.isEmpty()) {
+            m_wanted = selected->id;
             m_wantedByUser = false;
         }
         setMissingCommit({});
         // The old rows would seem to be what the new filter found.
-        m_model->clear();
-        Q_EMIT selectedCommitChanged();
+        const std::optional<Revision> selected = selectedRevision();
+        resetRows();
+        if (selected && selected->isUncommitted()) {
+            selectRevision(*selected);
+        } else {
+            Q_EMIT selectedCommitChanged();
+        }
         showMessage(QStringLiteral("searchingMessage"), i18n("Reading the history…"));
         startLoading();
     }
@@ -235,6 +259,29 @@ void RevisionGrid::setMissingCommit(const QString &id)
     }
 }
 
+void RevisionGrid::setStatus(const std::optional<WorkingTreeStatus> &status)
+{
+    m_model->setStatus(status);
+}
+
+void RevisionGrid::selectRevision(const Revision &revision)
+{
+    if (revision.kind == Revision::Kind::Commit) {
+        selectCommit(revision.commit);
+        return;
+    }
+    if (const int row = rowOf(revision); row >= 0) {
+        selectRow(row);
+    }
+}
+
+void RevisionGrid::selectRow(int row)
+{
+    const QModelIndex index = m_model->index(row, 0);
+    m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    m_view->scrollTo(index);
+}
+
 void RevisionGrid::selectCommit(const QString &id)
 {
     setMissingCommit({});
@@ -265,9 +312,7 @@ void RevisionGrid::selectWanted(int from)
     }
     if (const int row = m_model->rowOf(m_wanted, from); row >= 0) {
         m_wanted.clear();
-        const QModelIndex index = m_model->index(row, 0);
-        m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-        m_view->scrollTo(index);
+        selectRow(row);
     }
 }
 
@@ -276,6 +321,17 @@ void RevisionGrid::load(const std::shared_ptr<Repository> &repository, const Hea
     m_repository = repository;
     m_head = head;
     startLoading();
+}
+
+void RevisionGrid::resetRows()
+{
+    m_model->clear();
+    if (m_repository->hasWorkTree()) {
+        m_model->addUncommittedRows(m_head.commit);
+    }
+    // The message is centred in what these rows leave free.
+    const int rowHeight = m_view->visualRect(m_model->index(0, 0)).height();
+    m_view->viewport()->layout()->setContentsMargins(0, m_model->uncommittedRowCount() * rowHeight, 0, 0);
 }
 
 void RevisionGrid::startLoading()
@@ -292,7 +348,7 @@ void RevisionGrid::startLoading()
                 showRows(commits);
                 return;
             }
-            const bool isRefresh = m_model->rowCount() > 0;
+            const bool isRefresh = m_model->rowCount() > m_model->uncommittedRowCount();
             if (isRefresh) {
                 for (qsizetype i = 0; i < commits.size(); ++i) {
                     m_foundRows.insert(commits[i].id, m_found.size() + i);
@@ -321,14 +377,20 @@ void RevisionGrid::startLoading()
                 return;
             }
             if (std::exchange(m_rowsAreOld, false)) {
-                m_model->clear();
+                const std::optional<Revision> selected = selectedRevision();
+                resetRows();
+                m_model->finish();
                 if (m_filter.isActive()) {
                     showMessage(QStringLiteral("noMatchesMessage"), i18n("No commits match the filter."));
                 } else {
                     showMessage(QStringLiteral("emptyRepositoryMessage"),
                                 i18n("This repository has no commits yet.\nThe history will appear here after the first commit."));
                 }
-                Q_EMIT selectedCommitChanged();
+                if (selected && selected->isUncommitted()) {
+                    selectRevision(*selected);
+                } else {
+                    Q_EMIT selectedCommitChanged();
+                }
             }
             if (m_selected.isValid()) {
                 return;
@@ -343,9 +405,11 @@ void RevisionGrid::startLoading()
             // The commit selected before is gone.
             m_wanted = m_head.commit;
             selectWanted(0);
-            if (!std::exchange(m_wanted, {}).isEmpty() && m_model->rowCount() > 0) {
-                m_wanted = m_model->commitAt(0).id; // The filter leaves out HEAD too.
-                selectWanted(0);
+            const int firstCommit = m_model->uncommittedRowCount();
+            if (m_head.commit.isEmpty()) {
+                selectRevision(Revision::Kind::WorkingDirectory);
+            } else if (!std::exchange(m_wanted, {}).isEmpty() && m_model->rowCount() > firstCommit) {
+                selectRow(firstCommit); // The filter leaves out HEAD too.
             }
         });
 }
@@ -363,7 +427,7 @@ void RevisionGrid::showRows(const QList<Commit> &commits)
             m_wantedByUser = false;
         }
         m_foundRows.clear();
-        m_model->clear();
+        resetRows();
         showMessage({}, {});
     }
     m_model->append(commits);
@@ -382,9 +446,14 @@ void RevisionGrid::showRows(const QList<Commit> &commits)
     }
 }
 
+std::optional<Revision> RevisionGrid::selectedRevision() const
+{
+    return m_selected.isValid() ? std::optional(m_model->revisionAt(m_selected.row())) : std::nullopt;
+}
+
 std::optional<Commit> RevisionGrid::selectedCommit() const
 {
-    if (!m_selected.isValid()) {
+    if (!m_selected.isValid() || m_selected.row() < m_model->uncommittedRowCount()) {
         return {};
     }
     return m_model->commitAt(m_selected.row());
@@ -395,10 +464,37 @@ QList<Commit> RevisionGrid::childrenOf(const QString &id) const
     return m_model->childrenOf(id);
 }
 
-std::optional<Commit> RevisionGrid::nearestChild() const
+QList<Revision> RevisionGrid::selectedParents() const
 {
-    const int row = m_selected.isValid() ? m_model->nearestChild(m_selected.row()) : -1;
-    return row < 0 ? std::nullopt : std::optional(m_model->commitAt(row));
+    const Revision selected = selectedRevision().value_or(Revision());
+    switch (selected.kind) {
+    case Revision::Kind::WorkingDirectory:
+        return {Revision::Kind::Index};
+    case Revision::Kind::Index:
+        return m_head.commit.isEmpty() ? QList<Revision>() : QList<Revision>{m_head.commit};
+    case Revision::Kind::Commit:
+        break;
+    case Revision::Kind::Empty:
+        return {};
+    }
+    const QStringList &parents = m_model->commitAt(m_selected.row()).parents;
+    return {parents.begin(), parents.end()};
+}
+
+std::optional<Revision> RevisionGrid::nearestChild() const
+{
+    const Revision selected = selectedRevision().value_or(Revision());
+    if (selected.kind == Revision::Kind::Index) {
+        return Revision::Kind::WorkingDirectory;
+    }
+    if (selected.kind != Revision::Kind::Commit) {
+        return {};
+    }
+    if (const int row = m_model->nearestChild(m_selected.row()); row >= 0) {
+        return m_model->revisionAt(row);
+    }
+    const bool leadsToIndex = selected.commit == m_head.commit && m_model->uncommittedRowCount() > 0;
+    return leadsToIndex ? std::optional<Revision>(Revision::Kind::Index) : std::nullopt;
 }
 
 QuickSearch *RevisionGrid::quickSearch() const
@@ -406,9 +502,9 @@ QuickSearch *RevisionGrid::quickSearch() const
     return m_quickSearch;
 }
 
-bool RevisionGrid::mayShow(const QString &id) const
+bool RevisionGrid::mayShow(const Revision &revision) const
 {
-    return m_isLoading || m_filter.isActive() || m_model->rowOf(id) >= 0;
+    return m_isLoading || m_filter.isActive() || rowOf(revision) >= 0;
 }
 
 std::optional<Commit> RevisionGrid::findCommit(const QString &id) const

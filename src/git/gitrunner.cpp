@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 
+#include <signal.h>
 #include <unistd.h>
 
 #include <utility>
@@ -153,10 +154,33 @@ void setExactArguments(QProcess *process, const QString &program, const GitArgum
     process->setChildProcessModifier([path = QFile::encodeName(program), argv, envp] {
         // Runs between fork and exec: only async-signal-safe calls are allowed here.
         // A new session has no terminal, so ssh and friends can't prompt on one.
+        // Undoes what start() below did, now that no signal handler can run by mistake.
+        ::signal(SIGTERM, SIG_DFL);
+        sigset_t terminate;
+        ::sigemptyset(&terminate);
+        ::sigaddset(&terminate, SIGTERM);
+        ::sigprocmask(SIG_UNBLOCK, &terminate, nullptr);
         ::setsid();
         ::execve(path.constData(), argv->data(), envp->data());
         // On failure QProcess goes on to run the program itself, fails too, and reports it.
     });
+}
+
+/**
+ * Starts git with SIGTERM held back until the new process is ready for it.
+ *
+ * A read can be cancelled before its process has become git. Until then it is a copy of this one, and
+ * would run this one's signal handler: a crash handler would then examine the copy as if it had crashed.
+ */
+void start(QProcess *process)
+{
+    sigset_t terminate;
+    sigset_t previous;
+    ::sigemptyset(&terminate);
+    ::sigaddset(&terminate, SIGTERM);
+    ::pthread_sigmask(SIG_BLOCK, &terminate, &previous);
+    process->start(QIODevice::ReadOnly);
+    ::pthread_sigmask(SIG_SETMASK, &previous, nullptr);
 }
 
 QString displayCommand(const GitArguments &arguments)
@@ -266,7 +290,7 @@ void GitRunner::run(const std::shared_ptr<Request::State> &request, const GitArg
     });
 
     request->setProcess(process);
-    process->start(QIODevice::ReadOnly);
+    start(process);
 }
 
 void GitRunner::runChange(const GitArguments &arguments, Finished finished) const
@@ -280,5 +304,5 @@ void GitRunner::runChange(const GitArguments &arguments, Finished finished) cons
         }
         finished(result);
     });
-    process->start(QIODevice::ReadOnly);
+    start(process);
 }

@@ -7,6 +7,7 @@
 #include "repository/diff.h"
 #include "repository/historyfilter.h"
 #include "repository/ref.h"
+#include "repository/status.h"
 
 #include <QList>
 #include <QString>
@@ -95,6 +96,9 @@ public:
     void createTag(const QString &name, const QString &commit, const QString &message, Callback<void> done) const;
     /// Deletes a branch or tag, merged or not. Fails if it no longer points where @p ref says.
     void deleteRef(const Ref &ref, Callback<void> done) const;
+
+    /// Lists the uncommitted changes. Fails in a repository without a working tree.
+    Request loadStatus(Callback<WorkingTreeStatus> done) const;
 
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;

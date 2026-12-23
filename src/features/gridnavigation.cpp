@@ -18,35 +18,35 @@ namespace
 {
 constexpr int shortIdLength = 7;
 
-/// The commits that were selected, oldest first, and which of them the user is at.
+/// The rows that were selected, oldest first, and which of them the user is at.
 class SelectionHistory
 {
 public:
     void clear()
     {
-        m_ids.clear();
+        m_revisions.clear();
         m_position = -1;
     }
 
-    /// Records a selection. The way forward is lost, unless it is the commit the user is at already.
-    void add(const QString &id)
+    /// Records a selection. The way forward is lost, unless it is the one the user is at already.
+    void add(const Revision &revision)
     {
-        if (id == m_ids.value(m_position)) {
+        if (revision == m_revisions.value(m_position)) {
             return;
         }
-        m_ids.resize(m_position + 1);
-        m_ids << id;
+        m_revisions.resize(m_position + 1);
+        m_revisions << revision;
         ++m_position;
     }
 
-    /// Moves back (-1) or forward (1) and selects the commit there. Passes over commits that no longer exist.
+    /// Moves back (-1) or forward (1) and selects what was selected there. Passes over commits that no longer exist.
     void go(int direction, RevisionGrid *grid)
     {
-        const std::optional<Commit> selected = grid->selectedCommit();
-        for (qsizetype next = nextPosition(direction, grid); next >= 0 && next < m_ids.size(); next += direction) {
-            if (grid->mayShow(m_ids[next]) && !(selected && selected->id == m_ids[next])) {
+        for (qsizetype next = nextPosition(direction, grid); next >= 0 && next < m_revisions.size(); next += direction) {
+            const Revision revision = m_revisions[next];
+            if (grid->mayShow(revision) && grid->selectedRevision() != revision) {
                 m_position = next;
-                grid->selectCommit(m_ids[next]);
+                grid->selectRevision(revision);
                 return;
             }
         }
@@ -55,18 +55,19 @@ public:
     bool canGo(int direction, const RevisionGrid *grid) const
     {
         const qsizetype next = nextPosition(direction, grid);
-        return next >= 0 && next < m_ids.size();
+        return next >= 0 && next < m_revisions.size();
     }
 
 private:
     qsizetype nextPosition(int direction, const RevisionGrid *grid) const
     {
-        // After going somewhere that the filter hides, the way back leads to the commit selected last.
-        const bool isElsewhere = !grid->selectedCommit() && grid->missingCommit() != m_ids.value(m_position);
+        // After going somewhere that the filter hides, the way back leads to the row selected last.
+        const QString &missing = grid->missingCommit();
+        const bool isElsewhere = !grid->selectedRevision() && (missing.isEmpty() || missing != m_revisions.value(m_position).commit);
         return direction < 0 && isElsewhere ? m_position : m_position + direction;
     }
 
-    QStringList m_ids;
+    QList<Revision> m_revisions;
     qsizetype m_position = -1;
 };
 
@@ -85,7 +86,7 @@ void askForCommit(MainWindow *window)
 void addFamilyCommands(MainWindow *window)
 {
     RevisionGrid *grid = window->revisionGrid();
-    const auto addParent = [=](const QString &id, const QString &text, const QKeySequence &shortcut, QString (*parent)(const QStringList &)) {
+    const auto addParent = [=](const QString &id, const QString &text, const QKeySequence &shortcut, Revision (*parent)(const QList<Revision> &)) {
         window->commands()->add({
             .id = id,
             .text = text,
@@ -94,18 +95,14 @@ void addFamilyCommands(MainWindow *window)
             .panel = grid,
             .menu = MenuId::Navigate,
             .section = 20,
-            .run = [=] { grid->selectCommit(parent(grid->selectedCommit()->parents)); },
-            .isAvailable =
-                [grid] {
-                    const std::optional<Commit> commit = grid->selectedCommit();
-                    return commit && !commit->parents.isEmpty();
-                },
+            .run = [=] { grid->selectRevision(parent(grid->selectedParents())); },
+            .isAvailable = [grid] { return !grid->selectedParents().isEmpty(); },
         });
     };
-    const auto first = [](const QStringList &parents) {
+    const auto first = [](const QList<Revision> &parents) {
         return parents.first();
     };
-    const auto last = [](const QStringList &parents) {
+    const auto last = [](const QList<Revision> &parents) {
         return parents.last();
     };
     addParent(QStringLiteral("grid.parent"), i18nc("@action", "Go to &Parent"), Qt::CTRL | Qt::Key_P, first);
@@ -117,7 +114,7 @@ void addFamilyCommands(MainWindow *window)
         .panel = grid,
         .menu = MenuId::Navigate,
         .section = 20,
-        .run = [grid] { grid->selectCommit(grid->nearestChild()->id); },
+        .run = [grid] { grid->selectRevision(*grid->nearestChild()); },
         .isAvailable = [grid] { return grid->nearestChild().has_value(); },
     });
     addParent(QStringLiteral("grid.firstParent"), i18nc("@action", "Go to &First Parent"), Qt::CTRL | Qt::Key_Left, first);
@@ -150,8 +147,8 @@ void addHistoryCommands(MainWindow *window)
     });
     QObject::connect(grid, &RevisionGrid::missingCommitChanged, commands, &CommandRegistry::updateAvailability);
     QObject::connect(grid, &RevisionGrid::selectedCommitChanged, commands, [=] {
-        if (const std::optional<Commit> commit = grid->selectedCommit()) {
-            history->add(commit->id);
+        if (const std::optional<Revision> revision = grid->selectedRevision()) {
+            history->add(*revision);
             commands->updateAvailability();
         }
     });

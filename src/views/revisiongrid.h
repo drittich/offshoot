@@ -41,14 +41,19 @@ public:
     /// load. The selected commit stays selected if it is still shown.
     void setFilter(const HistoryFilter &filter);
 
-    /// The selected commit; of several, the one selected last.
+    /// The selected row; of several, the one selected last. In a repository with a working tree, the first rows
+    /// are the working directory and the index.
+    std::optional<Revision> selectedRevision() const;
+    /// The same if it is a commit. Commands that need a real commit are available only if there is one.
     std::optional<Commit> selectedCommit() const;
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
-    /// The child of the selected commit that is closest to it in the grid.
-    std::optional<Commit> nearestChild() const;
-    /// Whether a commit is shown, or might be if the history finished loading or the filter changed.
-    bool mayShow(const QString &id) const;
+    /// The parents of the selected row. Uncommitted work leads from the working directory to the index, and from there to HEAD.
+    QList<Revision> selectedParents() const;
+    /// The child of the selected row that is closest to it in the grid.
+    std::optional<Revision> nearestChild() const;
+    /// Whether a row is shown, or might be if the history finished loading or the filter changed.
+    bool mayShow(const Revision &revision) const;
 
     /// The search by typing in the grid.
     QuickSearch *quickSearch() const;
@@ -65,6 +70,11 @@ public:
     /// Shows dates as how long ago they were, which is the default, or in full.
     void setRelativeDates(bool relative);
 
+    /// Shows the numbers of uncommitted changes, or none while they aren't known.
+    void setStatus(const std::optional<WorkingTreeStatus> &status);
+
+    /// Selects the row of the index or the working directory if there is one, or a commit with selectCommit().
+    void selectRevision(const Revision &revision);
     /// Selects a commit by its full id and scrolls to it. If the history is still loading, that
     /// happens once the commit arrives, unless something else is selected first. If the filter leaves
     /// it out, it becomes the missingCommit().
@@ -80,7 +90,7 @@ Q_SIGNALS:
     void missingCommitChanged();
     /// selectCommit() couldn't find this commit, though there is no filter.
     void commitNotFound(const QString &id);
-    /// selectedCommit() is another commit, or the same one after a refresh.
+    /// selectedRevision() is another one, or the same one after a refresh.
     void selectedCommitChanged();
     /// The user asked for the menu of the selected commits.
     void contextMenuRequested(const QPoint &globalPosition);
@@ -91,23 +101,27 @@ protected:
 private:
     /// What the user is looking at, to find it again after a refresh.
     struct Place {
-        /// The selected commits in the order they were selected.
-        QStringList selected;
-        /// The commits in view from the top down. Empty if the grid is scrolled to the top.
-        QStringList visible;
-        /// The commit that selectedCommit() returns was in view.
+        /// The selected rows in the order they were selected.
+        QList<Revision> selected;
+        /// The rows in view from the top down. Empty if the grid is scrolled to the top.
+        QList<Revision> visible;
+        /// The one that selectedRevision() returns was in view.
         bool selectionIsVisible = false;
     };
 
     Place currentPlace() const;
     /// Whether the new rows that have arrived are enough to return to the current place.
     bool placeHasArrived() const;
-    void restoreSelection(const QStringList &ids);
+    void restoreSelection(const QList<Revision> &revisions);
+    int rowOf(const Revision &revision) const;
     void restoreScrolling(const Place &place);
     bool isInView(const QModelIndex &index) const;
 
     void updateSelectedCommit();
     void startLoading();
+    /// Removes the commits, leaving only the rows for uncommitted work.
+    void resetRows();
+    void selectRow(int row);
     void showRows(const QList<Commit> &commits);
     void showRefs();
     /// Shows a text in place of the commits. An empty one removes it.
