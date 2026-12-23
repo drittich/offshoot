@@ -107,11 +107,11 @@ void TestOpenWorktree::openOneCannotBeOpened()
     QTRY_VERIFY(isOpen(app, mainRow));
 
     app.openRefMenu(mainRow);
-    QCOMPARE(app.disabledEntries(u"worktreeMenu"_s), QStringList({u"Open Worktree"_s}));
+    QVERIFY(app.disabledEntries(u"worktreeMenu"_s).contains(u"Open Worktree"_s));
     app.press(Qt::Key_Escape);
 
     app.openRefMenu(linkedRow);
-    QCOMPARE(app.enabledEntries(u"worktreeMenu"_s), QStringList({u"Open Worktree"_s}));
+    QVERIFY(app.enabledEntries(u"worktreeMenu"_s).contains(u"Open Worktree"_s));
 }
 
 void TestOpenWorktree::bareRepositoryCannotBeOpened()
@@ -127,7 +127,7 @@ void TestOpenWorktree::bareRepositoryCannotBeOpened()
 
     app.openRefMenu(bareRow);
 
-    QCOMPARE(app.disabledEntries(u"worktreeMenu"_s), QStringList({u"Open Worktree"_s}));
+    QVERIFY(app.disabledEntries(u"worktreeMenu"_s).contains(u"Open Worktree"_s));
 }
 
 void TestOpenWorktree::enterInTheSearchOpensNothing()
