@@ -1,6 +1,6 @@
 # 05: Main layout and the Commit tab
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: ../spec.md (user stories 12, 13, 14, 26, 52, 53, 54, 55, 56)
 
