@@ -24,6 +24,7 @@
 - `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
 - To place a command in a second menu, call `commands->addToMenu(id, menu, section)`.
+- `MenuId::ChangedFile` is the context menu of the Diff tab's file list, and `MenuId::TreeFile` that of the File tree tab. See "File tree".
 - `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`, as `features/checkout.cpp` does.
 
 ### Shortcuts
@@ -207,7 +208,7 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 
 - `DiffPanel` shows one or more comparisons: a `FileList` beside a `FileViewer`. Give it titled groups with `showComparisons`. It reads nothing while hidden, and does nothing if the comparisons are the ones it already shows, unless one of them involves uncommitted work (`Comparison::canChange`), which it reads again. `showFile` shows one file's diff without the list, for a window with lists of its own.
 - `FileList` shows groups of `ChangedFile` from any source. `selectedFile()` gives the file and its group's position. It finds the same path again after `setGroups`. With `setMultipleSelection(true)`, use `selectedFiles()` and `selectionChanged`; `selectedFile()` is then the one selected last. Connect to `contextMenuRequested` to offer a menu.
-- `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way.
+- `FileViewer` shows a `FileDiff` as text in its `TextView`, a changed image as pictures, or a description of a change that has neither. `showFile(path, contents)` shows a whole file in the same way. If the file is large, it offers a button instead: on `loadLargeRequested`, call `showFile` again with `evenIfLarge`.
 - `pathText(path)` turns a path into text for display. Keep using the original bytes for Git.
 
 - A `Comparison` has a `Revision` on each side: a commit id, `Kind::Index` or `Kind::WorkingDirectory`. See its comments for the pairs that work. Comparing a commit with the working directory leaves out untracked files.
@@ -227,6 +228,15 @@ These views are shared, and know nothing of the grid or of a commit's parents:
 `FileDiff::patch` holds the exact bytes from Git. `FileDiff::lines` covers all of them, and entry *n* is text block *n* of the `TextView`. Build patches from `patch`, never from the displayed text, which has carriage returns hidden and undisplayable characters replaced.
 
 In tests, `TextView`'s accessible description gives the kind and numbers of the line the cursor is on.
+
+## File tree
+
+- `FileTree` (`window->fileTree()`) shows a commit's files beside a `FileViewer`. `selectedFile()` is a `TreeFile`: its path, kind and blob id. It is empty for a folder, and also covers the matches of a search.
+- `revealFile(path)` selects a file, waiting until the tree is loaded, and says so if the commit doesn't have it. Call `window->showDetailTab(tree)` first.
+- To add a command for files to both lists, register it with `.panel = window->diffPanel()->fileList()` and `.menu = MenuId::ChangedFile`. Then call `commands->addPanel(id, window->fileTree())` and `commands->addToMenu(id, MenuId::TreeFile, section)`. In `run` and `isAvailable`, `window->detailTabs()->currentWidget()` says which list the user means. `features/filetree.cpp` has a command for one list.
+- The panel's keys also work in its `FileViewer`, unless the viewer has the same key.
+- Availability is already updated when the selection in either list or the tab changes.
+- `FileTreeModel` works out a folder's rows when they are first needed. Don't go through all of its rows; use `files()` instead.
 
 ## Filter the grid
 

@@ -12,6 +12,7 @@
 #include "repository/remote.h"
 #include "repository/reset.h"
 #include "repository/status.h"
+#include "repository/tree.h"
 
 #include <QList>
 #include <QString>
@@ -167,6 +168,8 @@ public:
      */
     Request loadFileDiff(const Comparison &comparison, const ChangedFile &file, const DiffOptions &options, qsizetype sizeLimit, Callback<FileDiff> done) const;
 
+    /// Lists every file of a commit, in Git's order, in which the files of a folder are always next to each other.
+    Request loadTree(const QString &commit, Callback<QList<TreeFile>> done) const;
     /// Reads the contents of a file from its blob id, or nothing if they have more than @p sizeLimit bytes.
     Request loadBlob(const QByteArray &id, qsizetype sizeLimit, Callback<std::optional<QByteArray>> done) const;
     /// Reads a file on disk, or nothing if it is gone, isn't a regular file or has more than @p sizeLimit bytes.
