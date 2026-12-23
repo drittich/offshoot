@@ -15,6 +15,12 @@ public:
     Q_DISABLE_COPY_MOVE(TestEnvironment)
 };
 
+/**
+ * Makes the application read its settings from disk, as a new process would, and first deletes those
+ * left by another test function or data row. AppDriver calls this before each start.
+ */
+void prepareSettings();
+
 /// A new empty directory, removed when the test program ends.
 QString newTemporaryDirectory();
 

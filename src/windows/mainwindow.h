@@ -9,11 +9,12 @@
 
 class CommandRegistry;
 class KMessageWidget;
-class QLabel;
+class QAction;
 class QStackedWidget;
 class QSplitter;
 class RefsTree;
 class RevisionGrid;
+class StartView;
 
 /**
  * The application's main window: it owns the open repository and the panels that show it.
@@ -29,6 +30,10 @@ public:
 
     /// Opens the repository containing @p path. If there is none, says so and keeps the current one.
     void openRepository(const QString &path);
+    /// Opens a repository from the recent list. If it is gone, says so and offers to remove it from the list.
+    void openRecentRepository(const QString &root);
+    /// Closes the open repository and returns to the start view.
+    void closeRepository();
     /// Reads the open repository again.
     void refresh();
 
@@ -42,22 +47,25 @@ public:
     RefsTree *refsTree() const;
 
     /// Shows a failure in the banner above the panels until it is closed or superseded.
-    void showError(const QString &message, const GitError &error = {});
+    /// @p remedy, if given, becomes a button beside it; the window takes ownership.
+    void showError(const QString &message, const GitError &error = {}, QAction *remedy = nullptr);
 
 Q_SIGNALS:
-    /// Another repository was opened. Panels should drop what they show and their requests.
+    /// Another repository was opened, or the open one was closed and repository() is null. Panels should drop what they show and their requests.
     void repositoryChanged();
     /// The state of HEAD was read, after opening and on every refresh. Panels should reload.
     void refreshed();
 
 private:
     void setRepository(const std::shared_ptr<Repository> &repository);
+    void offerRemoval(const QString &root, const QString &message, const GitError &error = {});
     void updateTitle();
 
     CommandRegistry *m_commands;
     KMessageWidget *m_message;
     QStackedWidget *m_pages;
-    QLabel *m_startPage;
+    QAction *m_remedy = nullptr;
+    StartView *m_startPage;
     RevisionGrid *m_grid;
     RefsTree *m_refsTree;
     /// The refs tree beside the grid.
