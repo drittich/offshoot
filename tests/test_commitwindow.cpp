@@ -328,6 +328,7 @@ void TestCommitWindow::stageAllLeavesConflictsAndFilteredFiles()
     QVERIFY(!isEnabled(app, u"stageAll"_s));
 
     // Staging the file itself says that the conflict is resolved.
+    repository.write(u"both"_s, "both\n");
     clickFile(app, unstagedList, u"both"_s);
     app.press(Qt::Key_S);
     QTRY_COMPARE(unstaged(app), QStringList());

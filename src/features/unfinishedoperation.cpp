@@ -5,20 +5,28 @@
 #include "views/pathtext.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
+#include "windows/conflictwindow.h"
 #include "windows/mainwindow.h"
 
 #include <KLocalizedString>
 
 #include <QAction>
+#include <QApplication>
+#include <QPointer>
+
+#include <memory>
 
 namespace
 {
 void continueOperation(MainWindow *window)
 {
     const Operation operation = window->operationNotice()->operation();
-    window->actions()->run(i18n("The merge could not be completed."), [=](const Repository &repository, const auto &done) {
-        repository.continueOperation(operation, done);
-    });
+    window->actions()->run(
+        i18n("The merge could not be completed."),
+        [=](const Repository &repository, const auto &done) {
+            repository.continueOperation(operation, done);
+        },
+        QApplication::activeWindow()); // The window for resolving conflicts has this command too.
 }
 
 void abortOperation(MainWindow *window)
@@ -32,7 +40,10 @@ void abortOperation(MainWindow *window)
         },
         [=](const QList<QByteArray> &resolved) {
             QStringList files;
-            for (const QByteArray &path : operation.conflicts + resolved) {
+            for (const Conflict &conflict : operation.conflicts) {
+                files << pathText(conflict.path);
+            }
+            for (const QByteArray &path : resolved) {
                 files << pathText(path);
             }
             files.removeDuplicates();
@@ -71,6 +82,24 @@ void addUnfinishedOperation(MainWindow *window)
     });
 
     CommandRegistry *commands = window->commands();
+    const auto conflictWindow = std::make_shared<QPointer<ConflictWindow>>();
+    QAction *resolveAction = commands->add({
+        .id = QStringLiteral("operation.resolve"),
+        .text = i18nc("@action", "&Resolve Conflicts…"),
+        .icon = QStringLiteral("vcs-conflicting"),
+        .shortcuts = {},
+        .menu = MenuId::Commands,
+        .section = 40,
+        .run =
+            [window, conflictWindow] {
+                // A window that was closed is still there for a moment.
+                if (!*conflictWindow || (*conflictWindow)->isHidden()) {
+                    *conflictWindow = new ConflictWindow(window);
+                }
+                (*conflictWindow)->present();
+            },
+        .isAvailable = [notice] { return !notice->operation().conflicts.isEmpty(); },
+    });
     QAction *continueAction = commands->add({
         .id = QStringLiteral("operation.continue"),
         .text = i18nc("@action", "Continue &Operation"),
@@ -94,12 +123,17 @@ void addUnfinishedOperation(MainWindow *window)
         .isAvailable = [notice] { return notice->operation().canBeFinished(); },
     });
     // The notice's buttons show these texts.
+    resolveAction->setIconText(i18nc("@action:button", "Resolve Conflicts…"));
     continueAction->setIconText(i18nc("@action:button", "Continue"));
     abortAction->setIconText(i18nc("@action:button", "Abort…"));
 
     QObject::connect(notice, &OperationNotice::operationChanged, window, [=] {
+        notice->removeAction(resolveAction);
         notice->removeAction(continueAction);
         notice->removeAction(abortAction);
+        if (!notice->operation().conflicts.isEmpty()) {
+            notice->addAction(resolveAction);
+        }
         if (notice->operation().canBeFinished()) {
             notice->addAction(continueAction);
             notice->addAction(abortAction);

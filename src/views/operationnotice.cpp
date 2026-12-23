@@ -36,13 +36,11 @@ QString advise(const Operation &operation)
 {
     QStringList parts;
     if (!operation.conflicts.isEmpty()) {
-        parts << i18np("%1 file is in conflict. Edit it, stage it with “git add”, then refresh.",
-                       "%1 files are in conflict. Edit them, stage them with “git add”, then refresh.",
-                       operation.conflicts.size());
+        parts << i18np("%1 file is in conflict.", "%1 files are in conflict.", operation.conflicts.size());
     }
     if (operation.canBeFinished()) {
         parts << (operation.conflicts.isEmpty() ? i18n("Continue to commit the result, or abort to go back to the state before.")
-                                                : i18n("After that you can continue. Or abort to go back to the state before."));
+                                                : i18n("Once you have resolved the conflicts, you can continue. Or abort to go back to the state before."));
     } else if (operation.kind != Operation::Kind::Conflicts) {
         parts << i18n("Continue or abort it on the command line.");
     }
@@ -72,6 +70,7 @@ void OperationNotice::load(const std::shared_ptr<Repository> &repository, const 
     m_loading = repository->loadOperation([this, head](const std::expected<Operation, GitError> &result) {
         if (result) {
             show(*result, head);
+            Q_EMIT loaded();
         } else {
             Q_EMIT loadFailed(result.error());
         }
