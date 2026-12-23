@@ -42,6 +42,8 @@ Q_SIGNALS:
     void commitChosen(const QString &commit);
     /// selectedRef() may have changed.
     void selectedRefChanged();
+    /// The user double-clicked the selected ref.
+    void refDoubleClicked();
     /// The user asked for the menu of the selected ref.
     void contextMenuRequested(const QPoint &globalPosition);
 

@@ -4,14 +4,15 @@
 
 #include <KLocalizedString>
 
-#include <QContextMenuEvent>
 #include <QIcon>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <utility>
 
 namespace
@@ -117,11 +118,30 @@ FileList::FileList(QWidget *parent)
 
     connect(m_filter, &QLineEdit::textChanged, this, &FileList::filter);
     connect(m_tree, &QTreeWidget::itemSelectionChanged, this, &FileList::updateSelection);
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        Q_EMIT contextMenuRequested(m_tree->viewport()->mapToGlobal(position));
+    });
+}
+
+void FileList::setListName(const QString &name)
+{
+    m_tree->setAccessibleName(name);
+}
+
+void FileList::setMultipleSelection(bool enabled)
+{
+    m_tree->setSelectionMode(enabled ? QAbstractItemView::ExtendedSelection : QAbstractItemView::SingleSelection);
 }
 
 void FileList::setGroups(const QList<Group> &groups)
 {
     m_isUpdating = true;
+    QList<std::pair<int, QByteArray>> selectedBefore;
+    for (const QTreeWidgetItem *item : shownItems(true)) {
+        const Entry entry = *entryOf(item);
+        selectedBefore.append({entry.group, entry.file.path});
+    }
     m_groups = groups;
     m_tree->clear();
     m_noMatch = nullptr;
@@ -167,7 +187,18 @@ void FileList::setGroups(const QList<Group> &groups)
         m_tree->addTopLevelItem(m_noMatch);
     }
     filter();
-    ensureSelection(sameFile);
+    QList<QTreeWidgetItem *> stillThere;
+    if (m_tree->selectionMode() == QAbstractItemView::ExtendedSelection) {
+        const QList<QTreeWidgetItem *> items = shownItems(false);
+        std::ranges::copy_if(items, std::back_inserter(stillThere), [&](const QTreeWidgetItem *item) {
+            const Entry entry = *entryOf(item);
+            return selectedBefore.contains(std::pair(entry.group, entry.file.path));
+        });
+    }
+    ensureSelection(stillThere.isEmpty() || stillThere.contains(sameFile) ? sameFile : stillThere.first());
+    for (QTreeWidgetItem *item : std::as_const(stillThere)) {
+        item->setSelected(true);
+    }
     m_isUpdating = false;
     m_selected.reset();
     updateSelection();
@@ -184,20 +215,6 @@ void FileList::clear()
 std::optional<FileList::Entry> FileList::selectedFile() const
 {
     return m_selected;
-}
-
-void FileList::contextMenuEvent(QContextMenuEvent *event)
-{
-    const QTreeWidgetItem *item = m_tree->selectedItems().value(0);
-    if (!item || !m_selected) {
-        return;
-    }
-    const QWidget *viewport = m_tree->viewport();
-    if (event->reason() == QContextMenuEvent::Keyboard) {
-        Q_EMIT contextMenuRequested(viewport->mapToGlobal(m_tree->visualItemRect(item).center()));
-    } else if (m_tree->itemAt(viewport->mapFromGlobal(event->globalPos())) == item) {
-        Q_EMIT contextMenuRequested(event->globalPos());
-    }
 }
 
 void FileList::filter()
@@ -220,8 +237,81 @@ void FileList::filter()
         m_noMatch->setHidden(anyVisible);
     }
     if (!m_isUpdating) {
+        m_isUpdating = true;
         const QList<QTreeWidgetItem *> selected = m_tree->selectedItems();
-        ensureSelection(selected.value(0));
+        for (QTreeWidgetItem *item : selected) {
+            item->setSelected(!item->isHidden());
+        }
+        if (m_tree->selectedItems().isEmpty()) {
+            ensureSelection(nullptr);
+        }
+        m_isUpdating = false;
+        updateSelection();
+    }
+}
+
+QList<QTreeWidgetItem *> FileList::shownItems(bool selectedOnly) const
+{
+    QList<QTreeWidgetItem *> items;
+    for (int group = 0; group < m_tree->topLevelItemCount(); ++group) {
+        const QTreeWidgetItem *heading = m_tree->topLevelItem(group);
+        for (int i = 0; i < heading->childCount(); ++i) {
+            QTreeWidgetItem *item = heading->child(i);
+            if (!item->isHidden() && item->data(0, fileRole).isValid() && (!selectedOnly || item->isSelected())) {
+                items.append(item);
+            }
+        }
+    }
+    return items;
+}
+
+QList<ChangedFile> FileList::selectedFiles() const
+{
+    QList<ChangedFile> files;
+    for (const QTreeWidgetItem *item : shownItems(true)) {
+        files.append(entryOf(item)->file);
+    }
+    return files;
+}
+
+QList<ChangedFile> FileList::shownFiles() const
+{
+    QList<ChangedFile> files;
+    for (const QTreeWidgetItem *item : shownItems(false)) {
+        files.append(entryOf(item)->file);
+    }
+    return files;
+}
+
+void FileList::selectNeighbour(int step)
+{
+    const QList<QTreeWidgetItem *> items = shownItems(false);
+    QTreeWidgetItem *current = m_tree->currentItem();
+    const qsizetype position = items.indexOf(current && current->isSelected() ? current : m_tree->selectedItems().value(0));
+    if (position >= 0 && position + step >= 0 && position + step < items.size()) {
+        ensureSelection(items[position + step]);
+    }
+}
+
+void FileList::preferNextFile()
+{
+    const QList<QTreeWidgetItem *> items = shownItems(false);
+    const QTreeWidgetItem *preferred = nullptr;
+    bool passedSelection = false;
+    for (const QTreeWidgetItem *item : items) {
+        if (item->isSelected()) {
+            passedSelection = true;
+        } else {
+            preferred = item;
+            if (passedSelection) {
+                break;
+            }
+        }
+    }
+    if (preferred) {
+        const Entry entry = *entryOf(preferred);
+        m_lastPath = entry.file.path;
+        m_lastGroup = entry.group;
     }
 }
 
@@ -238,7 +328,8 @@ void FileList::ensureSelection(QTreeWidgetItem *preferred)
         }
     }
     if (item) {
-        m_tree->setCurrentItem(item);
+        // Spelled out because Qt would otherwise consider the keys held down at this moment.
+        m_tree->setCurrentItem(item, 0, QItemSelectionModel::ClearAndSelect);
         m_tree->scrollToItem(item);
     } else {
         m_tree->clearSelection();
@@ -251,7 +342,8 @@ void FileList::updateSelection()
     if (m_isUpdating) {
         return;
     }
-    const std::optional<Entry> selected = entryOf(m_tree->selectedItems().value(0));
+    const QTreeWidgetItem *current = m_tree->currentItem();
+    const std::optional<Entry> selected = entryOf(current && current->isSelected() ? current : m_tree->selectedItems().value(0));
     if (selected) {
         m_lastPath = selected->file.path;
         m_lastGroup = selected->group;
@@ -262,6 +354,7 @@ void FileList::updateSelection()
     if (!same) {
         Q_EMIT selectedFileChanged();
     }
+    Q_EMIT selectionChanged();
 }
 
 std::optional<FileList::Entry> FileList::entryOf(const QTreeWidgetItem *item) const

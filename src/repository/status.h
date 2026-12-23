@@ -14,6 +14,9 @@ struct WorkingTreeStatus {
 
     bool operator==(const WorkingTreeStatus &) const = default;
 
+    /// The changed files that Git already knows, each once: everything except the untracked ones.
+    QList<ChangedFile> tracked() const;
+
     bool isClean() const
     {
         return staged.isEmpty() && unstaged.isEmpty();

@@ -53,6 +53,8 @@ void addFileTree(MainWindow *window)
     });
     QObject::connect(window, &MainWindow::repositoryChanged, tree, &FileTree::clear);
     QObject::connect(tree, &FileTree::selectedFileChanged, window->commands(), &CommandRegistry::updateAvailability);
+    // A command for the files of both this tab and the Diff tab depends on which one is shown.
+    QObject::connect(window->detailTabs(), &QTabWidget::currentChanged, window->commands(), &CommandRegistry::updateAvailability);
     QObject::connect(tree, &FileTree::loadFailed, window, [window](const GitError &error) {
         window->showError(i18n("The files of the commit could not be read."), error);
     });

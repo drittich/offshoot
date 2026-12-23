@@ -67,9 +67,9 @@ public:
     /**
      * Runs one command that changes the repository. There is no Request, because nothing may stop such a
      * command halfway: it runs to its end and @p finished is always called, but never before this returns.
-     * The error's output is everything git and its hooks printed.
+     * The error's output is everything git and its hooks printed. @p input becomes git's standard input.
      */
-    void runChange(const GitArguments &arguments, Finished finished) const;
+    void runChange(const GitArguments &arguments, Finished finished, const QByteArray &input = {}) const;
 
     /**
      * Runs one command that uses the network, as part of @p transfer, which shows its output and can cancel it. In every other way it is like

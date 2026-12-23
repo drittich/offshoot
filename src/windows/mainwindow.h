@@ -5,6 +5,8 @@
 
 #include <KMainWindow>
 
+#include <QPointer>
+
 #include <memory>
 
 class ActionRunner;
@@ -19,6 +21,7 @@ class QStackedWidget;
 class QTabWidget;
 class RefsTree;
 class RevisionGrid;
+class SecondaryWindow;
 class StartView;
 class ViewerCommands;
 
@@ -76,6 +79,9 @@ public:
     /// @p remedy, if given, becomes a button beside it; the window takes ownership.
     void showError(const QString &message, const GitError &error = {}, QAction *remedy = nullptr);
 
+    /// Closes this window before the main one, which then waits if it refuses. SecondaryWindow calls this itself.
+    void addSecondaryWindow(SecondaryWindow *window);
+
 Q_SIGNALS:
     /// Another repository was opened, or the open one was closed and repository() is null. Panels should drop what they show and their requests.
     void repositoryChanged();
@@ -118,4 +124,5 @@ private:
     Head m_head;
     Request m_opening;
     Request m_refreshing;
+    QList<QPointer<SecondaryWindow>> m_secondaryWindows;
 };

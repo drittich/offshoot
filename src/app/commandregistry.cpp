@@ -119,6 +119,12 @@ void CommandRegistry::setChangesAllowed(bool allowed)
 {
     m_changesAllowed = allowed;
     updateAvailability();
+    Q_EMIT changesAllowedChanged(allowed);
+}
+
+bool CommandRegistry::areChangesAllowed() const
+{
+    return m_changesAllowed;
 }
 
 void CommandRegistry::updateAvailability()

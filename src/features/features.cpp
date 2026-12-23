@@ -9,7 +9,10 @@ void addFeatures(MainWindow *window)
     addFileTree(window);
     addRefs(window);
     addBranchAndTagCommands(window);
+    addCheckout(window);
     addGridFilters(window);
+    addGridNavigation(window);
     addRemoteCommands(window);
     addWorkingTree(window);
+    addCommit(window);
 }

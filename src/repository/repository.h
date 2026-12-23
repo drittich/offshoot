@@ -2,8 +2,10 @@
 
 #include "git/gitrunner.h"
 #include "git/request.h"
+#include "repository/checkout.h"
 #include "repository/commit.h"
 #include "repository/commitdetails.h"
+#include "repository/committemplate.h"
 #include "repository/diff.h"
 #include "repository/historyfilter.h"
 #include "repository/ref.h"
@@ -34,6 +36,14 @@ struct Head {
     {
         return branch.isEmpty();
     }
+};
+
+/// What Repository::findCommit() found.
+struct CommitMatch {
+    /// The commit's full id, or empty if there is no match.
+    QString id = {};
+    /// There is no single match because several objects' ids start with the text.
+    bool isAmbiguous = false;
 };
 
 /**
@@ -72,6 +82,9 @@ public:
      */
     Request loadHistory(const Head &head, const HistoryFilter &filter, std::function<void(const QList<Commit> &)> commits, Callback<void> done) const;
 
+    /// Finds the commit that a SHA, the start of one, or the name of a branch or tag stands for.
+    Request findCommit(const QString &text, Callback<CommitMatch> done) const;
+
     /// Reads the parts of a commit that the history leaves out.
     Request loadCommitDetails(const QString &id, Callback<CommitDetails> done) const;
     /// Finds the branches and tags a commit can be reached from. Slow in large repositories.
@@ -84,13 +97,28 @@ public:
      */
     Request loadCommitsOnlyOn(const Ref &ref, const Head &head, Callback<QList<Commit>> done) const;
 
-    /// Creates a branch at a commit. If it can't be checked out, it isn't created either.
-    void createBranch(const QString &name, const QString &commit, bool checkOut, Callback<void> done) const;
+    /// Creates a branch at a commit without checking it out.
+    void createBranch(const QString &name, const QString &commit, Callback<void> done) const;
     void renameBranch(const Ref &branch, const QString &name, Callback<void> done) const;
     /// Creates a lightweight tag, or an annotated one if there is a message.
     void createTag(const QString &name, const QString &commit, const QString &message, Callback<void> done) const;
     /// Deletes a branch or tag, merged or not. Fails if it no longer points where @p ref says.
     void deleteRef(const Ref &ref, Callback<void> done) const;
+
+    /**
+     * Checks something out and keeps uncommitted changes. Like the two below, it never overwrites an untracked or
+     * ignored file, and fails without changing anything if it would lose work or another operation is unfinished.
+     * If a new branch can't be checked out, it isn't created either.
+     *
+     * Don't call these directly: checkOut() in windows/checkout.h asks the user which one to use.
+     */
+    void checkOut(const CheckoutTarget &target, Callback<void> done) const;
+    /// Stashes the changes to tracked files first. If the checkout then fails, they are put back.
+    void stashAndCheckOut(const CheckoutTarget &target, const QString &message, Callback<void> done) const;
+    /// Discards the changes to tracked files. Fails if files other than @p discarded have changes by now.
+    void discardAndCheckOut(const CheckoutTarget &target, const QList<ChangedFile> &discarded, Callback<void> done) const;
+    /// Finds the other working tree that has a branch checked out. An empty path means that none has.
+    Request loadWorktreeOf(const Ref &branch, Callback<QString> done) const;
 
     /// Reads the configured remotes.
     Request loadRemotes(Callback<Remotes> done) const;
@@ -104,6 +132,20 @@ public:
 
     /// Lists the uncommitted changes. Fails in a repository without a working tree.
     Request loadStatus(Callback<WorkingTreeStatus> done) const;
+
+    /// Puts the files from WorkingTreeStatus::unstaged into the index as they are on disk. For a file in conflict, that settles it.
+    void stage(const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Makes the files from WorkingTreeStatus::staged in the index the same as in HEAD. The files on disk stay as they are.
+    void unstage(const QList<ChangedFile> &files, Callback<void> done) const;
+    /// Adds untracked files to the .gitignore in the root folder.
+    void ignore(const QList<ChangedFile> &files, Callback<void> done) const;
+
+    /// Reads the configured template for commit messages.
+    Request loadCommitTemplate(Callback<CommitTemplate> done) const;
+    /// Finds out whether the next commit will conclude a merge.
+    Request loadIsMerging(Callback<bool> done) const;
+    /// Commits what is staged, with the user's hooks and signing settings. The message must not be empty.
+    void commit(const QString &message, Callback<void> done) const;
 
     /// Lists the files that differ, in Git's order.
     Request loadChanges(const Comparison &comparison, Callback<QList<ChangedFile>> done) const;
@@ -124,6 +166,10 @@ private:
     Repository(const QString &root, bool hasWorkTree);
     /// Runs a change that consists of one command.
     void change(const GitArguments &arguments, Callback<void> done) const;
+    /// Calls @p then, or @p done with an explanation while a merge, rebase, cherry-pick or revert is unfinished.
+    void unlessOperationUnfinished(Callback<void> done, const std::function<void()> &then) const;
+    /// Runs a change that reads the files' paths from standard input, so that there can be any number of them.
+    void changePaths(const GitArguments &arguments, const QList<ChangedFile> &files, Callback<void> done) const;
     /// Runs a change that consists of several commands, up to the first that fails.
     void changeInSteps(const QList<GitArguments> &commands, Callback<void> done) const;
 
