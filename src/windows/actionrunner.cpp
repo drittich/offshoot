@@ -26,6 +26,7 @@ ActionRunner::ActionRunner(MainWindow *window)
     connect(window, &MainWindow::repositoryChanged, this, [this] {
         m_preparing.cancel();
         setPreparing(false);
+        stopExpecting();
     });
 }
 
@@ -37,7 +38,19 @@ ActionRunner::~ActionRunner()
 
 bool ActionRunner::isRunning() const
 {
-    return m_isRunning;
+    return m_isRunning || m_expectsNext;
+}
+
+void ActionRunner::expectNext()
+{
+    m_expectsNext = true;
+}
+
+void ActionRunner::stopExpecting()
+{
+    if (std::exchange(m_expectsNext, false) && !m_isRunning) {
+        Q_EMIT nextHeldUp();
+    }
 }
 
 void ActionRunner::run(const QString &failure, const Change &change, QWidget *origin)
@@ -51,6 +64,7 @@ void ActionRunner::start(const QString &failure, const Change &change, QWidget *
         return;
     }
     m_isRunning = true;
+    m_expectsNext = false;
     m_window->commands()->setChangesAllowed(false);
     // The change goes on even if the window is gone by then.
     change(*openRepository(), [self = QPointer(this), failure, origin = QPointer(origin), advise](const std::expected<void, GitError> &result) {
@@ -58,6 +72,7 @@ void ActionRunner::start(const QString &failure, const Change &change, QWidget *
             return;
         }
         self->m_isRunning = false;
+        self->m_expectsNext = self->m_expectsNext && result;
         const std::shared_ptr<Transfer> transfer = std::exchange(self->m_transfer, nullptr);
         const bool cancelled = !result && transfer && transfer->isCancelled();
         self->m_window->commands()->setChangesAllowed(true);

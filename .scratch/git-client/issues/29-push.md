@@ -20,6 +20,7 @@ I can publish branches and tags, recover from a rejected push, and remove remote
 
 ## Comments
 
+- Corrected after the final review: if the main window is closed during Commit & Push, it closes only after the push. It stays open if the push fails or the push dialog has to ask something.
 - Quick Push opens the push dialog instead, and says why, if there is no upstream, HEAD is detached, or the upstream no longer exists. It does the same if the upstream has another name than the branch, unless `push.default` is `upstream`: Git makes a branch started from `origin/main` follow that, and a push would add its commits to `main`.
 - The dialog suggests the upstream, else a branch of the same name. It says if the remote doesn't have the branch yet. "Use as the upstream" is ticked if there is none.
 - `remote.pushDefault` and `branch.<name>.pushRemote` aren't used. The spec says that quick push uses the upstream.

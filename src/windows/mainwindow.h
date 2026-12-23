@@ -104,6 +104,9 @@ private:
     void setRepository(const std::shared_ptr<Repository> &repository);
     void offerRemoval(const QString &root, const QString &message, const GitError &error = {});
     void updateTitle();
+    /// Says that the window will close once the running change has finished.
+    void showClosing();
+    void stopClosing();
     QWidget *createPanels();
     void restoreLayout();
     void saveLayout() const;

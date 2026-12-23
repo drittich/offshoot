@@ -50,8 +50,14 @@ public:
     explicit ActionRunner(MainWindow *window);
     ~ActionRunner() override;
 
-    /// Whether a change is running. It continues even if the repository is closed.
+    /// Whether a change is running, or one that was announced with expectNext() is about to. It continues even if the repository
+    /// is closed.
     bool isRunning() const;
+    /**
+     * Announces that another change belongs to the running one and follows it at once if that succeeds, such as the push after a
+     * commit. If the user closes the window meanwhile, it waits for both. Without this, only the first is finished.
+     */
+    void expectNext();
 
     /// Runs a change. @p failure is what to tell the user if it fails, such as "The tag could not be created."
     /// The failure appears over @p origin, the window in which the user started it, or by default over the main window.
@@ -121,12 +127,17 @@ public:
             } else {
                 showFailure(failure, result.error());
             }
+            if (!m_isPreparing) {
+                stopExpecting();
+            }
         });
     }
 
 Q_SIGNALS:
     /// A change has ended. If it was cancelled, it neither succeeded nor failed.
     void finished(bool succeeded, bool cancelled);
+    /// The change that was announced with expectNext() didn't start, because the user has to be asked or told something first.
+    void nextHeldUp();
 
 private:
     /// Calls @p then with the result of the change that starts next, once it has finished. The function returned makes the
@@ -160,6 +171,8 @@ private:
     std::shared_ptr<Repository> openRepository() const;
     bool canStart(const QString &failure);
     void setPreparing(bool preparing);
+    /// The next change has started or won't start by itself any more.
+    void stopExpecting();
     void start(const QString &failure, const Change &change, QWidget *origin, const Advise &advise);
     void showFailure(const QString &failure, const GitError &error, QWidget *origin = nullptr, const FailureAdvice &advice = {});
 
@@ -167,6 +180,7 @@ private:
     Request m_preparing;
     bool m_isPreparing = false;
     bool m_isRunning = false;
+    bool m_expectsNext = false;
     /// The running change, if it uses the network.
     std::shared_ptr<Transfer> m_transfer;
 };

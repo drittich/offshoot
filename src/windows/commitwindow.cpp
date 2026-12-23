@@ -801,6 +801,9 @@ void CommitWindow::runCommit(bool thenPush, const Head &head)
             }
         },
         this);
+    if (thenPush) {
+        mainWindow()->actions()->expectNext();
+    }
 }
 
 bool CommitWindow::queryClose()

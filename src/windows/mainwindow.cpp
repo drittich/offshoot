@@ -89,16 +89,20 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     connect(m_actions, &ActionRunner::finished, this, [this](bool succeeded, bool cancelled) {
-        // After a failure the window stays open to show it.
-        if (!std::exchange(m_isClosing, false)) {
+        if (!m_isClosing) {
             return;
         }
-        if (succeeded || cancelled) {
-            close();
+        // After a failure the window stays open to show it.
+        if (!succeeded && !cancelled) {
+            stopClosing();
+        } else if (m_actions->isRunning()) {
+            showClosing(); // Another change belongs to this one. The refresh has hidden the message.
         } else {
-            m_message->hide(); // It said that the window would close.
+            m_isClosing = false;
+            close();
         }
     });
+    connect(m_actions, &ActionRunner::nextHeldUp, this, &MainWindow::stopClosing);
 
     addFeatures(this);
     updateTitle();
@@ -321,6 +325,19 @@ bool MainWindow::queryClose()
         });
     }
     m_isClosing = true;
+    showClosing();
+    return false;
+}
+
+void MainWindow::stopClosing()
+{
+    if (std::exchange(m_isClosing, false)) {
+        m_message->hide();
+    }
+}
+
+void MainWindow::showClosing()
+{
     QAction *cancel = nullptr;
     if (m_actions->canCancel()) {
         cancel = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel")), i18nc("@action:button", "Cancel and Close"), this);
@@ -329,7 +346,6 @@ bool MainWindow::queryClose()
     }
     showError(i18n("Git is still changing the repository. The window will close when it has finished."), {}, cancel);
     m_message->setMessageType(KMessageWidget::Information);
-    return false;
 }
 
 void MainWindow::addSecondaryWindow(SecondaryWindow *window)

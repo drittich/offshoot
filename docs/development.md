@@ -89,6 +89,8 @@ window->actions()->run(i18n("The tag “%1” could not be created.", name), [=]
 
 If a change can succeed in several ways, use `runWithResult` and report the result with `window->showSuccess(message)`, as `features/merge.cpp` does. Treat conflicts as a result, not a failure: the notice below explains them.
 
+If another change follows at once, as the push does after a commit, call `expectNext` while the first one runs. A window that the user closes meanwhile then waits for both, and stays open if the second one needs the user.
+
 ### Use the network
 
 `features/remotes.cpp` and `Repository::fetch` are the examples.

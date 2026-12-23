@@ -60,6 +60,9 @@ private Q_SLOTS:
     void remoteBranchThatIsGoneIsCleanedUp();
     void remoteCanRefuseDeletion();
     void commitsAndPushes();
+    void closingDuringCommitStillPushes();
+    void closingDuringCommitWaitsIfPushNeedsAttention_data();
+    void closingDuringCommitWaitsIfPushNeedsAttention();
     void rejectedPushKeepsCommit();
     void amendingAndPushingNeverForces();
     void firstCommitCanBePushed();
@@ -1009,6 +1012,67 @@ void TestPush::rejectionInAnotherRepositoryOffersNoPull()
     QTRY_VERIFY(!failure(app).isEmpty());
     QVERIFY2(failure(app).contains(u"[rejected]"_s), qPrintable(failure(app)));
     QCOMPARE(remedy(app), QString());
+}
+
+void TestPush::closingDuringCommitStillPushes()
+{
+    const auto [repository, remote, colleague] = share();
+    stage(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+    prepareCommit(app, u"My work"_s);
+    const QString marker = holdPush(repository);
+    repository.hold();
+    commitAndPush(app);
+    QTRY_VERIFY(repository.isHolding());
+
+    app.window()->close();
+    repository.release();
+
+    QTRY_VERIFY2(QFile::exists(marker + u".waiting"_s), "Nothing was pushed");
+    QVERIFY(app.shows(u"mainWindow"_s));
+    QVERIFY2(app.message().contains(u"will close"_s), qPrintable(app.message()));
+    QVERIFY(QFile(marker).open(QIODevice::WriteOnly));
+    QTRY_VERIFY(!app.shows(u"mainWindow"_s));
+    QCOMPARE(lastSubject(remote, u"main"_s), u"My work"_s);
+}
+
+void TestPush::closingDuringCommitWaitsIfPushNeedsAttention_data()
+{
+    QTest::addColumn<bool>("hasUpstream");
+    QTest::newRow("rejected") << true;
+    QTest::newRow("no upstream") << false;
+}
+
+void TestPush::closingDuringCommitWaitsIfPushNeedsAttention()
+{
+    QFETCH(const bool, hasUpstream);
+    auto [repository, remote, colleague] = share(Fixtures::linear(), hasUpstream);
+    pushAsColleague(colleague, u"From a colleague"_s);
+    stage(repository);
+    AppDriver app({repository.path()});
+    waitUntilLoaded(app);
+    prepareCommit(app, u"My work"_s);
+    repository.hold();
+    commitAndPush(app);
+    QTRY_VERIFY(repository.isHolding());
+
+    app.window()->close();
+    repository.release();
+
+    const QString dialog = hasUpstream ? u"failureDialog"_s : u"pushDialog"_s;
+    QTRY_VERIFY2(app.shows(dialog), "Nothing told about the push");
+    QVERIFY(app.shows(u"mainWindow"_s));
+    QVERIFY2(!app.message().contains(u"will close"_s), qPrintable(app.message()));
+    app.press(Qt::Key_Escape);
+    QTRY_VERIFY(!app.shows(dialog));
+
+    // It doesn't close later by itself, but does when asked again.
+    app.press(Qt::Key_F5);
+    QTRY_COMPARE(app.subjects().value(0), u"My work"_s);
+    QVERIFY(app.shows(u"mainWindow"_s));
+    app.window()->close();
+    QVERIFY(!app.shows(u"mainWindow"_s));
 }
 
 APP_TEST_MAIN(TestPush)
