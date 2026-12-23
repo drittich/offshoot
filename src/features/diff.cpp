@@ -90,7 +90,7 @@ void rememberSplitter(QSplitter *splitter)
 
 void addDiff(MainWindow *window)
 {
-    auto *panel = new DiffPanel;
+    DiffPanel *panel = window->diffPanel();
     panel->setObjectName(QStringLiteral("diffPanel"));
     panel->splitter()->setObjectName(QStringLiteral("diffSplitter"));
     rememberSplitter(panel->splitter());

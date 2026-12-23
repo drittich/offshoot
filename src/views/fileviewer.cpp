@@ -113,6 +113,25 @@ QString describe(const ChangedFile &file, const FileDiff &diff, bool ignoredWhit
     }
     return sentences.join(QLatin1Char('\n'));
 }
+
+/// Whether laying out this text would hold up the window: it is long, or has a very long line.
+bool isSlowToShow(const QByteArray &text)
+{
+    constexpr qsizetype quickSize = 1024 * 1024;
+    constexpr qsizetype quickLine = 50'000;
+    if (text.size() > quickSize) {
+        return true;
+    }
+    for (qsizetype start = 0; start < text.size();) {
+        const qsizetype newline = text.indexOf('\n', start);
+        const qsizetype end = newline < 0 ? text.size() : newline;
+        if (end - start > quickLine) {
+            return true;
+        }
+        start = end + 1;
+    }
+    return false;
+}
 }
 
 FileViewer::FileViewer(QWidget *parent)
@@ -123,7 +142,7 @@ FileViewer::FileViewer(QWidget *parent)
     , m_imageNotice(new QLabel)
     , m_noticePage(new QWidget)
     , m_notice(new QLabel)
-    , m_loadButton(new QPushButton(i18nc("@action:button", "Load Diff")))
+    , m_loadButton(new QPushButton)
     , m_pages(new QStackedLayout)
     , m_whitespaceNotice(new QLabel(i18n("Whitespace changes are not shown.")))
     , m_findBar(new FindBar(m_text))
@@ -190,6 +209,7 @@ void FileViewer::showDiff(const ChangedFile &file, const FileDiff &diff)
     const bool isSameFile = showsText() && m_file && m_file->path == file.path;
     if (diff.isTooLarge) {
         showNotice(i18n("This diff is large, so it is not shown automatically. Lines added: %1. Lines removed: %2.", diff.addedLines, diff.removedLines));
+        m_loadButton->setText(i18nc("@action:button", "Load Diff"));
         m_loadButton->show();
     } else if (diff.hasHunks() && file.oldMode != ChangedFile::submoduleMode && file.newMode != ChangedFile::submoduleMode) {
         m_text->setDiff(diff, pathText(file.path), isSameFile);
@@ -213,7 +233,7 @@ void FileViewer::showImageDiff(const ChangedFile &file, const FileDiff &diff, co
     }
 }
 
-void FileViewer::showFile(const QByteArray &path, const QByteArray &contents)
+void FileViewer::showFile(const QByteArray &path, const QByteArray &contents, bool evenIfLarge)
 {
     // Git's own test for a binary file.
     constexpr qsizetype examined = 8000;
@@ -225,6 +245,10 @@ void FileViewer::showFile(const QByteArray &path, const QByteArray &contents)
         showNotice(i18n("This file is empty."));
     } else if (QByteArrayView(contents).first(std::min(examined, contents.size())).contains('\0')) {
         showNotice(i18n("This is a binary file."));
+    } else if (!evenIfLarge && isSlowToShow(contents)) {
+        showNotice(i18n("This file is large, so it is not shown automatically."));
+        m_loadButton->setText(i18nc("@action:button", "Load File"));
+        m_loadButton->show();
     } else {
         m_text->setContents(contents, pathText(path));
         showPage(m_text);
