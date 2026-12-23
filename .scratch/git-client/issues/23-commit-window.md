@@ -1,6 +1,6 @@
 # 23: Commit window
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08, 16
 Spec: ../spec.md (user stories 98, 99, 102, 105, 107, 108, 109)
 
