@@ -229,10 +229,10 @@ void BlameView::showBlame(const Blame &blame)
 {
     if (m_place.file.revision.isUncommitted() && comparable(blame.contents) != comparable(m_contents)) {
         // The file was changed in between.
-        const int line = currentLine();
+        m_place.line = currentLine();
         m_contents = blame.contents;
         m_viewer->showFile(m_place.file.path, m_contents, true);
-        m_viewer->textView()->goToLine(line);
+        m_viewer->textView()->goToLine(m_place.line);
     }
     m_blame = blame;
 
