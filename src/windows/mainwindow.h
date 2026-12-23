@@ -15,6 +15,7 @@ class CommitView;
 class DiffPanel;
 class FileTree;
 class KMessageWidget;
+class OperationNotice;
 class QAction;
 class QSplitter;
 class QStackedWidget;
@@ -64,6 +65,9 @@ public:
     /// The File tree tab.
     FileTree *fileTree() const;
 
+    /// The notice about an unfinished merge, rebase or similar, which knows what it is.
+    OperationNotice *operationNotice() const;
+
     /// The left panel.
     RefsTree *refsTree() const;
     /// Whether the left panel is switched on. The setting is remembered.
@@ -78,6 +82,8 @@ public:
     /// Shows a failure in the banner above the panels until it is closed or superseded.
     /// @p remedy, if given, becomes a button beside it; the window takes ownership.
     void showError(const QString &message, const GitError &error = {}, QAction *remedy = nullptr);
+    /// Shows in the same place what a command did, if the window doesn't make that obvious. The next refresh hides it.
+    void showSuccess(const QString &message);
 
     /// Closes this window before the main one, which then waits if it refuses. SecondaryWindow calls this itself.
     void addSecondaryWindow(SecondaryWindow *window);
@@ -106,6 +112,7 @@ private:
     /// Close the window once the running change has succeeded.
     bool m_isClosing = false;
     KMessageWidget *m_message;
+    OperationNotice *m_operationNotice;
     QStackedWidget *m_pages;
     QAction *m_remedy = nullptr;
     StartView *m_startPage;

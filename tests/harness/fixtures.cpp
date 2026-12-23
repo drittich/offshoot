@@ -30,6 +30,21 @@ TestRepository Fixtures::merged()
     return repository;
 }
 
+TestRepository Fixtures::conflicting()
+{
+    const QString shared = QStringLiteral("shared.txt");
+    TestRepository repository;
+    repository.write(shared, "base\n");
+    repository.commit(QStringLiteral("Base"));
+    repository.git({QStringLiteral("switch"), QStringLiteral("--quiet"), QStringLiteral("--create"), QStringLiteral("topic")});
+    repository.write(shared, "topic\n");
+    repository.commit(QStringLiteral("Topic work"));
+    repository.git({QStringLiteral("switch"), QStringLiteral("--quiet"), QStringLiteral("main")});
+    repository.write(shared, "main\n");
+    repository.commit(QStringLiteral("Main work"));
+    return repository;
+}
+
 TestRepository Fixtures::large(int count, bool withFiles)
 {
     constexpr int branchCount = 5;

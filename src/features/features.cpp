@@ -13,6 +13,8 @@ void addFeatures(MainWindow *window)
     addReset(window);
     addGridFilters(window);
     addGridNavigation(window);
+    addMergeCommands(window);
+    addUnfinishedOperation(window);
     addRemoteCommands(window);
     addWorkingTree(window);
     addCommit(window);

@@ -18,5 +18,7 @@ void addReset(MainWindow *window);
 void addGridFilters(MainWindow *window);
 void addGridNavigation(MainWindow *window);
 void addRemoteCommands(MainWindow *window);
+void addUnfinishedOperation(MainWindow *window);
+void addMergeCommands(MainWindow *window);
 void addWorkingTree(MainWindow *window);
 void addCommit(MainWindow *window);
