@@ -8,7 +8,7 @@
 | `src/repository/` | `Repository`, the UI's only way to Git, and plain structs such as `Commit`. Command lines and parsing stay here. | `git/` |
 | `src/graph/` | `GraphLayout` arranges commits into the lanes and lines of the commit graph. | Qt Core only |
 | `src/views/` | Widgets that several windows share, such as `RevisionGrid`. They know nothing of the windows. | `repository/`, `graph/` |
-| `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. | everything |
+| `src/windows/` | `MainWindow`: holds the open repository, HEAD, title, message banner and panels. `ActionRunner` runs changes; the dialogs are here too. | everything |
 | `src/features/` | One file per feature: registers its commands, opens its dialogs, connects its panels. | everything |
 | `src/app/` | Startup, `CommandRegistry`, `RecentRepositories` (stored settings) and the generated `appinfo.h`. | |
 
@@ -23,7 +23,8 @@
 - `id` is `<area>.<verb>`. It is the key for stored shortcuts, so don't change it later.
 - `menu`, `section` and `inToolBar` place the command. For a context menu, use `menu->addAction(commands->action(id))`. For a submenu, call `setMenu` on the action that `add` returns, as `addRecentMenu` does.
 - `isAvailable` disables the command when it doesn't apply. It is evaluated again after a repository opens and after each refresh. If it depends on anything else, such as the selection, call `updateAvailability()` when that changes.
-- `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`.
+- To place a command in a second menu, call `commands->addToMenu(id, menu, section)`.
+- `MenuId::Ref` is the context menu of the left panel's refs. `MenuId::Commit` is the context menu of the grid's commits, and `MenuId::CopyCommit` its Copy to Clipboard submenu. For entries that depend on the commit, connect to `aboutToShow` of `commands->menu(MenuId::Commit)`.
 
 ### Shortcuts
 
@@ -52,7 +53,45 @@ commands->add({.id = u"viewer.toggleSyntax"_s, .text = …, .shortcuts = {Qt::Ke
 
 The caller keeps the `Request` in a member. Starting the next read by assigning over it cancels the old one, and none of the old callbacks run. Don't add your own staleness checks.
 
-`GitRunner` is set up for reads only: optional locks are off, and dropping the `Request` stops git. Actions that change the repository need their own path, which ticket 16 adds.
+Use this only for reads: dropping the `Request` stops git. Anything that changes the repository goes through the next section.
+
+## Add an action that changes the repository
+
+`src/features/branchesandtags.cpp` and `src/repository/refchanges.cpp` are the examples.
+
+1. Declare a method on `Repository` that takes a `Callback<void>` and returns nothing. For one command, implement it with `change(arguments, done)`. For several, call `m_git.runChange` again from its callback, as `deleteRef` does, and stop at the first failure.
+2. Register the command with `.changesRepository = true`. It is then disabled while another change is being prepared or is running. `isAvailable` says only whether it applies.
+3. Run it, saying what failed if it does:
+
+```cpp
+window->actions()->run(i18n("The tag “%1” could not be created.", name), [=](const Repository &repository, const auto &done) {
+    repository.createTag(name, commit, message, done);
+});
+```
+
+`ActionRunner` does the rest: it runs one change at a time, refreshes the window afterwards whether it succeeded or not, and shows a failure with the command, everything git and its hooks printed, and any lock file in the way. Don't refresh or report failures yourself, and never delete a lock file.
+
+- A change always runs to its end. Closing the window waits for it, and closing or switching the repository leaves it running.
+- Git can't open an editor, so pass every message as an argument. Check user settings that would ask for one, such as `tag.gpgSign`.
+- Give Git a ref's `fullName` where it accepts one. `git branch` doesn't: it needs the bytes after `refs/heads/`.
+- `refNameProblem` explains why a new branch or tag can't have a name. `RefNameDialog` is a dialog built on it.
+- Open dialogs with `openActionDialog(window, dialog)`, which closes them if another repository is opened. Set the initial focus yourself.
+
+### Add a confirmation
+
+Ask with `confirmAction(window, {...}, confirmed)` before anything that can lose work. Cancel is the default. Give the exact `consequences`, and list what will be lost in `items`.
+
+If you have to read something first, use `prepare`. It keeps other changes disabled meanwhile:
+
+```cpp
+window->actions()->prepare<QList<Commit>>(failure, read, [=](const QList<Commit> &lost) {
+    confirmAction(window, {.question = …, .consequences = …, .items = …, .button = …}, [=] {
+        window->actions()->run(failure, change);
+    });
+});
+```
+
+The repository may change while the user is thinking. Where that could lose something the confirmation didn't mention, check again as part of the change, as `deleteRef` does.
 
 ## Window layout
 
@@ -110,11 +149,22 @@ It also needs these includes: `app/application.h`, `harness/appdriver.h`, `harne
 
 Tests go through the main window, and check only what a user sees or what `git` reports. Git runs in the background, so wait with `QTRY_COMPARE` or `QTRY_VERIFY`, never a fixed delay. Run one test with `./build/bin/test_<feature> <function>`.
 
+### Test an action
+
+`tests/test_branchesandtags.cpp` has an example of each.
+
+- **Success:** act through keys or menus, then check the repository with `git`. Wait for the result, since the change runs in the background.
+- **Confirmation:** find the `QMessageBox` called `confirmation` and check that it states the loss. Its go-ahead button is `confirmButton`. Also test that Enter and Escape both leave the repository unchanged.
+- **Failure:** cause a real one, for example with `TestRepository::setHook`, and read the labels `failureMessage` and `failureOutput`.
+- **While it runs:** `hold()` makes git wait before it changes a ref, until `release()`. Wait for `isHolding()` before checking anything.
+
+The shared behaviour of `ActionRunner` is tested there already, so other actions don't need to repeat it.
+
 Harness, in `tests/harness/`:
 
 - **`APP_TEST_MAIN`** isolates the process: temporary home and configuration, offscreen platform, UTC, `C.UTF-8`, user "Test User", default branch `main`. The user-level Git configuration is `$HOME/.gitconfig`.
-- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `clickCommit(subject, modifiers)` and `openCommitMenu(subject)`. `find` sees only visible widgets, in any window.
-- **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
+- **`AppDriver`** starts the app with command-line arguments. Settings are deleted when a new test function or data row starts its first `AppDriver`; within one, destroying the driver and creating another is a restart. It has `press(keys)`, `menuItem(menu, item)`, `openWithPicker(path)`, `find<T>(objectName)`, `shows(objectName)`, `title()`, `message()`, `gridColumn(heading)`, `subjects()`, `selectedSubjects()`, `clickCommit(subject, modifiers)`, `openCommitMenu(subject)`, `clickRef(text)` and `openRefMenu(text)`. For an open context menu, it has `enabledEntries(menu)`, `disabledEntries(menu)` and `choose(menu, entry)`. `find` sees only visible widgets, in any window.
+- **`TestRepository`** wraps a temporary repository: `git({...})`, `write(file, bytes)`, `commit(subject, author)`, `id(revision)`, `path(relative)`, `setHook(name, script)`. Commits made with it have fixed dates and repeatable ids. A failing git command aborts the test.
 - **`Fixtures`** has `empty`, `linear`, `merged`, `large`, `detachedHead` and `linkedWorktree`. Add one when several test files need it.
 - **`newTemporaryDirectory()`** gives an empty folder outside any repository.
 

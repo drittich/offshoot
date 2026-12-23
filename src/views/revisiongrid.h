@@ -42,6 +42,9 @@ public:
     /// The loaded commits that have this one as a parent.
     QList<Commit> childrenOf(const QString &id) const;
 
+    /// Where on the screen to open a menu about the selected commit.
+    QPoint selectedPosition() const;
+
     /// Shows these refs as labels on their commits.
     void setRefs(const Refs &refs);
 

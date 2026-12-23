@@ -10,4 +10,5 @@ void addRepositoryCommands(MainWindow *window);
 void addLayoutCommands(MainWindow *window);
 void addCommitDetails(MainWindow *window);
 void addRefs(MainWindow *window);
+void addBranchAndTagCommands(MainWindow *window);
 void addGridFilters(MainWindow *window);

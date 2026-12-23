@@ -6,8 +6,9 @@ namespace
 {
 /// NUL between the fields. A ref's name and tracking state can't contain the newline that ends each line.
 constexpr char refFormat[] =
-    "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(symref)%00%(HEAD)%00%(upstream)%00%(upstream:track,nobracket)";
-constexpr int refFieldCount = 9;
+    "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(symref)%00%(HEAD)%00%(upstream)%00%(upstream:track,nobracket)"
+    "%00%(if)%(worktreepath)%(then)*%(end)";
+constexpr int refFieldCount = 10;
 
 /// The fields of one stash, each followed by a NUL (-z supplies the last one).
 constexpr char stashFormat[] = "--format=%H%x00%P%x00%gs";
@@ -53,7 +54,7 @@ bool parseRefs(const QByteArray &output, Refs &refs)
         if (fields.size() != refFieldCount) {
             continue;
         }
-        Ref ref{.fullName = fields[0]};
+        Ref ref{.fullName = fields[0], .object = fields[2]};
         QByteArray name = ref.fullName;
         if (name == "refs/stash") {
             hasStashes = true;
@@ -76,7 +77,9 @@ bool parseRefs(const QByteArray &output, Refs &refs)
         } else if (fields[3] == "commit") {
             ref.commit = QString::fromLatin1(fields[4]);
         }
+        ref.isAnnotated = fields[1] == "tag";
         ref.isCurrent = fields[6] == "*";
+        ref.isCheckedOut = ref.isCurrent || !fields[9].isEmpty();
         if (!fields[7].isEmpty()) {
             ref.upstream = parseUpstream(fields[7], fields[8]);
         }

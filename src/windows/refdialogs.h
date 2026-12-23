@@ -1,0 +1,89 @@
+#pragma once
+
+#include "repository/commit.h"
+#include "repository/ref.h"
+
+#include <QDialog>
+
+class QCheckBox;
+class QFormLayout;
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
+class QPushButton;
+
+/// Asks for the name of a branch or tag, and explains why a name can't be used.
+class RefNameDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    /// @p existing are the refs the name must not clash with.
+    RefNameDialog(Ref::Kind kind, const QList<Ref> &existing, QWidget *parent);
+
+    QString name() const;
+    void setName(const QString &name);
+
+protected:
+    /// Where to add more fields. The name comes first.
+    QFormLayout *form() const;
+    void setAcceptText(const QString &text, const QString &icon);
+    /// Adds a line showing which commit this is about.
+    void addCommit(const Commit &commit);
+    /// Why the other fields can't be used, or empty. Call check() when it changes.
+    virtual QString otherProblem() const;
+    void check();
+
+private:
+    Ref::Kind m_kind;
+    QList<Ref> m_existing;
+    QFormLayout *m_form;
+    QLineEdit *m_name;
+    QLabel *m_problem;
+    QPushButton *m_accept;
+};
+
+class CreateBranchDialog : public RefNameDialog
+{
+    Q_OBJECT
+
+public:
+    CreateBranchDialog(const Commit &commit, const QList<Ref> &existing, bool canCheckOut, QWidget *parent);
+
+    bool checkOut() const;
+
+private:
+    QCheckBox *m_checkOut = nullptr;
+};
+
+class RenameBranchDialog : public RefNameDialog
+{
+    Q_OBJECT
+
+public:
+    RenameBranchDialog(const Ref &branch, const QList<Ref> &existing, QWidget *parent);
+
+protected:
+    QString otherProblem() const override;
+
+private:
+    QString m_oldName;
+};
+
+class CreateTagDialog : public RefNameDialog
+{
+    Q_OBJECT
+
+public:
+    CreateTagDialog(const Commit &commit, const QList<Ref> &existing, QWidget *parent);
+
+    /// Empty for a lightweight tag.
+    QString message() const;
+
+protected:
+    QString otherProblem() const override;
+
+private:
+    QCheckBox *m_annotated;
+    QPlainTextEdit *m_message;
+};
