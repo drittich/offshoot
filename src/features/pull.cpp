@@ -1,3 +1,4 @@
+#include "features/pull.h"
 #include "features/features.h"
 #include "features/merge.h"
 #include "features/rebase.h"
@@ -135,6 +136,20 @@ void quickPull(MainWindow *window, std::optional<PullAction> action)
         }
     });
 }
+}
+
+void pullBranch(MainWindow *window, const QString &remote, const QString &branch)
+{
+    withRemotes(window, [=](const Remotes &remotes) {
+        if (!pullProblem(window).isEmpty()) {
+            openPullDialog(window, remotes);
+            return;
+        }
+        const QString current = window->head().branch;
+        const std::optional<PullSource> upstream = remotes.upstreamOf(current);
+        const bool isUpstream = upstream && upstream->remote == remote && upstream->branch == branch;
+        pull(window, {.remote = remote, .branch = branch, .isUpstream = isUpstream}, configuredAction(remotes, current));
+    });
 }
 
 void addPull(MainWindow *window)

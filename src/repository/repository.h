@@ -16,6 +16,7 @@
 #include "repository/operation.h"
 #include "repository/partialpatch.h"
 #include "repository/pull.h"
+#include "repository/push.h"
 #include "repository/rebase.h"
 #include "repository/ref.h"
 #include "repository/remote.h"
@@ -192,6 +193,13 @@ public:
      * separately, because that must not be cancelled. Fails if @p head isn't the current branch any more afterwards.
      */
     void fetchForPull(const PullSource &source, const Head &head, const std::shared_ptr<Transfer> &transfer, Callback<FetchedBranch> done) const;
+    /**
+     * Pushes one branch, and tags if asked, but nothing else that the user's configuration might add. A rejection is part of
+     * the report, not a failure. A cancelled push may have reached the remote.
+     */
+    void push(const PushOptions &options, const std::shared_ptr<Transfer> &transfer, Callback<PushReport> done) const;
+    /// Deletes @p branch on @p remote, unless it isn't where it was when last fetched, which is a rejection.
+    void deleteRemoteBranch(const Ref &branch, const QString &remote, const std::shared_ptr<Transfer> &transfer, Callback<PushReport> done) const;
     void addRemote(const RemoteSettings &settings, Callback<void> done) const;
     /// Changes what differs between @p remote and @p settings, and leaves the rest as it is.
     void changeRemote(const Remote &remote, const RemoteSettings &settings, Callback<void> done) const;

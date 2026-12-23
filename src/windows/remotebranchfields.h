@@ -5,8 +5,6 @@
 
 #include <QWidget>
 
-#include <optional>
-
 class QComboBox;
 class QLabel;
 
@@ -18,6 +16,9 @@ class RemoteBranchFields : public QWidget
 public:
     /// Suggests the upstream of @p localBranch, or else the branch of the same name if the remote has one. @p localBranch may be empty.
     RemoteBranchFields(const Remotes &remotes, const Refs &refs, const QString &localBranch, QWidget *parent = nullptr);
+
+    /// For a push: suggests where @p localBranch goes, which may be a branch that the remote doesn't have yet.
+    void suggestFor(const QString &localBranch);
 
     QString remote() const;
     /// The branch's name on the remote.
@@ -34,9 +35,10 @@ private:
     void listBranches();
     void check();
 
+    Remotes m_remotes;
     Refs m_refs;
     QString m_localBranch;
-    std::optional<PullSource> m_upstream;
+    bool m_suggestsNewBranch = false;
     QComboBox *m_remote;
     QComboBox *m_branch;
     QLabel *m_problem;

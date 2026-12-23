@@ -100,7 +100,17 @@ If a change can succeed in several ways, use `runWithResult` and report the resu
 - `features/pull.cpp` fetches with `Repository::fetchForPull`, then calls `merge` (`features/merge.h`) or `rebaseOntoFetched` (`features/rebase.h`) as a second change. If the first of two changes uses the network, start it with `runNetworkWithResult`. Its `then` isn't called after a failure, a cancel or a switch to another repository, but check `window->isVisible()`, because the user may have closed the window.
 - `fetchForPull` reads the fetched commit from `FETCH_HEAD`, as `git pull` does. The remote-tracking branch may be missing, or be left over from a branch deleted on the remote.
 - `Remotes::upstreamOf(branch)` gives a branch's upstream. `withRemotes` and `fetch` are in `features/remotes.h`.
-- `RemoteBranchFields` is the part of a dialog that asks for a remote and one of its branches.
+- `RemoteBranchFields` is the part of a dialog that asks for a remote and one of its branches. For a push, call `suggestFor`, which also suggests a branch that the remote doesn't have yet.
+
+### Push
+
+- `features/push.cpp` runs `Repository::push` and `deleteRemoteBranch`, and `PushDialog` asks what to push. `quickPush` in `features/push.h` pushes to the upstream, or opens the dialog if that isn't possible or clearly meant. It reads the remotes and refs again, because the left panel may not show the last commit yet.
+- Start every push command with `pushCommand`, and give full names on both sides of a refspec. The user's configuration could otherwise push more: tags, submodules or a whole mirror.
+- To overwrite or delete a remote branch, pass the commit that the confirmation was about. Never use `--force`, a `+` refspec or a lease without a commit: any fetch would weaken that.
+- A rejection is part of the `PushReport`. `failIfRejected` turns it into a failure for `ActionRunner`, so that closing the window doesn't hide it.
+- To explain a failure or add a button that offers a remedy, give `runNetwork` or `runNetworkWithResult` a function that returns a `FailureAdvice`.
+- If a push is cancelled, never say that the remote is unchanged. `warnIfCancelled` tells the user.
+- `pullBranch` in `features/pull.h` pulls a certain remote branch into the current one.
 
 ### Add a confirmation
 
@@ -163,7 +173,7 @@ Then:
 - `MessageEditor` is the message box. `message()` is the text as it will be committed, without the comment lines that came from Git or the template.
 - It keeps an unfinished message for each purpose: an ordinary commit, amending a certain commit, or a certain message prepared by Git, such as for a merge. When the purpose changes, the text changes with it and nothing is lost. `MessageDrafts` stores them in the application's configuration by working tree.
 - `loadMessage` finds out the purpose on every refresh. To fill in a message for an operation, let Git prepare it (`MERGE_MSG` or `SQUASH_MSG`); `Repository::loadStartingMessage` finds it.
-- `runCommit` creates the commit. `commit` asks first if that would amend a commit that is on a remote. When a commit succeeds, remove its draft even if the window is gone, as `runCommit` does.
+- `runCommit` creates the commit, and then calls `quickPush` for Commit & Push. `commit` asks first if that would amend a commit that is on a remote. When a commit succeeds, remove its draft even if the window is gone, as `runCommit` does.
 - `m_shownList` is the list whose file the diff shows. Both lists keep a selection of their own.
 - `Repository::stage` and `unstage` take exact paths on standard input. `GitRunner::runChange` accepts any input, such as a patch.
 - `Repository::changeLines` stages, unstages or discards lines of a diff. It reads the diff again with the entire file, refuses if that doesn't agree with the diff shown, and builds a patch from it (`partialpatch.cpp`). Because the patch holds the whole file, Git can't apply it anywhere else or to another version.

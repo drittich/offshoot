@@ -2,11 +2,13 @@
 
 #include "app/commandregistry.h"
 #include "app/messagedrafts.h"
+#include "features/push.h"
 #include "views/diffpanel.h"
 #include "views/filelist.h"
 #include "views/fileviewer.h"
 #include "views/operationnotice.h"
 #include "views/pathtext.h"
+#include "views/refstree.h"
 #include "views/textview.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
@@ -93,6 +95,8 @@ CommitWindow::CommitWindow(MainWindow *mainWindow)
     connect(text, &TextView::selectionChanged, this, &CommitWindow::updateLineSelection);
     connect(m_diff->viewer(), &FileViewer::stateChanged, this, &CommitWindow::updateLineSelection);
     connect(mainWindow, &MainWindow::refreshed, this, &CommitWindow::reload);
+    // Whether there is a remote to push to.
+    connect(mainWindow->refsTree(), &RefsTree::loaded, commands(), &CommandRegistry::updateAvailability);
     connect(m_message, &QPlainTextEdit::textChanged, this, &CommitWindow::updateCommitState);
     connect(m_amend, &QCheckBox::toggled, this, &CommitWindow::reload);
     connect(m_amend, &QCheckBox::clicked, this, [this] {
@@ -170,7 +174,8 @@ QWidget *CommitWindow::createContents()
     messageLayout->addWidget(m_detachedWarning);
     messageLayout->addWidget(m_message, 1);
     auto *commitRow = new QHBoxLayout;
-    commitRow->addWidget(createButtons({QStringLiteral("commitWindow.commit"), QStringLiteral("commitWindow.recentMessages")}));
+    commitRow->addWidget(createButtons(
+        {QStringLiteral("commitWindow.commit"), QStringLiteral("commitWindow.commitAndPush"), QStringLiteral("commitWindow.recentMessages")}));
     m_amend->setObjectName(QStringLiteral("amend"));
     m_amend->setToolTip(i18nc("@info:tooltip", "Replaces the last commit by one with this message, which also contains what is staged"));
     commitRow->addWidget(m_amend);
@@ -318,8 +323,17 @@ void CommitWindow::addFileCommands()
         .icon = QStringLiteral("vcs-commit"),
         .shortcuts = {Qt::CTRL | Qt::Key_Return, Qt::CTRL | Qt::Key_Enter},
         .changesRepository = true,
-        .run = [this] { commit(); },
+        .run = [this] { commit(false); },
         .isAvailable = [this] { return m_status && isMessageCurrent() && commitProblem().isEmpty(); },
+    });
+    commands()->add({
+        .id = QStringLiteral("commitWindow.commitAndPush"),
+        .text = i18nc("@action", "Commit && &Push"),
+        .icon = QStringLiteral("vcs-push"),
+        .shortcuts = {},
+        .changesRepository = true,
+        .run = [this] { commit(true); },
+        .isAvailable = [this] { return m_status && isMessageCurrent() && commitProblem().isEmpty() && canPush(); },
     });
     commands()->add({
         .id = QStringLiteral("commitWindow.recentMessages"),
@@ -717,21 +731,28 @@ void CommitWindow::updateCommitState()
     }
     m_amend->setEnabled(canAmend() && !m_isCommitting);
     commands()->action(QStringLiteral("commitWindow.commit"))->setText(isAmending() ? i18nc("@action", "Amend &Commit") : i18nc("@action", "&Commit"));
+    commands()->action(QStringLiteral("commitWindow.commitAndPush"))
+        ->setText(isAmending() ? i18nc("@action", "Amend && &Push") : i18nc("@action", "Commit && &Push"));
     m_hint->setText(m_isCommitting ? i18n("Committing…") : commitProblem());
     commands()->updateAvailability();
 }
 
-void CommitWindow::commit()
+bool CommitWindow::canPush() const
+{
+    return !mainWindow()->head().isDetached() && !mainWindow()->refsTree()->refs().remotes.isEmpty();
+}
+
+void CommitWindow::commit(bool thenPush)
 {
     if (!isAmending()) {
-        runCommit();
+        runCommit(thenPush);
         return;
     }
     const QString commit = m_message->amendedCommit();
-    const auto amend = [self = QPointer(this), commit] {
+    const auto amend = [self = QPointer(this), commit, thenPush] {
         // Something else may have happened while the user was asked.
         if (self && !self->isHidden() && self->m_message->amendedCommit() == commit) {
-            self->runCommit();
+            self->runCommit(thenPush);
         }
     };
     mainWindow()->actions()->prepare<QStringList>(
@@ -758,14 +779,15 @@ void CommitWindow::commit()
         });
 }
 
-void CommitWindow::runCommit()
+void CommitWindow::runCommit(bool thenPush)
 {
     m_message->keepDraft();
     m_isCommitting = true;
     m_message->setReadOnly(true);
     hideMessage();
     updateCommitState();
-    mainWindow()->actions()->run(
+    const BeforePush before = isAmending() ? BeforePush::Amended : BeforePush::Committed;
+    mainWindow()->actions()->runWithResult<bool>(
         isAmending() ? i18n("The commit could not be amended. The message and the staged files are kept.")
                      : i18n("The commit could not be created. The message and the staged files are kept."),
         [self = QPointer(this), draft = m_message->toPlainText(), text = m_message->message(), amended = m_message->amendedCommit()](
@@ -785,12 +807,21 @@ void CommitWindow::runCommit()
                         self->close();
                     }
                 }
-                done(result);
+                if (result) {
+                    done(true);
+                } else {
+                    done(std::unexpected(result.error()));
+                }
             };
             if (amended.isEmpty()) {
                 repository.commit(text, finished);
             } else {
                 repository.amend(amended, text, finished);
+            }
+        },
+        [window = mainWindow(), thenPush, before](bool) {
+            if (thenPush) {
+                quickPush(window, before);
             }
         },
         this);
