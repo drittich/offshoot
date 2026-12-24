@@ -117,7 +117,9 @@ try()
         arch) pacman -Syu --noconfirm > /dev/null; pacman --upgrade --noconfirm "$package" > /dev/null ;;
     esac
     grep -qaF "$suffix" "/usr/bin/$name" || { echo "The app doesn't know that its updates end in $suffix" >&2; exit 1; }
-    find / -xdev -name libqsvgicon.so 2> /dev/null | grep -q . || { echo "Icons can't be shown: no SVG plugin" >&2; exit 1; }
+    # Not with find, which openSUSE's image doesn't have.
+    compgen -G '/usr/lib*/qt6/plugins/iconengines/libqsvgicon.so' > /dev/null ||
+        compgen -G '/usr/lib/*/qt6/plugins/iconengines/libqsvgicon.so' > /dev/null || { echo "Icons can't be shown: no SVG plugin" >&2; exit 1; }
     export QT_QPA_PLATFORM=offscreen
     [[ $("$name" --version) == "$name $version" ]]
     # It has to keep running with a repository open.
