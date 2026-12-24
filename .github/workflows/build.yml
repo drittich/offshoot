@@ -1,0 +1,33 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fedora:
+    name: Fedora 45
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          ln -s "$PWD" /source
+          packaging/build-releases.sh --in-container prepare fedora-45
+      - name: Build
+        run: |
+          cmake -G Ninja -B build
+          cmake --build build
+      - name: Test
+        run: ctest --test-dir build --parallel "$(nproc)" --no-tests=error --output-on-failure --exclude-regex '^appstreamtest$'

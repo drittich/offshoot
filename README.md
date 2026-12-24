@@ -1,20 +1,73 @@
+<div align="center">
+
+<img src="data/app.svg" width="112" alt="">
+
 # Offshoot
 
-A Git client for the Linux desktop, made with KDE's libraries.
+**A fast, friendly Git client for the Linux desktop.**
 
-It uses the installed `git`, so your configuration, hooks and credentials apply. With it you can:
+[![Build and test](https://github.com/drittich/offshoot/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/drittich/offshoot/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/drittich/offshoot?color=blue)](https://github.com/drittich/offshoot/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/drittich/offshoot/total?color=blue)](https://github.com/drittich/offshoot/releases)
+[![Stars](https://img.shields.io/github/stars/drittich/offshoot?style=flat&color=blue)](https://github.com/drittich/offshoot/stargazers)
+[![License: MIT](https://img.shields.io/github/license/drittich/offshoot?color=blue)](LICENSE)
 
-- browse the commit graph, filter it, and compare any two commits or your uncommitted work
-- see each commit's changes with syntax colours, its files, and the history and blame of a file
-- stage files, hunks or single lines, commit, amend, and commit and push in one step
-- create, check out, merge, rebase and reset branches, cherry-pick and revert commits, and resolve conflicts
-- fetch, pull and push, and manage remotes, tags, stashes and worktrees
+[Install](#install) · [Features](#features) · [Keyboard](#made-for-the-keyboard) · [Build from source](#build-from-source)
 
-It asks before anything that can lose work, and lists what would be lost.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/offshoot-dark.png">
+  <img src="docs/images/offshoot-light.png" alt="Offshoot with branches, tags and stashes on the left, the commit graph on the right, and the changes of the selected commit below">
+</picture>
 
-Everything can be done with the keyboard. You can change the keys in Tools > Settings (Ctrl+,).
+</div>
 
-## Build
+See your whole history at a glance, commit exactly the lines you want, and untangle branches without fear. Offshoot is a native app made with Qt and KDE's libraries, and it follows your colours, fonts and icons.
+
+It runs the `git` you already have, so your configuration, hooks, signing and credentials just work.
+
+## Features
+
+- **Explore history.** Browse a coloured commit graph, filter it by message, author, path or date, and compare any two commits, or a commit with your uncommitted work.
+- **Read changes easily.** Diffs have syntax colours and highlight the words that changed. File history follows renames, and blame shows where each line came from.
+- **Commit with precision.** Stage files, hunks or single lines, amend, or commit and push in one step.
+- **Work with branches.** Create, check out, merge, rebase, reset, cherry-pick and revert. When there's a conflict, "ours" and "theirs" are labelled with the real branch or commit.
+- **Stay in sync.** Fetch, pull and push with live output, and manage remotes, tags, stashes and worktrees.
+- **Never lose work by accident.** Offshoot asks before anything that can lose work, and lists what would be lost.
+
+## Install
+
+Download the package for your distribution from the [latest release](https://github.com/drittich/offshoot/releases/latest), then install it from the folder you saved it in. Packages are for 64-bit PCs (x86-64).
+
+| Distribution | Command |
+|---|---|
+| Fedora 44 | `sudo dnf install ./offshoot-*.fc44.x86_64.rpm` |
+| Fedora 45 | `sudo dnf install ./offshoot-*.fc45.x86_64.rpm` |
+| openSUSE Tumbleweed | `sudo zypper install --allow-unsigned-rpm ./offshoot-*.opensuse-tumbleweed.x86_64.rpm` |
+| Debian 13 | `sudo apt install ./offshoot_*_debian-13_amd64.deb` |
+| Ubuntu 26.04 | `sudo apt install ./offshoot_*_ubuntu-26.04_amd64.deb` |
+| Arch Linux | `sudo pacman -U ./offshoot-*-x86_64.pkg.tar.zst` |
+
+Then start Offshoot from the application menu, or run `offshoot [path]` with any folder inside a repository.
+
+Offshoot looks for a new version on GitHub once a day and offers to install it. You can switch that off in the Help menu.
+
+## Made for the keyboard
+
+Everything can be done with the keyboard. A few keys to start with:
+
+| Keys | Action |
+|---|---|
+| Ctrl+O | Open a repository |
+| Ctrl+Space | Commit |
+| Ctrl+Down, Ctrl+Up | Pull, push |
+| Ctrl+. | Check out a branch |
+| Ctrl+B | Create a branch at the selected commit |
+| Ctrl+I | Filter commits |
+| Ctrl+Shift+G | Go to a commit, branch or tag |
+
+You can change them all in Tools > Settings (Ctrl+,).
+
+## Build from source
 
 Install the packages it needs on Fedora:
 
@@ -31,19 +84,17 @@ cmake -G Ninja -B build
 cmake --build build
 ```
 
-## Run
+Run it with `./build/bin/offshoot [path]`.
+
+### Test
 
 ```sh
-./build/bin/offshoot [path]
+ctest --test-dir build --output-on-failure
 ```
 
-`path` can be any folder inside a repository. Without it, press Ctrl+O to choose one.
+The tests drive the real window without a display. They use temporary repositories, and never your own configuration.
 
-## Install
-
-The [releases](https://github.com/drittich/offshoot/releases) have packages for 64-bit PCs with Fedora 44 and 45, openSUSE Tumbleweed, Debian 13, Ubuntu 26.04 and Arch Linux. An installed package looks for a new version once a day, tells you, and installs it if you agree. You can switch that off in the Help menu, which also shows the version.
-
-## Build an RPM
+### Build an RPM
 
 ```sh
 sudo dnf install rpm-build dnf-plugins-core
@@ -57,15 +108,9 @@ sudo dnf install build/rpm/RPMS/*/offshoot-[0-9]*.rpm
 
 The package contains the last commit, not uncommitted changes. Build it on the machine it's for, or one with the same updates: it won't install where Qt is older. `sudo dnf remove offshoot` uninstalls it and keeps your settings.
 
-## Test
+## Contribute
 
-```sh
-ctest --test-dir build --output-on-failure
-```
-
-The tests drive the real window without a display. They use temporary repositories, and never your own configuration.
-
-See [docs/development.md](docs/development.md) for how the code is organised.
+Found a bug, or missing something? [Open an issue](https://github.com/drittich/offshoot/issues). To change the code, start with [docs/development.md](docs/development.md), which explains how it's organised. If you like Offshoot, a star helps others find it.
 
 ## Licence
 
