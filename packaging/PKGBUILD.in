@@ -8,6 +8,7 @@ url="https://github.com/@APP_REPOSITORY@"
 license=(@APP_LICENSE@)
 depends=(git hicolor-icon-theme kconfig kcoreaddons ki18n kwidgetsaddons kxmlgui qt6-base qt6-svg syntax-highlighting)
 makedepends=(cmake extra-cmake-modules ninja)
+checkdepends=(ttf-dejavu) # The tests check the sizes of windows.
 optdepends=('breeze-icons: icons on desktops other than KDE'
             'ksshaskpass: asks for passwords when fetching'
             'polkit: installs updates')

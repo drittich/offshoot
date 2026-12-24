@@ -85,9 +85,9 @@ void chooseFromMenu(const AppDriver &app, const QString &menuName, const QString
     for (const QMenu *candidate : menus) {
         actions += candidate->actions();
     }
-    for (const QAction *action : std::as_const(actions)) {
-        if (action->menu()) {
-            actions += action->menu()->actions();
+    for (qsizetype i = 0; i < actions.size(); ++i) { // The list grows meanwhile.
+        if (const QMenu *submenu = actions.at(i)->menu()) {
+            actions += submenu->actions();
         }
     }
     for (QAction *action : std::as_const(actions)) {

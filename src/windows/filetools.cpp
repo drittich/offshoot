@@ -124,7 +124,7 @@ void FileTools::addCommands()
 
 void FileTools::openDifftool()
 {
-    const auto &[comparison, file] = *m_context.selected().change;
+    const auto [comparison, file] = *m_context.selected().change; // A copy, because selected() returns a temporary object.
     const QString failure = i18n("The difftool could not show “%1”.", pathText(file.path));
     m_context.repository()->openDifftool(comparison, file, [self = QPointer(this), failure](const std::expected<void, GitError> &result) {
         if (self && !result) {

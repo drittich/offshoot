@@ -19,6 +19,8 @@ BuildRequires:  gettext
 BuildRequires:  kf6-extra-cmake-modules
 BuildRequires:  AppStream
 BuildRequires:  glib2-tools
+# The tests check the sizes of windows, which need a font.
+BuildRequires:  dejavu-fonts
 BuildRequires:  hicolor-icon-theme
 BuildRequires:  ninja
 %else

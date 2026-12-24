@@ -1,6 +1,7 @@
 #pragma once
 
 #include "git/request.h"
+#include "repository/ref.h"
 #include "repository/remote.h"
 
 #include <QDialog>
@@ -71,6 +72,8 @@ private:
     void add();
     void edit(const Remote &remote);
     void remove(const Remote &remote);
+    /// Asks, naming the remote branches that go too.
+    void confirmRemoval(const Remote &remote, const Refs &refs);
 
     MainWindow *m_window;
     Remotes m_remotes;

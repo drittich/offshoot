@@ -1,6 +1,5 @@
 #include "windows/remotedialogs.h"
 
-#include "views/refstree.h"
 #include "windows/actiondialogs.h"
 #include "windows/actionrunner.h"
 #include "windows/dialogoptions.h"
@@ -307,8 +306,21 @@ void RemotesDialog::edit(const Remote &remote)
 
 void RemotesDialog::remove(const Remote &remote)
 {
+    // The left panel may still be loading them.
+    const auto read = [](const Repository &repository, const auto &done) {
+        return repository.loadRefs(done);
+    };
+    m_window->actions()->prepare<Refs>(i18n("The remote “%1” could not be removed.", remote.name), read, [dialog = QPointer(this), remote](const Refs &refs) {
+        if (dialog) {
+            dialog->confirmRemoval(remote, refs);
+        }
+    });
+}
+
+void RemotesDialog::confirmRemoval(const Remote &remote, const Refs &refs)
+{
     QStringList lost;
-    for (const Ref &ref : m_window->refsTree()->refs().all) {
+    for (const Ref &ref : refs.all) {
         if (ref.kind == Ref::Kind::RemoteBranch && ref.name.startsWith(remote.name + QLatin1Char('/'))) {
             lost << ref.name;
         }

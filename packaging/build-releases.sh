@@ -49,13 +49,13 @@ prepare()
         debian-* | ubuntu-*)
             export DEBIAN_FRONTEND=noninteractive
             apt-get -qq update
-            apt-get -qq install --no-install-recommends cmake desktop-file-utils extra-cmake-modules file g++ gettext git \
+            apt-get -qq install --no-install-recommends cmake desktop-file-utils dpkg-dev extra-cmake-modules file fonts-dejavu-core g++ gettext git \
                 libkf6config-dev libkf6coreaddons-dev libkf6i18n-dev libkf6syntaxhighlighting-dev libkf6widgetsaddons-dev \
                 libkf6xmlgui-dev libglib2.0-bin ninja-build qt6-base-dev qt6-svg-plugins xdg-utils > /dev/null
             ;;
         arch)
             pacman -Syu --noconfirm --needed base-devel cmake desktop-file-utils extra-cmake-modules git kconfig kcoreaddons ki18n \
-                kwidgetsaddons kxmlgui ninja qt6-base qt6-svg syntax-highlighting xdg-utils > /dev/null
+                kwidgetsaddons kxmlgui ninja qt6-base qt6-svg syntax-highlighting ttf-dejavu xdg-utils > /dev/null
             useradd --create-home builder
             ;;
     esac
@@ -81,6 +81,8 @@ build()
             cmake --build build -j "$NPROC"
             ctest --test-dir build -j "$NPROC" --output-on-failure --exclude-regex '^appstreamtest$'
             (cd build && cpack -G DEB)
+            # Without the tool that finds them, cpack leaves out the libraries and only mentions it.
+            dpkg-deb --field build/*.deb Depends | grep -q libkf6 || { echo "The package doesn't name the libraries it needs" >&2; exit 1; }
             cp build/*.deb /out/
             ;;
         arch)

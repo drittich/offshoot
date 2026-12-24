@@ -243,6 +243,7 @@ void TestRemotes::removes()
     list->setCurrentItem(list->topLevelItem(1));
 
     click(app, u"removeRemote"_s);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     const QString text = app.confirmation();
     QVERIFY2(text.contains(u"Remove the remote “origin”?"_s), qPrintable(text));
     QVERIFY2(text.contains(config(repository, u"remote.origin.url"_s)), qPrintable(text));
@@ -272,6 +273,7 @@ void TestRemotes::cancelIsDefaultWhenRemoving()
     openRemotes(app, 1);
     click(app, u"removeRemote"_s);
     QTRY_VERIFY(!app.confirmation().isEmpty());
+    QTRY_VERIFY(!app.confirmation().isEmpty());
 
     app.press(Qt::Key(key));
 
@@ -300,6 +302,7 @@ void TestRemotes::hidesStoredPassword()
     QTRY_COMPARE(config(repository, u"remote.other.url"_s), url);
     QTRY_VERIFY(rows(app).value(0).startsWith(u"other "_s));
     click(app, u"removeRemote"_s);
+    QTRY_VERIFY(!app.confirmation().isEmpty());
     QTRY_VERIFY(!app.confirmation().isEmpty());
     QVERIFY(!app.confirmation().contains(u"s3cret"_s));
 }
